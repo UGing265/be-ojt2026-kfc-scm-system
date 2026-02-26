@@ -1,62 +1,33 @@
-using Microsoft.EntityFrameworkCore;
-using Authentication.Infrastructure.Persistence;
-var builder = WebApplication.CreateBuilder(args);
+using Authentication.PresentationLayer.Extensions;
+using PresentationLayer.Extensions;
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-builder.Services.AddDbContext<AuthenticationDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Configuration.AddUserSecrets<Program>();
+
+// business logic: repositories, services, unit of work
+builder.Services.AddApplicationServices();
+
+// third party services: database, caching, messaging, etc.
+builder.Services.AddInfrastructureServices(config);
+
+// presentation 
+builder.Services.AddPresentationServices();
+
+// swagger and auth
+builder.Services.AddSwaggerAndAuth(config);
 
 var app = builder.Build();
 
-// Test database connection
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
-    try
-    {
-        var ok = await db.Database.CanConnectAsync();
-        if (ok) app.Logger.LogInformation("Database connection OK");
-        else app.Logger.LogError("Database connection FAILED");
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogError(ex, "Database connection FAILED");
-    }
-}
+//app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
-
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
