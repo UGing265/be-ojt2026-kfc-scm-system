@@ -1,19 +1,21 @@
-using Microsoft.EntityFrameworkCore;
-using Authentication.Infrastructure.Persistence;
+using Authentication.Infrastructure.Data;
+using BuildingBlocks.Security;
 using BuildingBlocks.Web;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // --- SERVICES ---
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(); 
+builder.Services.AddSwaggerWithBearer();
+builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
 
 // Database
 builder.Services.AddDbContext<AuthenticationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Cấu hình dùng chung
+// Shared configuration from BuildingBlocks
 builder.Services.AddCorsFromConfig(builder.Configuration);
 builder.Services.AddHealthChecks();
 
@@ -27,6 +29,7 @@ if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docke
 }
 
 app.UseCors("Default");
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

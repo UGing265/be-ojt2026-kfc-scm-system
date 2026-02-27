@@ -1,12 +1,14 @@
-using Microsoft.EntityFrameworkCore;
-using Feedback.Infrastructure.Persistence;
+using BuildingBlocks.Security;
 using BuildingBlocks.Web;
+using Feedback.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(); 
+builder.Services.AddSwaggerWithBearer();
+builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
 
 builder.Services.AddDbContext<FeedbackDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -23,7 +25,9 @@ if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docke
 }
 
 app.UseCors("Default");
+app.UseAuthentication();
 app.UseAuthorization();
+
 app.MapControllers();
 app.MapHealthChecks("/health");
 

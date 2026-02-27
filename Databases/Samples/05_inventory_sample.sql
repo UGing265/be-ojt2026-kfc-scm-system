@@ -13,7 +13,6 @@ INSERT INTO [Warehouses] ([name], [location], [status], [created_at])
 SELECT 'KFC South Vietnam Warehouse', 'Binh Duong Province, Vietnam', 'Active', '2023-01-01 09:00:00'
 WHERE NOT EXISTS (SELECT 1 FROM Warehouses WHERE name='KFC South Vietnam Warehouse');
 
-
 /* =========================
    PRODUCTS
 ========================= */
@@ -38,7 +37,6 @@ INSERT INTO [Products] ([name], [unit], [status])
 SELECT 'Burger Buns','pcs','Active'
 WHERE NOT EXISTS (SELECT 1 FROM Products WHERE name='Burger Buns');
 
-
 /* =========================
    PRODUCT ORDERING RULES
 ========================= */
@@ -49,7 +47,6 @@ SELECT p.id, 10, 100, 'Frozen', 1, GETDATE()
 FROM Products p
 WHERE p.name='Chicken Breast'
 AND NOT EXISTS (SELECT 1 FROM ProductOrderingRules WHERE product_id=p.id);
-
 
 /* =========================
    INVENTORY
@@ -65,7 +62,6 @@ AND NOT EXISTS (
     WHERE warehouse_id=w.id AND product_id=p.id
 );
 
-
 /* =========================
    INVENTORY BATCHES
 ========================= */
@@ -77,7 +73,6 @@ FROM Warehouses w, Products p
 WHERE w.name='KFC North Vietnam Warehouse'
 AND p.name='Chicken Breast'
 AND NOT EXISTS (SELECT 1 FROM InventoryBatches WHERE batch_code='CB-2024-001');
-
 
 /* =========================
    INVENTORY TRANSACTIONS
@@ -100,7 +95,6 @@ WHERE b.batch_code='CB-2024-001'
 AND NOT EXISTS (
     SELECT 1 FROM InventoryTransactions WHERE batch_id=b.id
 );
-
 
 /* =========================
    STOCK ADJUSTMENT REQUEST
