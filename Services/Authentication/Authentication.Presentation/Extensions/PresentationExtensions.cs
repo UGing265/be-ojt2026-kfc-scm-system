@@ -1,4 +1,4 @@
-﻿namespace Authentication.PresentationLayer.Extensions;
+﻿namespace Authentication.Presentation.Extensions;
 
 public static class PresentationExtensions
 {

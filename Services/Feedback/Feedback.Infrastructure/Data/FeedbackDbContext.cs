@@ -1,0 +1,11 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Feedback.Infrastructure.Data
+{
+    public class FeedbackDbContext : DbContext
+    {
+        public FeedbackDbContext(DbContextOptions<FeedbackDbContext> options) : base(options)
+        {
+        }
+    }
+}

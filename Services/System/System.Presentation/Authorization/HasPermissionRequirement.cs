@@ -1,7 +1,6 @@
-﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion.Internal;
+using Microsoft.AspNetCore.Authorization;
 
-namespace PresentationLayer.Authorization;
+namespace System.Presentation.Authorization;
 
 public class HasPermissionRequirement : IAuthorizationRequirement
 {

@@ -1,7 +1,7 @@
 ﻿using Authentication.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace Authentication.PresentationLayer.Extensions;
+namespace Authentication.Presentation.Extensions;
 
 public static class InfrastructureExtensions
 {

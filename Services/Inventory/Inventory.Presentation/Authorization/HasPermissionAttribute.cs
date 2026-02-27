@@ -1,11 +1,11 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 
-namespace PresentationLayer.Authorization;
+namespace Inventory.Presentation.Authorization;
 
 public class HasPermissionAttribute : AuthorizeAttribute
 {
     public HasPermissionAttribute(string permission)
-            : base(policy: permission)
+        : base(policy: permission)
     {
     }
 }

@@ -1,7 +1,7 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 
-namespace PresentationLayer.Authorization;
+namespace Finance.Presentation.Authorization;
 
 public class PermissionPolicyProvider : IAuthorizationPolicyProvider
 {
@@ -13,7 +13,7 @@ public class PermissionPolicyProvider : IAuthorizationPolicyProvider
     }
 
     public Task<AuthorizationPolicy> GetDefaultPolicyAsync()
-    => _fallbackPolicyProvider.GetDefaultPolicyAsync();
+        => _fallbackPolicyProvider.GetDefaultPolicyAsync();
 
     public Task<AuthorizationPolicy?> GetFallbackPolicyAsync()
         => _fallbackPolicyProvider.GetFallbackPolicyAsync();
@@ -23,6 +23,6 @@ public class PermissionPolicyProvider : IAuthorizationPolicyProvider
         var policy = new AuthorizationPolicyBuilder();
         policy.AddRequirements(new HasPermissionRequirement(policyName));
 
-        return Task.FromResult(policy.Build());
+        return Task.FromResult<AuthorizationPolicy?>(policy.Build());
     }
 }

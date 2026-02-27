@@ -1,33 +1,38 @@
-using Authentication.PresentationLayer.Extensions;
-using PresentationLayer.Extensions;
+using Authentication.Infrastructure.Data;
+using BuildingBlocks.Security;
+using BuildingBlocks.Web;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
-var config = builder.Configuration;
 
+// --- SERVICES ---
+builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-builder.Configuration.AddUserSecrets<Program>();
+builder.Services.AddSwaggerWithBearer();
+builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
 
-// business logic: repositories, services, unit of work
-builder.Services.AddApplicationServices();
+// Database
+builder.Services.AddDbContext<AuthenticationDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// third party services: database, caching, messaging, etc.
-builder.Services.AddInfrastructureServices(config);
-
-// presentation 
-builder.Services.AddPresentationServices();
-
-// swagger and auth
-builder.Services.AddSwaggerAndAuth(config);
+// Shared configuration from BuildingBlocks
+builder.Services.AddCorsFromConfig(builder.Configuration);
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-//app.UseMiddleware<GlobalExceptionHandlerMiddleware>();
-
-if (app.Environment.IsDevelopment())
+// --- PIPELINE ---
+if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docker")
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+app.UseCors("Default");
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();

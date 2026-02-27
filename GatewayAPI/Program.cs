@@ -1,36 +1,33 @@
+using BuildingBlocks.Security;
+using BuildingBlocks.Web;
 
-namespace GatewayAPI
+var builder = WebApplication.CreateBuilder(args);
+
+// --- SERVICES ---
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerWithBearer();
+builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
+
+// Shared configuration from BuildingBlocks
+builder.Services.AddCorsFromConfig(builder.Configuration);
+builder.Services.AddHealthChecks();
+
+var app = builder.Build();
+
+// --- PIPELINE ---
+if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docker")
 {
-    public class Program
-    {
-        public static void Main(string[] args)
-        {
-            var builder = WebApplication.CreateBuilder(args);
-
-            // Add services to the container.
-
-            builder.Services.AddControllers();
-            // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-            builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
-
-            var app = builder.Build();
-
-            // Configure the HTTP request pipeline.
-            if (app.Environment.IsDevelopment())
-            {
-                app.UseSwagger();
-                app.UseSwaggerUI();
-            }
-
-            app.UseHttpsRedirection();
-
-            app.UseAuthorization();
-
-
-            app.MapControllers();
-
-            app.Run();
-        }
-    }
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
+
+app.UseHttpsRedirection();
+app.UseCors("Default");
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapHealthChecks("/health"); 
+
+app.Run();

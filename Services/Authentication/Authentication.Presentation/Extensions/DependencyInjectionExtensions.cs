@@ -1,7 +1,4 @@
-﻿using Authentication.Infrastructure.Data;
-using System.Infrastructure.Repositories;
-
-namespace PresentationLayer.Extensions;
+namespace Authentication.Presentation.Extensions;
 
 public static class DependencyInjectionExtensions
 {
@@ -11,8 +8,7 @@ public static class DependencyInjectionExtensions
 
         // Services
 
-        // IUnitOfWork
-        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        // UnitOfWork registration will be added when its abstraction is public and available.
         return services;
     }
 }
