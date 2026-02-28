@@ -6,7 +6,7 @@ namespace Authentication.Presentation.Authorization;
 
 public class PermissionAuthorizationHandler : AuthorizationHandler<HasPermissionRequirement>
 {
-protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, HasPermissionRequirement requirement)
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, HasPermissionRequirement requirement)
     {
         throw new NotImplementedException();
     }

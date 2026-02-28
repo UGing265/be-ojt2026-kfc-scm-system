@@ -4,108 +4,120 @@ Backend microservices cho hệ thống quản lý chuỗi cung ứng nhượng q
 
 ## 1) Kiến trúc tổng quan
 
-Project được tách theo hướng microservices, gồm:
+Project được tách theo hướng microservices, gồm **7 services** + Gateway:
 
-- `GatewayAPI`: API Gateway
-- `Services/Authentication`: xác thực người dùng
-- `Services/System`: quản trị hệ thống
-- `Services/Retail`: nghiệp vụ bán lẻ
-- `Services/Order`: nghiệp vụ đơn hàng
-- `Services/Inventory`: nghiệp vụ tồn kho
-- `Services/Finance`: nghiệp vụ tài chính
-- `Services/Report`: báo cáo
-- `Services/Feedback`: phản hồi
-- `BuildingBlocks`: thư viện dùng chung (CORS, Swagger, JWT, HealthCheck, ...)
-- `Databases`: scripts schema + sample data
+| # | Service | Database | Mục đích | Dev Port | Docker Port |
+|---|---------|----------|----------|----------|-------------|
+| 1 | **Authentication** | OJTSP26_identity | Đăng nhập, phân quyền (Permission-based) | 5001 | 8081 |
+| 2 | **System** | OJTSP26_system | Bảo trì hệ thống, maintenance mode, notification logs | 5008 | 8082 |
+| 3 | **Purchase** | OJTSP26_purchase | Đặt hàng từ nhà cung cấp, PO, credit check, duyệt đơn | 5003 | 8083 |
+| 4 | **Inventory** | OJTSP26_inventory | Kho hàng, batches, nhập/xuất kho, điều chỉnh tồn kho | 5004 | 8084 |
+| 5 | **Finance** | OJTSP26_finance | Tài chính, credit, thanh toán, đánh giá rủi ro tín dụng | 5005 | 8085 |
+| 6 | **Logistics** | OJTSP26_logistics | Vận chuyển, shipment, tracking, so sánh giá vận chuyển | 5006 | 8086 |
+| 7 | **Notification** | OJTSP26_notification | Thông báo (InApp/Email), template, log gửi thành công/thất bại | 5007 | 8087 |
 
-## 2) Yêu cầu môi trường
+Các thành phần khác:
+
+- `GatewayAPI` — API Gateway (port 8080)
+- `BuildingBlocks` — thư viện dùng chung (CORS, Swagger, JWT, HealthCheck)
+- `Databases` — scripts schema + sample data
+
+## 2) Cấu trúc Clean Architecture
+
+Mỗi service có 4 layer:
+
+```
+Services/<ServiceName>/
+├── <ServiceName>.Domain/           # Entities, Constants
+├── <ServiceName>.Application/      # DTOs, IRepositories, IServices, Services (MediatR)
+├── <ServiceName>.Infrastructure/   # DbContext, EF Core Configurations, UnitOfWork
+└── <ServiceName>.Presentation/     # Program.cs, Controllers, Authorization, Dockerfile
+```
+
+## 3) Yêu cầu môi trường
 
 - .NET SDK 8.x
 - SQL Server
 - (Tuỳ chọn) Docker Desktop nếu muốn chạy bằng container
 
-Kiểm tra nhanh:
-
 ```bash
 dotnet --version
 ```
 
-## 3) Cấu trúc solution
-
-- Solution: `KFCFranchiseSupplyChain.sln`
-- Mỗi service có cấu trúc theo lớp:
-  - `*.Domain`
-  - `*.Application`
-  - `*.Infrastructure`
-  - `*.Presentation`
-
 ## 4) Chạy project
 
-### Cách A - Chạy từng service (không Docker)
-
-Ví dụ chạy Gateway:
+### Cách A — Chạy từng service (không Docker)
 
 ```bash
+# Gateway (port 5000)
 dotnet run --project .\GatewayAPI\GatewayAPI.csproj
-```
 
-Ví dụ chạy một service nghiệp vụ:
-
-```bash
+# 1. Authentication (port 5001)
 dotnet run --project .\Services\Authentication\Authentication.Presentation\Authentication.Presentation.csproj
+
+# 2. System (port 5008)
+dotnet run --project .\Services\System\System.Presentation\System.Presentation.csproj
+
+# 3. Purchase (port 5003)
+dotnet run --project .\Services\Purchase\Purchase.Presentation\Purchase.Presentation.csproj
+
+# 4. Inventory (port 5004)
+dotnet run --project .\Services\Inventory\Inventory.Presentation\Inventory.Presentation.csproj
+
+# 5. Finance (port 5005)
+dotnet run --project .\Services\Finance\Finance.Presentation\Finance.Presentation.csproj
+
+# 6. Logistics (port 5006)
+dotnet run --project .\Services\Logistics\Logistics.Presentation\Logistics.Presentation.csproj
+
+# 7. Notification (port 5007)
+dotnet run --project .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
 ```
 
-### Cách B - Chạy bằng Docker Compose
+### Cách B — Chạy bằng Docker Compose
 
 ```bash
+# Chạy tất cả
 docker compose up --build
-```
 
-Chạy nền:
-
-```bash
+# Chạy nền
 docker compose up -d --build
-```
 
-Dừng:
-
-```bash
+# Dừng
 docker compose down
 ```
 
 ## 5) Build và kiểm tra lỗi
 
-Build toàn bộ solution:
-
 ```bash
 dotnet restore
+dotnet clean
 dotnet build .\KFCFranchiseSupplyChain.sln
 ```
 
 ## 6) Swagger & JWT
 
-Project đã có cấu hình Swagger + JWT Bearer trong `BuildingBlocks`:
+- Swagger UI: `/swagger` (mỗi service)
+- Health check: `/health` (mỗi service)
 
-- Swagger UI: `/swagger`
-- Health check: `/health`
+Cấu hình JWT trong `appsettings` hoặc biến môi trường:
 
-Lưu ý:
-- Nếu Swagger hiển thị `No operations defined in spec!` thì service đó chưa có controller/action.
-- Để test endpoint `[Authorize]`, cần cấu hình JWT hợp lệ trong `appsettings` hoặc biến môi trường:
-  - `Jwt:Authority`
-  - `Jwt:Audience`
-  - `Jwt:RequireHttpsMetadata`
+| Key | Mô tả |
+|-----|-------|
+| `Jwt:Authority` | URL của Authentication service |
+| `Jwt:Audience` | Tên audience (mặc định: `kfc-api`) |
+| `Jwt:RequireHttpsMetadata` | `false` cho development |
+
+> **Lưu ý:** Nếu Swagger hiển thị `No operations defined in spec!` thì service đó chưa có controller/action.
 
 ## 7) Database scripts
 
 Thư mục `Databases` bao gồm:
 
-- `Databases/Database`: script tạo schema theo từng domain
-- `Databases/Samples`: script dữ liệu mẫu
+- `Databases/Database` — script tạo schema theo từng domain
+- `Databases/Samples` — script dữ liệu mẫu
 
 ## 8) Quy trình Git cơ bản
-
-Tạo nhánh mới và push:
 
 ```bash
 git checkout -b feature/ten-nhanh

@@ -1,6 +1,0 @@
-@Retail.Presentation_HostAddress = http://localhost:5251
-
-GET {{Retail.Presentation_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###
