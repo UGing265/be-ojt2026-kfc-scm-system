@@ -1,4 +1,5 @@
 using Authentication.Infrastructure.Data;
+using Authentication.Presentation.Extensions;
 using BuildingBlocks.Security;
 using BuildingBlocks.Web;
 using Microsoft.EntityFrameworkCore;
@@ -9,7 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithBearer();
-builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
+builder.Services.AddSwaggerAndAuth(builder.Configuration);
 
 // Database
 builder.Services.AddDbContext<AuthenticationDbContext>(options =>
@@ -19,6 +20,8 @@ builder.Services.AddDbContext<AuthenticationDbContext>(options =>
 builder.Services.AddCorsFromConfig(builder.Configuration);
 builder.Services.AddHealthChecks();
 
+// Application services
+builder.Services.AddApplicationServices();
 var app = builder.Build();
 
 // --- PIPELINE ---

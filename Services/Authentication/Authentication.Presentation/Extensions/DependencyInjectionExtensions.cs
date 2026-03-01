@@ -1,3 +1,8 @@
+using Authentication.Application.IRepositories;
+using Authentication.Application.IServices;
+using Authentication.Application.Services;
+using Authentication.Infrastructure.Repositories;
+
 namespace Authentication.Presentation.Extensions;
 
 public static class DependencyInjectionExtensions
@@ -5,10 +10,17 @@ public static class DependencyInjectionExtensions
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
         // Repositories
-
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
         // Services
-
+        services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<IPasswordHasher, PasswordHasher>();
+        services.AddScoped<IJwtService, JwtService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IRoleService, RoleService>();
         // UnitOfWork registration will be added when its abstraction is public and available.
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
         return services;
     }
 }

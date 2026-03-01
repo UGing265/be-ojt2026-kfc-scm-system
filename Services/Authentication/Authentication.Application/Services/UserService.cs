@@ -1,0 +1,169 @@
+﻿using Authentication.Application.DTOs.User;
+using Authentication.Application.IRepositories;
+using Authentication.Application.IServices;
+using Authentication.Domain.Entities;
+using Microsoft.Extensions.Logging;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Authentication.Application.Services
+{
+    public class UserService : IUserService
+    {
+        private readonly IUserRepository _userrepository;
+        private readonly IPasswordHasher _passwordHasher;
+        private readonly IUnitOfWork _unitOfWork;
+        private readonly ILogger<UserService> _logger;
+
+        public UserService(
+            IUserRepository userRepository,
+            IPasswordHasher passwordHasher,
+            IUnitOfWork unitOfWork,
+            ILogger<UserService> logger)
+        {
+            _userrepository = userRepository;
+            _passwordHasher = passwordHasher;
+            _unitOfWork = unitOfWork;
+            _logger = logger;
+        }
+        public async Task<CreateUserResponse> CreateUserAsync(CreateUserRequest request)
+        {
+            // Check if email already exists
+            var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
+            if (existingEmail != null)
+            {
+                throw new InvalidOperationException($"Email/Username already exists");
+            }
+            
+            // Check if username already exists
+            var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
+            if (existingUsername != null)
+            {
+                throw new InvalidOperationException($"Email/Username already exists");
+            }
+
+            var user =new User
+            {
+                Username = request.Username,
+                Email = request.Email,
+                PasswordHash = _passwordHasher.HashPassword(request.Password),
+                Fullname = request.Fullname,
+                Phone = request.Phone,
+                RoleId = 8,
+                Status = "Active",
+                CreatedAt = DateTime.UtcNow
+            };
+
+            //save using repository
+            await _userrepository.CreateUserAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+
+            //get role name since "user.Role.Name" doesnt work
+            var roleRepository = _unitOfWork.RoleRepository;
+            var role = await roleRepository.GetRoleByIdAsync(user.RoleId);
+
+            return new CreateUserResponse
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                Fullname = user.Fullname,
+                Phone = user.Phone,
+                Role = role.Name ?? "unknown"
+            };
+
+        }
+        public async Task<UpdateUserResponse> UpdateUserAsync(UpdateUserRequest request, int id)
+        {
+            var user = await _userrepository.GetUserByIdAsync(id);
+            if(user == null)
+            {
+                throw new Exception("User not found");
+            }
+
+            //update user properties
+            user.Email = request.Email;
+            user.Fullname = request.Fullname;
+            user.Phone = request.Phone;
+
+            await _userrepository.UpdateUserAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+
+            return new UpdateUserResponse
+            {
+                Username = user.Username,
+                Email = user.Email,
+                Fullname = user.Fullname,
+                Phone = user.Phone,
+                Role = user.Role.Name
+            };
+
+        }
+        public async Task<List<GetAllUsersResponse>> GetAllUsersAsync()
+        {
+            var users = await _userrepository.GetAllUsersAsync();
+
+            return users.Select(user => new GetAllUsersResponse
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                Fullname = user.Fullname,
+                Phone = user.Phone,
+                Role = user.Role.Name,
+                Status = user.Status
+            }).ToList();
+
+
+        }
+
+        public async Task<GetUserByIdResponse> GetUserByIdAsync(int id)
+        {
+            var user = await _userrepository.GetUserByIdAsync(id);
+
+            if(user == null)
+            {
+                throw new Exception("User not found");
+            }
+
+            return new GetUserByIdResponse
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                Fullname = user.Fullname,
+                Phone = user.Phone,
+                Role = user.Role.Name,
+                Status = user.Status,
+                CreatedAt = user.CreatedAt
+            };
+        }
+
+        public async Task<bool> ReactivateUserAsync(int id)
+        {
+            var result = await _userrepository.ReactivateUserAsync(id);
+
+            if(result)
+            {
+                await _unitOfWork.SaveChangesAsync();
+            }
+
+            return result;
+        }
+
+        public async Task<bool> SoftDeleteUserAsync(int id)
+        {
+            var result = await _userrepository.SoftDeleteUserAsync(id);
+            if(result)
+            {
+                await _unitOfWork.SaveChangesAsync();
+            }
+            return result;
+        }
+
+
+    }
+}

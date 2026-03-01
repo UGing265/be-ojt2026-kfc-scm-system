@@ -1,0 +1,99 @@
+﻿using Authentication.Application.IRepositories;
+using Authentication.Application.DTOs.User;
+using Authentication.Application.IServices;
+using Authentication.Domain.Entities;
+using Authentication.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Authentication.Infrastructure.Repositories
+{
+    public class UserRepository : IUserRepository
+    {
+        private readonly AuthenticationDbContext _context;
+        
+        public UserRepository(AuthenticationDbContext context)
+        {
+            _context = context;
+        }
+
+        //get all users include status inactive
+        public async Task<List<User>> GetAllUsersAsync()
+        {
+            return await _context.Users
+                .Include(u => u.Role)
+                .ToListAsync();
+        }
+        //get by id
+        public async Task<User?> GetUserByIdAsync(int id)
+        {
+            return await _context.Users
+                .Where(u => u.Id == id)
+                .Include(u => u.Role)   //check coi inclue la giup lay role name ko
+                .FirstOrDefaultAsync();
+        }
+        //create user
+        public async Task<User> CreateUserAsync(User request)
+        {
+            await _context.Users.AddAsync(request);
+            return request;
+        }
+        //update user
+        public async Task<User> UpdateUserAsync(User request)
+        {
+            _context.Users.Update(request);
+            return await Task.FromResult(request);
+        }
+        //sorf delete user
+        public async Task<bool> SoftDeleteUserAsync(int id)
+        {
+            var user = await _context.Users.FindAsync(id);
+            if (user == null) return false;
+
+            user.Status = "Inactive";
+            _context.Users.Update(user);
+            return true;
+        }
+        //reactive user
+        public async Task<bool> ReactivateUserAsync(int id)
+        {
+            var user = await _context.Users.FindAsync(id);
+            if (user == null) return false;
+
+            user.Status = "Active";
+            _context.Users.Update(user);
+            return true;
+        }
+
+        public async Task<User?> GetUserByUsernameAsync(string username)
+        {
+            return await _context.Users
+                .Where(u => u.Username == username)
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<User?> GetUserByEmailAsync(string email)
+        {
+            return await _context.Users
+                .Where(u => u.Email == email)
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<User?> CheckExistEmailAsync(string email)
+        {
+            return await _context.Users
+                .Where(u => u.Email == email)
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<User?> CheckExistUsernameAsync(string username)
+        {
+            return await _context.Users
+                .Where(u => u.Username == username)
+                .Include(u => u.Role)
+                .FirstOrDefaultAsync();
+        }
+    }
+}
