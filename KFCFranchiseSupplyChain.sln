@@ -79,6 +79,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Notification.Infrastructure
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Notification.Presentation", "Services\Notification\Notification.Presentation\Notification.Presentation.csproj", "{676F2A26-E456-445A-B8B4-EB4DB4110241}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BuildingBlocks", "BuildingBlocks\BuildingBlocks.csproj", "{99C44A08-78CD-49A3-9D19-018259EA9118}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -437,6 +439,18 @@ Global
 		{676F2A26-E456-445A-B8B4-EB4DB4110241}.Release|x64.Build.0 = Release|Any CPU
 		{676F2A26-E456-445A-B8B4-EB4DB4110241}.Release|x86.ActiveCfg = Release|Any CPU
 		{676F2A26-E456-445A-B8B4-EB4DB4110241}.Release|x86.Build.0 = Release|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Debug|x64.Build.0 = Debug|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Debug|x86.Build.0 = Debug|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Release|Any CPU.Build.0 = Release|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Release|x64.ActiveCfg = Release|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Release|x64.Build.0 = Release|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Release|x86.ActiveCfg = Release|Any CPU
+		{99C44A08-78CD-49A3-9D19-018259EA9118}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
