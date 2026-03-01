@@ -1,0 +1,14 @@
+﻿using Authentication.Application.DTOs.Login;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Authentication.Application.IServices
+{
+    public interface IAuthenticationService
+    {
+        Task<LoginResponse> LoginAsync(LoginRequest request);
+    }
+}

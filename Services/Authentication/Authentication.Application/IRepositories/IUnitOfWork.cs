@@ -6,7 +6,12 @@ using System.Threading.Tasks;
 
 namespace Authentication.Application.IRepositories
 {
-    internal interface IUnitOfWork
+    public interface IUnitOfWork : IDisposable
     {
+        IUserRepository UserRepository { get; }
+        IRoleRepository RoleRepository { get; }
+
+        Task<int> SaveChangesAsync();
+
     }
 }
