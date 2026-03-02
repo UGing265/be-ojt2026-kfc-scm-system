@@ -118,10 +118,38 @@ docker compose down
 
 ## 5) Build và kiểm tra lỗi
 
+### Build toàn bộ Solution (Khuyên dùng)
 ```bash
 dotnet restore
 dotnet clean
 dotnet build .\KFCFranchiseSupplyChain.sln
+```
+
+### Build từng Service riêng lẻ
+```bash
+# Gateway
+dotnet build .\GatewayAPI\GatewayAPI.csproj
+
+# 1. Authentication
+dotnet build .\Services\Authentication\Authentication.Presentation\Authentication.Presentation.csproj
+
+# 2. System
+dotnet build .\Services\System\System.Presentation\System.Presentation.csproj
+
+# 3. Purchase
+dotnet build .\Services\Purchase\Purchase.Presentation\Purchase.Presentation.csproj
+
+# 4. Inventory
+dotnet build .\Services\Inventory\Inventory.Presentation\Inventory.Presentation.csproj
+
+# 5. Finance
+dotnet build .\Services\Finance\Finance.Presentation\Finance.Presentation.csproj
+
+# 6. Logistics
+dotnet build .\Services\Logistics\Logistics.Presentation\Logistics.Presentation.csproj
+
+# 7. Notification
+dotnet build .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
 ```
 
 ## 6) Swagger & JWT
@@ -146,11 +174,34 @@ Thư mục `Databases` bao gồm:
 - `Databases/Database` — script tạo schema theo từng domain
 - `Databases/Samples` — script dữ liệu mẫu
 
-## 8) Quy trình Git cơ bản
+## 8) Quy trình Git & Husky (Pre-commit Hook)
 
+Project đã được cấu hình **Husky.Net** để tự động kiểm soát chất lượng code trước khi đẩy lên server.
+
+### Cách thức hoạt động
+Mỗi khi bạn chạy lệnh `git commit` hoặc `git push`, Husky sẽ **tự động chèn ngang** và chạy lệnh: 
+`dotnet build KFCFranchiseSupplyChain.sln --nologo --verbosity quiet`
+
+Husky sẽ quét các file code C# (`**/*.cs`) và file Project (`**/*.csproj`) mà bạn vừa sửa. Nếu code bị lỗi cú pháp (Build Failed), lệnh commit sẽ tự động bị huỷ (abort) ngay lập tức để bảo vệ server.
+
+### Các lệnh làm việc với Git & Husky
+
+**1. Commit code như bình thường (Husky tự động chạy ngầm):**
 ```bash
 git checkout -b feature/ten-nhanh
 git add .
 git commit -m "Mô tả thay đổi"
 git push -u origin feature/ten-nhanh
+```
+
+**2. Tự chạy kiểm tra bằng tay (Test trước khi commit):**
+Nếu bạn muốn tự kích hoạt để xem code mình có pass không trước khi gõ lệnh git:
+```bash
+dotnet husky run
+```
+
+**3. Bỏ qua kiểm tra (Bypass Hook):**
+Nếu bạn đang code dở dang, Build đang báo lỗi tanh bành nhưng bạn VẪN MUỐN lưu tạm (commit) lên nhánh cá nhân để chuyển máy khác làm tiếp, hãy thêm cờ `--no-verify`:
+```bash
+git commit -m "Lưu tạm code chưa xong" --no-verify
 ```
