@@ -74,7 +74,36 @@ dotnet run --project .\Services\Logistics\Logistics.Presentation\Logistics.Prese
 dotnet run --project .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
 ```
 
-### Cách B — Chạy bằng Docker Compose
+### Cách B — Chạy từng service với Hot Reload (Watch mode)
+Sử dụng lệnh `dotnet watch run` để tự động build và reload lại app mỗi khi lưu file (Ctrl+S) mà không cần tắt đi bật lại.
+
+```bash
+# Gateway (port 5000)
+dotnet watch run --project .\GatewayAPI\GatewayAPI.csproj
+
+# 1. Authentication (port 5001)
+dotnet watch run --project .\Services\Authentication\Authentication.Presentation\Authentication.Presentation.csproj
+
+# 2. System (port 5008)
+dotnet watch run --project .\Services\System\System.Presentation\System.Presentation.csproj
+
+# 3. Purchase (port 5003)
+dotnet watch run --project .\Services\Purchase\Purchase.Presentation\Purchase.Presentation.csproj
+
+# 4. Inventory (port 5004)
+dotnet watch run --project .\Services\Inventory\Inventory.Presentation\Inventory.Presentation.csproj
+
+# 5. Finance (port 5005)
+dotnet watch run --project .\Services\Finance\Finance.Presentation\Finance.Presentation.csproj
+
+# 6. Logistics (port 5006)
+dotnet watch run --project .\Services\Logistics\Logistics.Presentation\Logistics.Presentation.csproj
+
+# 7. Notification (port 5007)
+dotnet watch run --project .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
+```
+
+### Cách C — Chạy bằng Docker Compose (Khuyên dùng khi chạy tất cả)
 
 ```bash
 # Chạy tất cả
