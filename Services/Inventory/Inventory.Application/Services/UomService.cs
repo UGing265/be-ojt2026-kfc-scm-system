@@ -6,16 +6,16 @@ namespace Inventory.Application.Services;
 
 public class UomService : IUomService
 {
-    private readonly IUomRepository _uomRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public UomService(IUomRepository uomRepository)
+    public UomService(IUnitOfWork unitOfWork)
     {
-        _uomRepository = uomRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<IEnumerable<UomDto>> GetAllAsync()
     {
-        var uoms = await _uomRepository.GetAllAsync();
+        var uoms = await _unitOfWork.Uom.GetAllAsync();
 
         return uoms.Select(u => new UomDto
         {

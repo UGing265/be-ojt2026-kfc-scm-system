@@ -1,14 +1,28 @@
-﻿namespace Inventory.Application.IRepositories
+﻿using Inventory.Application.IRepositories;
+
+namespace Inventory.Application.IRepositories
 {
     public interface IUnitOfWork
-    {       
-        // interface repository
+    {
         ICategoryRepository Category { get; }
-
-
-
-
-
+        ICurrentInventoryRepository CurrentInventory { get; }
+        ICustomerRepository Customer { get; }
+        IInventoryAdjustmentRepository InventoryAdjustment { get; }
+        IInventoryAdjustmentItemRepository InventoryAdjustmentItem { get; }
+        ILocationRepository Location { get; }
+        IProductRepository Product { get; }
+        IProductLotRepository ProductLot { get; }
+        IPurchaseOrderRepository PurchaseOrder { get; }
+        IPurchaseOrderItemRepository PurchaseOrderItem { get; }
+        IReorderingRuleRepository ReorderingRule { get; }
+        ISaleOrderRepository SaleOrder { get; }
+        ISaleOrderItemRepository SaleOrderItem { get; }
+        IStockDocumentRepository StockDocument { get; }
+        IStockTransactionRepository StockTransaction { get; }
+        ISupplierRepository Supplier { get; }
+        ITransferOrderRepository TransferOrder { get; }
+        ITransferOrderItemRepository TransferOrderItem { get; }
+        IUomRepository Uom { get; }
 
         Task BeginTransactionAsync(CancellationToken cancellationToken = default);
 
