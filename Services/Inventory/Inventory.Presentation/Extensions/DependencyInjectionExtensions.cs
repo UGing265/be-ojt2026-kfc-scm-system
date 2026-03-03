@@ -4,25 +4,56 @@ using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Application.Services;
 using Inventory.Infrastructure.Repositories;
+using Microsoft.Extensions.DependencyInjection;
 
 public static class DependencyInjectionExtensions
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
-        // Repositories
-        services.AddScoped<IUomRepository, UomRepository>();
-        services.AddScoped<IProductRepository, ProductRepository>();
-        services.AddScoped<ICustomerRepository, CustomerRepository>();
+        // repo
         services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<ICurrentInventoryRepository, CurrentInventoryRepository>();
+        services.AddScoped<ICustomerRepository, CustomerRepository>();
+        services.AddScoped<IInventoryAdjustmentRepository, InventoryAdjustmentRepository>();
+        services.AddScoped<IInventoryAdjustmentItemRepository, InventoryAdjustmentItemRepository>();
+        services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IProductLotRepository, ProductLotRepository>();
+        services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
+        services.AddScoped<IPurchaseOrderItemRepository, PurchaseOrderItemRepository>();
+        services.AddScoped<IReorderingRuleRepository, ReorderingRuleRepository>();
+        services.AddScoped<ISaleOrderRepository, SaleOrderRepository>();
+        services.AddScoped<ISaleOrderItemRepository, SaleOrderItemRepository>();
+        services.AddScoped<IStockDocumentRepository, StockDocumentRepository>();
+        services.AddScoped<IStockTransactionRepository, StockTransactionRepository>();
+        services.AddScoped<ISupplierRepository, SupplierRepository>();
+        services.AddScoped<ITransferOrderRepository, TransferOrderRepository>();
+        services.AddScoped<ITransferOrderItemRepository, TransferOrderItemRepository>();
+        services.AddScoped<IUomRepository, UomRepository>();
 
-        // Services
-        services.AddScoped<IUomService, UomService>();
-        services.AddScoped<IProductService, ProductService>();
-        services.AddScoped<ICustomerService, CustomerService>();
+        // service
         services.AddScoped<ICategoryService, CategoryService>();
-        // UnitOfWork 
-        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ICurrentInventoryService, CurrentInventoryService>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<IInventoryAdjustmentService, InventoryAdjustmentService>();
+        services.AddScoped<IInventoryAdjustmentItemService, InventoryAdjustmentItemService>();
+        services.AddScoped<ILocationService, LocationService>();
+        services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IProductLotService, ProductLotService>();
+        services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
+        services.AddScoped<IPurchaseOrderItemService, PurchaseOrderItemService>();
+        services.AddScoped<IReorderingRuleService, ReorderingRuleService>();
+        services.AddScoped<ISaleOrderService, SaleOrderService>();
+        services.AddScoped<ISaleOrderItemService, SaleOrderItemService>();
+        services.AddScoped<IStockDocumentService, StockDocumentService>();
+        services.AddScoped<IStockTransactionService, StockTransactionService>();
+        services.AddScoped<ISupplierService, SupplierService>();
+        services.AddScoped<ITransferOrderService, TransferOrderService>();
+        services.AddScoped<ITransferOrderItemService, TransferOrderItemService>();
+        services.AddScoped<IUomService, UomService>();
 
+        //unit of work
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
         return services;
     }

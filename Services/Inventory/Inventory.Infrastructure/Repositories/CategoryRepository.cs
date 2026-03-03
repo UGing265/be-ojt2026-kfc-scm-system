@@ -11,7 +11,6 @@ namespace Inventory.Infrastructure.Repositories
 {
     public class CategoryRepository : ICategoryRepository
     {
-<<<<<<< Services/Inventory/Inventory.Infrastructure/Repositories/CategoryRepository.cs
         private readonly InventoryDbContext _inventoryDb;
 
         public CategoryRepository(InventoryDbContext inventoryDb)
@@ -172,18 +171,4 @@ namespace Inventory.Infrastructure.Repositories
         }
     }
 }
-=======
-        private readonly InventoryDbContext _context;
 
-        public CategoryRepository(InventoryDbContext context)
-        {
-            _context = context;
-        }
-
-        public Task<IEnumerable<Category>> GetAllAsync()
-        {
-            throw new System.NotImplementedException();
-        }
-    }
-}
->>>>>>> Services/Inventory/Inventory.Infrastructure/Repositories/CategoryRepository.cs
