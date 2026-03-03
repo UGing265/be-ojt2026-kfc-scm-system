@@ -2,6 +2,7 @@
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
+using BuildingBlocks.Exceptions;
 
 namespace Inventory.Application.Services
 {
@@ -29,7 +30,7 @@ namespace Inventory.Application.Services
         {
             var tree = await _unitOfWork.Category.GetSubTreeAsync(parentId);
             if (tree == null || !tree.Any())
-                throw new KeyNotFoundException($"No branch found for Category ID {parentId}.");
+                throw new NotFoundException($"No branch found for Category ID {parentId}.");
 
             return tree;
         }
@@ -38,7 +39,7 @@ namespace Inventory.Application.Services
         {
             var category = await _unitOfWork.Category.GetCategoryByIdAsync(id);
             if (category == null)
-                throw new KeyNotFoundException($"The category with ID {id} was not found.");
+                throw new NotFoundException($"The category with ID {id} was not found.");
 
             return category;
         }
@@ -47,7 +48,7 @@ namespace Inventory.Application.Services
         {
             var category = await _unitOfWork.Category.GetCategoryByNameAsync(name);
             if (category == null)
-                throw new KeyNotFoundException($"No category found with the name '{name}'.");
+                throw new NotFoundException($"No category found with the name '{name}'.");
 
             return category;
         }
@@ -66,7 +67,7 @@ namespace Inventory.Application.Services
         {
             var exists = await _unitOfWork.Category.GetCategoryByIdAsync(parentId);
             if (exists == null)
-                throw new KeyNotFoundException($"Parent category {parentId} does not exist.");
+                throw new NotFoundException($"Parent category {parentId} does not exist.");
 
             return await _unitOfWork.Category.GetAllChildIds(parentId);
         }
@@ -79,16 +80,16 @@ namespace Inventory.Application.Services
 
             var existing = await _unitOfWork.Category.GetCategoryByNameAsync(dto.Name);
             if (existing != null)
-                throw new InvalidOperationException($"Conflict: A category with the name '{dto.Name}' already exists.");
+                throw new ConflictException($"Conflict: A category with the name '{dto.Name}' already exists.");
 
             if (dto.ParentId.HasValue)
             {
                 var parent = await _unitOfWork.Category.GetCategoryByIdAsync(dto.ParentId.Value);
                 if (parent == null)
-                    throw new KeyNotFoundException($"Assignment failed: Parent category {dto.ParentId} not found.");
+                    throw new NotFoundException($"Assignment failed: Parent category {dto.ParentId} not found.");
 
                 if (!parent.IsActive)
-                    throw new InvalidOperationException("Dependency error: Cannot create a sub-category under an inactive parent.");
+                    throw new BadRequestException("Dependency error: Cannot create a sub-category under an inactive parent.");
             }
 
             await _unitOfWork.Category.AddCategoryAsync(dto);
@@ -102,11 +103,11 @@ namespace Inventory.Application.Services
 
             var category = await _unitOfWork.Category.GetCategoryByIdAsync(id);
             if (category == null)
-                throw new KeyNotFoundException($"Update failed: Category {id} not found.");
+                throw new NotFoundException($"Update failed: Category {id} not found.");
 
             var duplicate = await _unitOfWork.Category.GetCategoryByNameAsync(name);
             if (duplicate != null && duplicate.Id != id)
-                throw new InvalidOperationException($"The name '{name}' is already assigned to another category.");
+                throw new ConflictException($"The name '{name}' is already assigned to another category.");
 
             await _unitOfWork.Category.UpdateCategoryNameAsync(id, name);
 
@@ -117,13 +118,13 @@ namespace Inventory.Application.Services
         {
             var category = await _unitOfWork.Category.GetCategoryByIdAsync(id);
             if (category == null)
-                throw new KeyNotFoundException($"Status update failed: Category {id} not found.");
+                throw new NotFoundException($"Status update failed: Category {id} not found.");
 
             if (isActive && category.ParentId.HasValue)
             {
                 var parent = await _unitOfWork.Category.GetCategoryByIdAsync(category.ParentId.Value);
                 if (parent != null && !parent.IsActive)
-                    throw new InvalidOperationException("Dependency error: Cannot activate this category while its parent is disabled.");
+                    throw new BadRequestException("Dependency error: Cannot activate this category while its parent is disabled.");
             }
 
             await _unitOfWork.Category.UpdateStatusRecursive(id, isActive);
