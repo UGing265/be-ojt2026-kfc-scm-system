@@ -482,3 +482,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Database Sample Data Flag
+samples_loaded.flag
+
+# Database samples
+Samples/samples_loaded.flag
