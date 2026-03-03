@@ -16,6 +16,8 @@ public class InventoryDbContext : DbContext
 
     public virtual DbSet<Category> Categories { get; set; }
 
+    public virtual DbSet<Customer> Customers { get; set; }
+
     public virtual DbSet<CurrentInventory> CurrentInventories { get; set; }
 
     public virtual DbSet<InventoryAdjustment> InventoryAdjustments { get; set; }
@@ -34,11 +36,19 @@ public class InventoryDbContext : DbContext
 
     public virtual DbSet<ReorderingRule> ReorderingRules { get; set; }
 
+    public virtual DbSet<SaleOrder> SaleOrders { get; set; }
+
+    public virtual DbSet<SaleOrderItem> SaleOrderItems { get; set; }
+
     public virtual DbSet<StockDocument> StockDocuments { get; set; }
 
     public virtual DbSet<StockTransaction> StockTransactions { get; set; }
 
     public virtual DbSet<Supplier> Suppliers { get; set; }
+
+    public virtual DbSet<TransferOrder> TransferOrders { get; set; }
+
+    public virtual DbSet<TransferOrderItem> TransferOrderItems { get; set; }
 
     public virtual DbSet<Uom> Uoms { get; set; }
 

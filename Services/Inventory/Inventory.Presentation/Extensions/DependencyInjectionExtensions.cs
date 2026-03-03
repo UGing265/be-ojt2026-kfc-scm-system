@@ -12,10 +12,12 @@ public static class DependencyInjectionExtensions
         // Repositories
         services.AddScoped<IUomRepository, UomRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<ICustomerRepository, CustomerRepository>();
 
         // Services
         services.AddScoped<IUomService, UomService>();
         services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<ICustomerService, CustomerService>();
 
         // UnitOfWork registration will be added when its abstraction is public and available.
         return services;
