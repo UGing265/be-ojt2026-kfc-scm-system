@@ -6,16 +6,16 @@ namespace Inventory.Application.Services;
 
 public class CustomerService : ICustomerService
 {
-    private readonly ICustomerRepository _customerRepository;
+    private readonly IUnitOfWork _unitOfWork;
 
-    public CustomerService(ICustomerRepository customerRepository)
+    public CustomerService(IUnitOfWork unitOfWork)
     {
-        _customerRepository = customerRepository;
+        _unitOfWork = unitOfWork;
     }
 
     public async Task<IEnumerable<CustomerDto>> GetAllAsync()
     {
-        var customers = await _customerRepository.GetAllAsync();
+        var customers = await _unitOfWork.Customer.GetAllAsync();
         
         return customers.Select(c => new CustomerDto
         {
