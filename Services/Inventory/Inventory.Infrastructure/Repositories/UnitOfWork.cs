@@ -1,4 +1,6 @@
-﻿using Inventory.Application.IRepositories;
+
+using Microsoft.EntityFrameworkCore;
+using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -7,6 +9,22 @@ namespace Inventory.Infrastructure.Repositories
 {
     public class UnitOfWork : IUnitOfWork
     {
+<<<<<<< Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
+        private readonly InventoryDbContext _inventoryDb;
+        private bool _disposed = false; 
+        private IDbContextTransaction? _currentTransaction;
+
+        public ICategoryRepository Category { get; }
+
+
+
+        public UnitOfWork(InventoryDbContext inventoryDb)
+        {
+            _inventoryDb = inventoryDb;
+
+            Category = new CategoryRepository(_inventoryDb);
+        }
+=======
 
         private readonly InventoryDbContext _context;
         private IDbContextTransaction _currentTransaction;
@@ -77,26 +95,40 @@ namespace Inventory.Infrastructure.Repositories
             Uom = uom;
         }
 
+>>>>>>> Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
         public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)
         {
             if (_currentTransaction != null)
             {
                 throw new InvalidOperationException("A transaction is already in progress.");
             }
+<<<<<<< Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
+            _currentTransaction = await _inventoryDb.Database.BeginTransactionAsync(cancellationToken);
+=======
             _currentTransaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+>>>>>>> Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
         }
 
         public async Task CommitTransactionAsync(CancellationToken cancellationToken = default)
         {
             try
             {
+<<<<<<< Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
+                await _inventoryDb.SaveChangesAsync(cancellationToken);
+=======
                 await _context.SaveChangesAsync(cancellationToken);
+>>>>>>> Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
                 await _currentTransaction.CommitAsync(cancellationToken);
             }
             catch
             {
+<<<<<<< Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
+                await RollbackTransactionAsync(cancellationToken);
+                throw;
+=======
             await RollbackTransactionAsync(cancellationToken);
             throw;
+>>>>>>> Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
             }
             finally
             {
@@ -131,7 +163,11 @@ namespace Inventory.Infrastructure.Repositories
         public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             // help save changes in a single transaction
+<<<<<<< Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
+            return await _inventoryDb.SaveChangesAsync(cancellationToken);
+=======
             return await _context.SaveChangesAsync(cancellationToken);
+>>>>>>> Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
         }
 
         // Release unmanaged resources to avoid memory leaks
@@ -140,6 +176,9 @@ namespace Inventory.Infrastructure.Repositories
             Dispose(true);
             GC.SuppressFinalize(this);
         }
+<<<<<<< Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
+=======
 
+>>>>>>> Services/Inventory/Inventory.Infrastructure/Repositories/UnitOfWork.cs
     }
 }
