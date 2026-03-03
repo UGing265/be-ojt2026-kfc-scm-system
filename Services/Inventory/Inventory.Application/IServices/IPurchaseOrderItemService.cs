@@ -1,6 +1,8 @@
-namespace Inventory.Application.IServices
+using Inventory.Domain.Entities;
+
+namespace Inventory.Application.IServices;
+
+public interface IPurchaseOrderItemService
 {
-    public interface IPurchaseOrderItemService
-    {
-    }
+    Task<IEnumerable<PurchaseOrderItem>> GetAllAsync();
 }

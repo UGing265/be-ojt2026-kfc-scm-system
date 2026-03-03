@@ -21,6 +21,12 @@ public class PurchaseOrderItemConfiguration : IEntityTypeConfiguration<PurchaseO
         entity.Property(e => e.ReceivedQty)
             .HasColumnType("decimal(18, 3)")
             .HasColumnName("received_qty");
+        entity.Property(e => e.UnitPrice)
+            .HasColumnType("decimal(18, 2)")
+            .HasColumnName("unit_price");
+        entity.Property(e => e.Subtotal)
+            .HasColumnType("decimal(18, 2)")
+            .HasColumnName("subtotal");
 
         entity.HasOne(d => d.Product).WithMany(p => p.PurchaseOrderItems)
             .HasForeignKey(d => d.ProductId)

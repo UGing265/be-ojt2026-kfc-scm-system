@@ -1,6 +1,7 @@
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -15,9 +16,10 @@ namespace Inventory.Infrastructure.Repositories
             _context = context;
         }
 
-        public Task<IEnumerable<PurchaseOrderItem>> GetAllAsync()
+        public async Task<IEnumerable<PurchaseOrderItem>> GetAllAsync()
         {
-            throw new System.NotImplementedException();
+            return await _context.PurchaseOrderItems
+                .ToListAsync();
         }
     }
 }

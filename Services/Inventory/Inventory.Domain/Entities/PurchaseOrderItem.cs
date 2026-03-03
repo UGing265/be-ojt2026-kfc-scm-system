@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Inventory.Domain.Entities;
 
@@ -15,7 +14,13 @@ public partial class PurchaseOrderItem
 
     public decimal? ReceivedQty { get; set; }
 
+    public decimal? UnitPrice { get; set; }
+
+    public decimal? Subtotal { get; set; }
+
+    [JsonIgnore]
     public virtual Product? Product { get; set; }
 
+    [JsonIgnore]
     public virtual PurchaseOrder? PurchaseOrder { get; set; }
 }
