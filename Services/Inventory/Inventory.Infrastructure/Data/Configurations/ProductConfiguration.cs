@@ -45,9 +45,9 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .OnDelete(DeleteBehavior.ClientSetNull)
             .HasConstraintName("FK__products__base_u__7B5B524B");
 
-        entity.HasOne(d => d.Category).WithMany(p => p.Products)
-            .HasForeignKey(d => d.CategoryId)
-            .HasConstraintName("FK__products__catego__7D439ABD");
+        //entity.HasOne(d => d.Category).WithMany(p => p.Products)
+        //    .HasForeignKey(d => d.CategoryId)
+        //    .HasConstraintName("FK__products__catego__7D439ABD");
 
         entity.HasOne(d => d.PurchaseUom).WithMany(p => p.ProductPurchaseUoms)
             .HasForeignKey(d => d.PurchaseUomId)

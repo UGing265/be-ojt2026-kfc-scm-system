@@ -21,8 +21,8 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
             .HasColumnName("name");
         entity.Property(e => e.ParentId).HasColumnName("parent_id");
 
-        entity.HasOne(d => d.Parent).WithMany(p => p.InverseParent)
-            .HasForeignKey(d => d.ParentId)
-            .HasConstraintName("FK__categorie__paren__7E37BEF6");
+        //entity.HasOne(d => d.Parent).WithMany(p => p.InverseParent)
+        //    .HasForeignKey(d => d.ParentId)
+        //    .HasConstraintName("FK__categorie__paren__7E37BEF6");
     }
 }

@@ -5,14 +5,27 @@ using Microsoft.EntityFrameworkCore;
 using Inventory.Presentation.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithBearer();
-builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
+builder.Services.AddJwtAuthenticationFromEnv(config);
 
-builder.Services.AddInfrastructureServices(builder.Configuration);
+
+// database, third party 
+builder.Services.AddInfrastructureServices(config);
+
+// repositories, services, unit of work
 builder.Services.AddApplicationServices();
+
+// swagger, json
+builder.Services.AddSwaggerAndAuth(config);
+
+//presentation
+builder.Services.AddPresentationServices();
+
+
 
 builder.Services.AddCorsFromConfig(builder.Configuration);
 builder.Services.AddHealthChecks();
