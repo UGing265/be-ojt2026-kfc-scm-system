@@ -32,4 +32,8 @@ public partial class Location
     public virtual ICollection<StockTransaction> StockTransactionFromLocations { get; set; } = new List<StockTransaction>();
 
     public virtual ICollection<StockTransaction> StockTransactionToLocations { get; set; } = new List<StockTransaction>();
+
+    public int? WarehouseId { get; set; }
+
+    public virtual Warehouse? Warehouse { get; set; }
 }

@@ -52,6 +52,8 @@ public class InventoryDbContext : DbContext
 
     public virtual DbSet<Uom> Uoms { get; set; }
 
+    public virtual DbSet<Warehouse> Warehouses { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(InventoryDbContext).Assembly);

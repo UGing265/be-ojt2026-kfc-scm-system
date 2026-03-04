@@ -30,6 +30,8 @@ public static class DependencyInjectionExtensions
         services.AddScoped<ITransferOrderRepository, TransferOrderRepository>();
         services.AddScoped<ITransferOrderItemRepository, TransferOrderItemRepository>();
         services.AddScoped<IUomRepository, UomRepository>();
+        services.AddScoped<IWarehouseRepository, WarehouseRepository>();
+
 
         // service
         services.AddScoped<ICategoryService, CategoryService>();
@@ -51,6 +53,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<ITransferOrderService, TransferOrderService>();
         services.AddScoped<ITransferOrderItemService, TransferOrderItemService>();
         services.AddScoped<IUomService, UomService>();
+        services.AddScoped<IWarehouseService, WarehouseService>();
 
         //unit of work
         services.AddScoped<IUnitOfWork, UnitOfWork>();

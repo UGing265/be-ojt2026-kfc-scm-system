@@ -25,5 +25,9 @@ public class LocationConfiguration : IEntityTypeConfiguration<Location>
         entity.HasOne(d => d.Parent).WithMany(p => p.InverseParent)
             .HasForeignKey(d => d.ParentId)
             .HasConstraintName("FK__locations__paren__02084FDA");
+
+        entity.HasOne(d => d.Warehouse).WithMany(p => p.Locations)
+            .HasForeignKey(d => d.WarehouseId)
+            .HasConstraintName("FK_locations_warehouses");
     }
 }

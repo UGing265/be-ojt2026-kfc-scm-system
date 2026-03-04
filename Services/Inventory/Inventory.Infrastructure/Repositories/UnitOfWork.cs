@@ -34,6 +34,7 @@ namespace Inventory.Infrastructure.Repositories
         public ITransferOrderRepository TransferOrder { get; }
         public ITransferOrderItemRepository TransferOrderItem { get; }
         public IUomRepository Uom { get; }
+        public IWarehouseRepository Warehouse { get; }
 
 
         public UnitOfWork(
@@ -56,7 +57,8 @@ namespace Inventory.Infrastructure.Repositories
             ISupplierRepository supplier,
             ITransferOrderRepository transferOrder,
             ITransferOrderItemRepository transferOrderItem,
-            IUomRepository uom)
+            IUomRepository uom,
+            IWarehouseRepository warehouse)
         {
             _context = context;
             Category = category;
@@ -78,6 +80,7 @@ namespace Inventory.Infrastructure.Repositories
             TransferOrder = transferOrder;
             TransferOrderItem = transferOrderItem;
             Uom = uom;
+            Warehouse = warehouse;
         }
 
         public async Task BeginTransactionAsync(CancellationToken cancellationToken = default)

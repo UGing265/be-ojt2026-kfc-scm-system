@@ -23,6 +23,7 @@ namespace Inventory.Application.IRepositories
         ITransferOrderRepository TransferOrder { get; }
         ITransferOrderItemRepository TransferOrderItem { get; }
         IUomRepository Uom { get; }
+        IWarehouseRepository Warehouse { get; }
 
         Task BeginTransactionAsync(CancellationToken cancellationToken = default);
 
