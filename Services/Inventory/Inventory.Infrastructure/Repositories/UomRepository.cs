@@ -19,4 +19,9 @@ public class UomRepository : IUomRepository
     {
         return await _context.Uoms.ToListAsync();
     }
+
+    public async Task<Uom?> GetByIdAsync(int id)
+    {
+        return await _context.Uoms.FirstOrDefaultAsync(u => u.Id == id);
+    }
 }
