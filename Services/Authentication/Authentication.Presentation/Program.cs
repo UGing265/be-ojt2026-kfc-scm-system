@@ -2,6 +2,7 @@ using Authentication.Infrastructure.Data;
 using Authentication.Presentation.Extensions;
 using BuildingBlocks.Security;
 using BuildingBlocks.Web;
+using BuildingBlocks.Web.Middlewares;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +33,7 @@ if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docke
 }
 
 app.UseCors("Default");
+app.UseGlobalExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 
