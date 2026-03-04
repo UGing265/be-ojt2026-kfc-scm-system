@@ -1,4 +1,5 @@
 ﻿using Authentication.Application.DTOs.User;
+using Authentication.Application.DTOs.Common;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Domain.Entities;
@@ -52,7 +53,7 @@ namespace Authentication.Application.Services
                 PasswordHash = _passwordHasher.HashPassword(request.Password),
                 Fullname = request.Fullname,
                 Phone = request.Phone,
-                RoleId = 8,
+                RoleId = request.RoleId > 0 ? request.RoleId : 8,
                 Status = "Active",
                 CreatedAt = DateTime.UtcNow
             };
@@ -102,11 +103,11 @@ namespace Authentication.Application.Services
             };
 
         }
-        public async Task<List<GetAllUsersResponse>> GetAllUsersAsync()
+        public async Task<PagedResponse<GetAllUsersResponse>> GetUsersPaginatedAsync(int pageIndex, int pageSize)
         {
-            var users = await _userrepository.GetAllUsersAsync();
+            var (users, totalCount) = await _userrepository.GetUsersPaginatedAsync(pageIndex, pageSize);
 
-            return users.Select(user => new GetAllUsersResponse
+            var mappedUsers = users.Select(user => new GetAllUsersResponse
             {
                 Id = user.Id,
                 Username = user.Username,
@@ -117,7 +118,13 @@ namespace Authentication.Application.Services
                 Status = user.Status
             }).ToList();
 
-
+            return new PagedResponse<GetAllUsersResponse>
+            {
+                Data = mappedUsers,
+                PageIndex = pageIndex,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<GetUserByIdResponse> GetUserByIdAsync(int id)
