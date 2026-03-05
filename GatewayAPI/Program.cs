@@ -5,8 +5,18 @@ using Ocelot.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Ensure the application points to the target Ocelot configurations seamlessly
-builder.Configuration.AddJsonFile("ocelot.json", optional: false, reloadOnChange: true);
+// Setup loading Ocelot configuration file based on environment.
+var ocelotFile = $"ocelot.{builder.Environment.EnvironmentName}.json";
+var ocelotPath = Path.Combine(builder.Environment.ContentRootPath, ocelotFile);
+
+if (!File.Exists(ocelotPath))
+{
+    throw new FileNotFoundException(
+        $"Missing Ocelot configuration file '{ocelotFile}' for environment '{builder.Environment.EnvironmentName}'.",
+        ocelotPath);
+}
+
+builder.Configuration.AddJsonFile(ocelotFile, optional: false, reloadOnChange: true);
 
 // --- SERVICES ---
 builder.Services.AddControllers();
@@ -32,6 +42,35 @@ if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docke
 
 app.UseHttpsRedirection();
 app.UseCors("Default");
+
+// Setup friendly status code responses
+app.UseStatusCodePages(async context =>
+{
+    var response = context.HttpContext.Response;
+
+    if (response.StatusCode == StatusCodes.Status401Unauthorized)
+    {
+        response.ContentType = "application/json";
+        await response.WriteAsJsonAsync(new
+        {
+            success = false,
+            statusCode = StatusCodes.Status401Unauthorized,
+            message = "Unauthorized. Please provide a valid Bearer token."
+        });
+        return;
+    }
+
+    if (response.StatusCode == StatusCodes.Status404NotFound)
+    {
+        response.ContentType = "application/json";
+        await response.WriteAsJsonAsync(new
+        {
+            success = false,
+            statusCode = StatusCodes.Status404NotFound,
+            message = "Route not found on API Gateway. Please verify the upstream path and HTTP method."
+        });
+    }
+});
 
 app.UseAuthentication();
 app.UseAuthorization();
