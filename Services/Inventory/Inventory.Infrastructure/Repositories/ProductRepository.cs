@@ -18,4 +18,39 @@ public class ProductRepository : IProductRepository
     {
         return await _context.Products.ToListAsync();
     }
+
+    public async Task<IEnumerable<Product>> GetAllActiveAsync()
+    {
+        return await _context.Products
+            .Where(p => p.IsActive == true)
+            .ToListAsync();
+    }
+
+    public async Task<IEnumerable<Product>> GetAllArchivedAsync()
+    {
+        return await _context.Products
+            .Where(p => p.IsActive == false)
+            .ToListAsync();
+    }
+
+    public async Task<Product?> GetByIdAsync(int id)
+    {
+        return await _context.Products.FirstOrDefaultAsync(p => p.Id == id);
+    }
+
+    public async Task<Product?> GetByCodeAsync(string code)
+    {
+        return await _context.Products
+            .FirstOrDefaultAsync(p => p.Code.ToLower() == code.ToLower());
+    }
+
+    public async Task AddAsync(Product product)
+    {
+        await _context.Products.AddAsync(product);
+    }
+
+    public void Update(Product product)
+    {
+        _context.Products.Update(product);
+    }
 }

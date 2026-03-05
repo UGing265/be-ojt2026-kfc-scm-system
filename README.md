@@ -152,20 +152,90 @@ dotnet build .\Services\Logistics\Logistics.Presentation\Logistics.Presentation.
 dotnet build .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
 ```
 
-## 6) Swagger & JWT
+## 6) Ocelot Gateway & JWT (Chuẩn hóa)
 
-- Swagger UI: `/swagger` (mỗi service)
-- Health check: `/health` (mỗi service)
+### 6.1 Ocelot theo môi trường
 
-Cấu hình JWT trong `appsettings` hoặc biến môi trường:
+`GatewayAPI` sử dụng file Ocelot theo đúng `ASPNETCORE_ENVIRONMENT`:
 
-| Key | Mô tả |
-|-----|-------|
-| `Jwt:Authority` | URL của Authentication service |
-| `Jwt:Audience` | Tên audience (mặc định: `kfc-api`) |
-| `Jwt:RequireHttpsMetadata` | `false` cho development |
+- `Development` → `GatewayAPI/ocelot.Development.json`
+- `Docker` → `GatewayAPI/ocelot.Docker.json`
+- `Production` → `GatewayAPI/ocelot.Production.json`
 
-> **Lưu ý:** Nếu Swagger hiển thị `No operations defined in spec!` thì service đó chưa có controller/action.
+> Gateway sẽ fail startup nếu thiếu file Ocelot tương ứng môi trường để tránh chạy sai route.
+
+Các upstream route business đang theo chuẩn:
+
+- `/api/v1/auth/{everything}`
+- `/api/v1/system/{everything}`
+- `/api/v1/purchase/{everything}`
+- `/api/v1/inventory/{everything}`
+- `/api/v1/finance/{everything}`
+- `/api/v1/logistics/{everything}`
+- `/api/v1/notification/{everything}`
+
+Ví dụ gọi qua Gateway (Development):
+
+```bash
+GET http://localhost:5000/api/v1/inventory/products
+Authorization: Bearer <access_token>
+```
+
+---
+
+### 6.2 JWT chuẩn toàn hệ thống
+
+Token được phát hành bởi `Authentication` service và validate tại Gateway + các service protected thông qua `BuildingBlocks/Security/JwtExtensions.cs`.
+
+Thứ tự validate:
+
+1. **Ưu tiên Key-based validation** (khuyến nghị hiện tại):
+   - `Jwt:Key`
+   - `Jwt:Issuer`
+   - `Jwt:Audience`
+2. Nếu không có `Jwt:Key` mới fallback sang:
+   - `Jwt:Authority`
+   - `Jwt:Audience`
+
+Cấu hình JWT nên có trong `appsettings.*.json` (hoặc env vars):
+
+| Key | Bắt buộc | Ý nghĩa |
+|-----|----------|--------|
+| `Jwt:Key` | Có (khuyến nghị) | Secret key để verify token HMAC |
+| `Jwt:Issuer` | Có (khuyến nghị) | Issuer đã dùng khi phát hành token |
+| `Jwt:Audience` | Có | Audience của access token (mặc định: `kfc-api`) |
+| `Jwt:RequireHttpsMetadata` | Có | `false` cho Development/Docker |
+| `Jwt:Authority` | Tùy chọn | Chỉ dùng khi chạy authority-based/OIDC |
+
+---
+
+### 6.3 Swagger, Healthcheck, và test đúng cách
+
+- Swagger UI mỗi service: `/swagger`
+- Healthcheck mỗi service: `/health`
+- Gateway Swagger (`:5000/swagger`) chủ yếu hiển thị endpoint nội bộ của gateway/Ocelot, không phải toàn bộ downstream API business.
+
+Để test business API đúng:
+
+1. Login tại `Authentication` để lấy token.
+2. Gọi trực tiếp service (ví dụ Inventory `:5004`) hoặc gọi qua Gateway (`:5000/api/v1/...`).
+3. Luôn gửi header:
+
+```bash
+Authorization: Bearer <access_token>
+```
+
+---
+
+### 6.4 Friendly error response
+
+Hệ thống đã chuẩn hóa response lỗi tại `BuildingBlocks`:
+
+- Exception-based: `GlobalExceptionMiddleware`
+- Status-code-based (401/403/404): `MiddlewareExtensions` + JWT Events
+- Error mapping trung tâm: `BuildingBlocks/Web/Errors/ErrorCatalog.cs`
+
+Format trả về thống nhất theo `ApiResponse`.
 
 ## 7) Database scripts
 
