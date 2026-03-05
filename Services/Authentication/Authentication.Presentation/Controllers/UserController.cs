@@ -49,12 +49,10 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = "Admin")]
-        [SwaggerOperation(Summary = "Create a new user account with a specific role (Admin only)")]
+        [SwaggerOperation(Summary = "Create a new user account")]
         [SwaggerResponse(201, "User created successfully")]
         [SwaggerResponse(400, "Invalid request payload", typeof(Authentication.Application.DTOs.Common.ValidationErrorResponse))]
         [SwaggerResponse(401, "Unauthorized access", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
         [SwaggerResponse(500, "Internal server error", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
