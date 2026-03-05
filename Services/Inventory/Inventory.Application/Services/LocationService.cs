@@ -1,8 +1,265 @@
+using Inventory.Application.DTOs;
+using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
+using Inventory.Domain.Entities;
+using BuildingBlocks.Exceptions;
 
 namespace Inventory.Application.Services
 {
     public class LocationService : ILocationService
     {
+        private readonly IUnitOfWork _unitOfWork;
+
+        public LocationService(IUnitOfWork unitOfWork)
+        {
+            _unitOfWork = unitOfWork;
+        }
+
+        
+        public async Task CreateDefaultLocations(Warehouse warehouse)
+        {
+            var code = warehouse.WarehouseCode?.Trim() ?? string.Empty;
+
+            var defaultLocations = new[]
+            {
+                new Location { Name = $"{code}/Stock",   Type = "Stock",   IsActive = true, Warehouse = warehouse },
+                new Location { Name = $"{code}/Input",   Type = "Input",   IsActive = true, Warehouse = warehouse },
+                new Location { Name = $"{code}/Output",  Type = "Output",  IsActive = true, Warehouse = warehouse },
+                new Location { Name = $"{code}/Packing", Type = "Packing", IsActive = true, Warehouse = warehouse }
+            };
+
+            await _unitOfWork.Location.AddRangeAsync(defaultLocations);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        public async Task<IEnumerable<LocationDto>> GetAllAsync()
+        {
+            var locations = await _unitOfWork.Location.GetAllAsync();
+            return locations.Select(l => new LocationDto
+            {
+                Id = l.Id,
+                Name = l.Name,
+                Type = l.Type,
+                ParentId = l.ParentId,
+                WarehouseId = l.WarehouseId,
+                IsActive = l.IsActive ?? false
+            });
+        }
+
+        public async Task<IEnumerable<LocationDto>> GetActivesAsync()
+        {
+            var locations = await _unitOfWork.Location.GetAllAsync();
+            var filtered = locations.Where(l => l.IsActive == true);
+
+            return filtered.Select(l => new LocationDto
+            {
+                Id = l.Id,
+                Name = l.Name,
+                Type = l.Type,
+                ParentId = l.ParentId,
+                WarehouseId = l.WarehouseId,
+                IsActive = l.IsActive ?? false
+            });
+        }
+
+        public async Task<IEnumerable<LocationDto>> GetInactivesAsync()
+        {
+            var locations = await _unitOfWork.Location.GetAllAsync();
+            var filtered = locations.Where(l => l.IsActive != true);
+
+            return filtered.Select(l => new LocationDto
+            {
+                Id = l.Id,
+                Name = l.Name,
+                Type = l.Type,
+                ParentId = l.ParentId,
+                WarehouseId = l.WarehouseId,
+                IsActive = l.IsActive ?? false
+            });
+        }
+
+        public async Task<LocationDto?> GetByIdAsync(int id)
+        {
+            var location = await _unitOfWork.Location.GetByIdAsync(id);
+            if (location == null)
+            {
+                return null;
+            }
+
+            return new LocationDto
+            {
+                Id = location.Id,
+                Name = location.Name,
+                Type = location.Type,
+                ParentId = location.ParentId,
+                WarehouseId = location.WarehouseId,
+                IsActive = location.IsActive ?? false
+            };
+        }
+
+        public async Task<LocationDto> UpdateAsync(int id, LocationDto dto)
+        {
+            var location = await _unitOfWork.Location.GetByIdAsync(id);
+            if (location == null)
+            {
+                throw new NotFoundException($"The location with ID {id} was not found.");
+            }
+
+            var newName = dto.Name?.Trim();
+            var newType = dto.Type?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(newName) && newName.Length > 255)
+            {
+                throw new BadRequestException("Location name cannot exceed 255 characters.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(newType) && newType.Length > 255)
+            {
+                throw new BadRequestException("Location type cannot exceed 255 characters.");
+            }
+
+            // Validate parent cùng warehouse (nếu có)
+            if (dto.ParentId.HasValue)
+            {
+                var parent = await _unitOfWork.Location.GetByIdAsync(dto.ParentId.Value);
+                if (parent == null)
+                {
+                    throw new NotFoundException($"The parent location with ID {dto.ParentId.Value} was not found.");
+                }
+
+                if (parent.WarehouseId != location.WarehouseId)
+                {
+                    throw new BadRequestException("Parent location must belong to the same warehouse.");
+                }
+
+                // Chống tạo vòng (cycle) trong cây location
+                var currentParentId = dto.ParentId;
+                while (currentParentId.HasValue)
+                {
+                    if (currentParentId.Value == id)
+                    {
+                        throw new BadRequestException("Invalid hierarchy: a location cannot be its own ancestor.");
+                    }
+
+                    var currentParent = await _unitOfWork.Location.GetByIdAsync(currentParentId.Value);
+                    if (currentParent == null || currentParent.ParentId == null)
+                    {
+                        break;
+                    }
+
+                    currentParentId = currentParent.ParentId;
+                }
+
+                location.ParentId = dto.ParentId;
+            }
+
+            if (!string.IsNullOrWhiteSpace(newName))
+            {
+                // Chỉ check trùng khi thực sự đổi name
+                if (!string.Equals(newName, location.Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    var allLocations = await _unitOfWork.Location.GetAllAsync();
+                    var duplicate = allLocations.Any(l =>
+                        l.Id != id &&
+                        l.WarehouseId == location.WarehouseId &&
+                        l.Name != null &&
+                        l.Name.ToLower() == newName.ToLower());
+
+                    if (duplicate)
+                    {
+                        throw new ConflictException(
+                            $"A location with the name '{newName}' already exists in this warehouse.");
+                    }
+                }
+
+                location.Name = newName;
+            }
+
+            if (!string.IsNullOrWhiteSpace(newType))
+            {
+                location.Type = newType;
+            }
+
+            await _unitOfWork.Location.UpdateAsync(location);
+            await _unitOfWork.SaveChangesAsync();
+
+            return new LocationDto
+            {
+                Id = location.Id,
+                Name = location.Name,
+                Type = location.Type,
+                ParentId = location.ParentId,
+                WarehouseId = location.WarehouseId,
+                IsActive = location.IsActive ?? false
+            };
+        }
+
+        public async Task DeactivateAsync(int id)
+        {
+            var location = await _unitOfWork.Location.GetByIdAsync(id);
+            if (location == null)
+            {
+                throw new NotFoundException($"The location with ID {id} was not found.");
+            }
+
+            await _unitOfWork.Location.SetActiveStatusAsync(location, false);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+
+        public async Task ActivateAsync(int id)
+        {
+            var location = await _unitOfWork.Location.GetByIdAsync(id);
+            if (location == null)
+            {
+                throw new NotFoundException($"The location with ID {id} was not found.");
+            }
+
+            if (location.WarehouseId.HasValue)
+            {
+                var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(location.WarehouseId.Value);
+                if (warehouse == null)
+                {
+                    throw new NotFoundException(
+                        $"The warehouse with ID {location.WarehouseId.Value} for this location was not found.");
+                }
+
+                if (warehouse.IsActive != true)
+                {
+                    throw new BadRequestException(
+                        "Cannot activate this location because its warehouse is inactive. Please activate the warehouse first.");
+                }
+            }
+
+            await _unitOfWork.Location.SetActiveStatusAsync(location, true);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        public async Task DeleteAsync(int id)
+        {
+            var location = await _unitOfWork.Location.GetByIdAsync(id);
+            if (location == null)
+            {
+                throw new NotFoundException($"The location with ID {id} was not found.");
+            }
+
+            // Yêu cầu phải deactivate trước khi xóa để tránh nhầm lẫn
+            if (location.IsActive == true)
+            {
+                throw new BadRequestException("Cannot delete an active location. Please deactivate it first.");
+            }
+
+            // Không cho xóa nếu còn location con
+            var allLocations = await _unitOfWork.Location.GetAllAsync();
+            var hasChildren = allLocations.Any(l => l.ParentId == id);
+            if (hasChildren)
+            {
+                throw new BadRequestException("Cannot delete this location because it still has child locations. Please delete or reassign its child locations first.");
+            }
+
+            await _unitOfWork.Location.DeleteAsync(location);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
     }
 }

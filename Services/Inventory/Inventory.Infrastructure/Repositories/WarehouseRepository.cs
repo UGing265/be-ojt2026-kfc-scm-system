@@ -20,5 +20,40 @@ namespace Inventory.Infrastructure.Repositories
         {
             return await _context.Warehouses.ToListAsync();
         }
+
+        public async Task<Warehouse?> GetByIdAsync(int id)
+        {
+            return await _context.Warehouses.FirstOrDefaultAsync(w => w.Id == id);
+        }
+
+        public async Task<Warehouse?> GetByCodeAsync(string warehouseCode)
+        {
+            return await _context.Warehouses
+                .FirstOrDefaultAsync(w => w.WarehouseCode.ToLower() == warehouseCode.ToLower());
+        }
+
+        public Task UpdateAsync(Warehouse warehouse)
+        {
+            _context.Warehouses.Update(warehouse);
+            return Task.CompletedTask;
+        }
+
+        public Task SetActiveStatusAsync(Warehouse warehouse, bool isActive)
+        {
+            warehouse.IsActive = isActive;
+            _context.Warehouses.Update(warehouse);
+            return Task.CompletedTask;
+        }
+
+        public async Task AddAsync(Warehouse warehouse)
+        {
+            await _context.Warehouses.AddAsync(warehouse);
+        }
+
+        public Task DeleteAsync(Warehouse warehouse)
+        {
+            _context.Warehouses.Remove(warehouse);
+            return Task.CompletedTask;
+        }
     }
 }
