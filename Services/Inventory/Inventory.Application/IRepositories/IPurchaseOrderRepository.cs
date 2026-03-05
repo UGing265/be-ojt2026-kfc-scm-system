@@ -6,4 +6,15 @@ namespace Inventory.Application.IRepositories;
 public interface IPurchaseOrderRepository
 {
     Task<IEnumerable<PurchaseOrder>> GetAllAsync();
+    Task<PurchaseOrder?> GetByIdAsync(int id);
+    Task<List<PurchaseOrder>> GetBySupplierIdAsync(int supplierId);
+    Task<List<PurchaseOrder>> GetByStatusAsync(string status);
+    Task<List<PurchaseOrder>> GetByCreatedAtAsync(DateTime createdAt);
+    Task<List<PurchaseOrder>> GetByConfirmedAtAsync(DateTime confirmedAt);
+    Task<List<PurchaseOrder>> GetByCompletedAtAsync(DateTime completedAt);
+
+    Task UpdateSupplierAsync(int id, int supplierId);
+    Task UpdateStatusAsync(int id, string status);
+
+    Task AddAsync(CreatePurchaseOrderDto order);
 }
