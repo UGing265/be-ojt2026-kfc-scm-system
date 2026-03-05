@@ -74,7 +74,36 @@ dotnet run --project .\Services\Logistics\Logistics.Presentation\Logistics.Prese
 dotnet run --project .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
 ```
 
-### Cách B — Chạy bằng Docker Compose
+### Cách B — Chạy từng service với Hot Reload (Watch mode)
+Sử dụng lệnh `dotnet watch run` để tự động build và reload lại app mỗi khi lưu file (Ctrl+S) mà không cần tắt đi bật lại.
+
+```bash
+# Gateway (port 5000)
+dotnet watch run --project .\GatewayAPI\GatewayAPI.csproj
+
+# 1. Authentication (port 5001)
+dotnet watch run --project .\Services\Authentication\Authentication.Presentation\Authentication.Presentation.csproj
+
+# 2. System (port 5008)
+dotnet watch run --project .\Services\System\System.Presentation\System.Presentation.csproj
+
+# 3. Purchase (port 5003)
+dotnet watch run --project .\Services\Purchase\Purchase.Presentation\Purchase.Presentation.csproj
+
+# 4. Inventory (port 5004)
+dotnet watch run --project .\Services\Inventory\Inventory.Presentation\Inventory.Presentation.csproj
+
+# 5. Finance (port 5005)
+dotnet watch run --project .\Services\Finance\Finance.Presentation\Finance.Presentation.csproj
+
+# 6. Logistics (port 5006)
+dotnet watch run --project .\Services\Logistics\Logistics.Presentation\Logistics.Presentation.csproj
+
+# 7. Notification (port 5007)
+dotnet watch run --project .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
+```
+
+### Cách C — Chạy bằng Docker Compose (Khuyên dùng khi chạy tất cả)
 
 ```bash
 # Chạy tất cả
@@ -89,10 +118,38 @@ docker compose down
 
 ## 5) Build và kiểm tra lỗi
 
+### Build toàn bộ Solution (Khuyên dùng)
 ```bash
 dotnet restore
 dotnet clean
 dotnet build .\KFCFranchiseSupplyChain.sln
+```
+
+### Build từng Service riêng lẻ
+```bash
+# Gateway
+dotnet build .\GatewayAPI\GatewayAPI.csproj
+
+# 1. Authentication
+dotnet build .\Services\Authentication\Authentication.Presentation\Authentication.Presentation.csproj
+
+# 2. System
+dotnet build .\Services\System\System.Presentation\System.Presentation.csproj
+
+# 3. Purchase
+dotnet build .\Services\Purchase\Purchase.Presentation\Purchase.Presentation.csproj
+
+# 4. Inventory
+dotnet build .\Services\Inventory\Inventory.Presentation\Inventory.Presentation.csproj
+
+# 5. Finance
+dotnet build .\Services\Finance\Finance.Presentation\Finance.Presentation.csproj
+
+# 6. Logistics
+dotnet build .\Services\Logistics\Logistics.Presentation\Logistics.Presentation.csproj
+
+# 7. Notification
+dotnet build .\Services\Notification\Notification.Presentation\Notification.Presentation.csproj
 ```
 
 ## 6) Swagger & JWT
@@ -117,11 +174,34 @@ Thư mục `Databases` bao gồm:
 - `Databases/Database` — script tạo schema theo từng domain
 - `Databases/Samples` — script dữ liệu mẫu
 
-## 8) Quy trình Git cơ bản
+## 8) Quy trình Git & Husky (Pre-commit Hook)
 
+Project đã được cấu hình **Husky.Net** để tự động kiểm soát chất lượng code trước khi đẩy lên server.
+
+### Cách thức hoạt động
+Mỗi khi bạn chạy lệnh `git commit` hoặc `git push`, Husky sẽ **tự động chèn ngang** và chạy lệnh: 
+`dotnet build KFCFranchiseSupplyChain.sln --nologo --verbosity quiet`
+
+Husky sẽ quét các file code C# (`**/*.cs`) và file Project (`**/*.csproj`) mà bạn vừa sửa. Nếu code bị lỗi cú pháp (Build Failed), lệnh commit sẽ tự động bị huỷ (abort) ngay lập tức để bảo vệ server.
+
+### Các lệnh làm việc với Git & Husky
+
+**1. Commit code như bình thường (Husky tự động chạy ngầm):**
 ```bash
 git checkout -b feature/ten-nhanh
 git add .
 git commit -m "Mô tả thay đổi"
 git push -u origin feature/ten-nhanh
+```
+
+**2. Tự chạy kiểm tra bằng tay (Test trước khi commit):**
+Nếu bạn muốn tự kích hoạt để xem code mình có pass không trước khi gõ lệnh git:
+```bash
+dotnet husky run
+```
+
+**3. Bỏ qua kiểm tra (Bypass Hook):**
+Nếu bạn đang code dở dang, Build đang báo lỗi tanh bành nhưng bạn VẪN MUỐN lưu tạm (commit) lên nhánh cá nhân để chuyển máy khác làm tiếp, hãy thêm cờ `--no-verify`:
+```bash
+git commit -m "Lưu tạm code chưa xong" --no-verify
 ```

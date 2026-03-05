@@ -1,5 +1,6 @@
 using BuildingBlocks.Security;
 using BuildingBlocks.Web;
+using BuildingBlocks.Web.Middlewares;
 using Finance.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,6 +26,7 @@ if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docke
 }
 
 app.UseCors("Default");
+app.UseGlobalExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
 
