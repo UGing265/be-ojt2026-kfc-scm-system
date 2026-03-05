@@ -1,4 +1,5 @@
 ﻿using Authentication.Application.DTOs.User;
+using Authentication.Application.DTOs.Common;
 using Authentication.Domain.Entities;
 using System;
 using System.Collections.Generic;
@@ -10,7 +11,7 @@ namespace Authentication.Application.IServices
 {
     public interface IUserService
     {
-        Task<List<GetAllUsersResponse>> GetAllUsersAsync();
+        Task<PagedResponse<GetAllUsersResponse>> GetUsersPaginatedAsync(int pageIndex, int pageSize);
         Task<GetUserByIdResponse> GetUserByIdAsync(int id);
         Task<CreateUserResponse> CreateUserAsync(CreateUserRequest user);
         Task<UpdateUserResponse> UpdateUserAsync(UpdateUserRequest user, int id);

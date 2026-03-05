@@ -4,9 +4,9 @@ namespace Authentication.Application.DTOs.Login;
 
 public class LoginRequest
 {
-    [Required]
+    [Required(ErrorMessage = "Email or Username is required")]
     public string EmailOrUsername { get; set; } = string.Empty;
 
-    [Required]
+    [Required(ErrorMessage = "Password is required")]
     public string Password { get; set; } = string.Empty;
 }

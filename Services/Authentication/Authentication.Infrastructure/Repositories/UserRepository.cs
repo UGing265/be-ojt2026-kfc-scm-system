@@ -16,12 +16,17 @@ namespace Authentication.Infrastructure.Repositories
             _context = context;
         }
 
-        //get all users include status inactive
-        public async Task<List<User>> GetAllUsersAsync()
+        //get all users include status inactive with pagination
+        public async Task<(List<User> Users, int TotalCount)> GetUsersPaginatedAsync(int pageIndex, int pageSize)
         {
-            return await _context.Users
-                .Include(u => u.Role)
+            var query = _context.Users.Include(u => u.Role);
+            var totalCount = await query.CountAsync();
+            var users = await query
+                .Skip((pageIndex - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync();
+                
+            return (users, totalCount);
         }
         //get by id
         public async Task<User?> GetUserByIdAsync(int id)

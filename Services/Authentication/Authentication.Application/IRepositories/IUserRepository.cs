@@ -11,7 +11,7 @@ namespace Authentication.Application.IRepositories
     public interface IUserRepository
     {
         //querry
-        Task<List<User>> GetAllUsersAsync();
+        Task<(List<User> Users, int TotalCount)> GetUsersPaginatedAsync(int pageIndex, int pageSize);
         Task<User?> GetUserByIdAsync(int id);
         Task<User?> GetUserByUsernameAsync(string username);
         Task<User?> GetUserByEmailAsync(string email);
