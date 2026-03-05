@@ -21,6 +21,7 @@ public class LocationConfiguration : IEntityTypeConfiguration<Location>
         entity.Property(e => e.Type)
             .HasMaxLength(255)
             .HasColumnName("type");
+        entity.Property(e => e.WarehouseId).HasColumnName("warehouse_id");
 
         entity.HasOne(d => d.Parent).WithMany(p => p.InverseParent)
             .HasForeignKey(d => d.ParentId)

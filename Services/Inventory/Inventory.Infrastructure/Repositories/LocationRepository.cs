@@ -1,6 +1,7 @@
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -15,9 +16,38 @@ namespace Inventory.Infrastructure.Repositories
             _context = context;
         }
 
-        public Task<IEnumerable<Location>> GetAllAsync()
+        public async Task<IEnumerable<Location>> GetAllAsync()
         {
-            throw new System.NotImplementedException();
+            return await _context.Locations.ToListAsync();
+        }
+
+        public async Task<Location?> GetByIdAsync(int id)
+        {
+            return await _context.Locations.FirstOrDefaultAsync(l => l.Id == id);
+        }
+
+        public async Task AddRangeAsync(IEnumerable<Location> locations)
+        {
+            await _context.Locations.AddRangeAsync(locations);
+        }
+
+        public Task UpdateAsync(Location location)
+        {
+            _context.Locations.Update(location);
+            return Task.CompletedTask;
+        }
+
+        public Task SetActiveStatusAsync(Location location, bool isActive)
+        {
+            location.IsActive = isActive;
+            _context.Locations.Update(location);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAsync(Location location)
+        {
+            _context.Locations.Remove(location);
+            return Task.CompletedTask;
         }
     }
 }
