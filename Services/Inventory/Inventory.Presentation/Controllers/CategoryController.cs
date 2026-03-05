@@ -1,11 +1,13 @@
 ﻿using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/categories")] 
+    [Authorize]
     public class CategoryController : ControllerBase
     {
         private readonly ICategoryService _categoryService;

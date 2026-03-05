@@ -5,4 +5,10 @@ namespace Inventory.Application.IRepositories;
 public interface IProductRepository
 {
     Task<IEnumerable<Product>> GetAllAsync();
+    Task<IEnumerable<Product>> GetAllActiveAsync();
+    Task<IEnumerable<Product>> GetAllArchivedAsync();
+    Task<Product?> GetByIdAsync(int id);
+    Task<Product?> GetByCodeAsync(string code);
+    Task AddAsync(Product product);
+    void Update(Product product);
 }
