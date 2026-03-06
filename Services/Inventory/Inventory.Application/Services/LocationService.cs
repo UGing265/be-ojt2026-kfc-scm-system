@@ -46,6 +46,26 @@ namespace Inventory.Application.Services
             });
         }
 
+        public async Task<IEnumerable<LocationDto>> GetByWarehouseIdAsync(int warehouseId)
+        {
+            var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(warehouseId);
+            if (warehouse == null)
+            {
+                throw new NotFoundException($"The warehouse with ID {warehouseId} was not found.");
+            }
+
+            var locations = await _unitOfWork.Location.GetByWarehouseIdAsync(warehouseId);
+            return locations.Select(l => new LocationDto
+            {
+                Id = l.Id,
+                Name = l.Name,
+                Type = l.Type,
+                ParentId = l.ParentId,
+                WarehouseId = l.WarehouseId,
+                IsActive = l.IsActive ?? false
+            });
+        }
+
         public async Task<IEnumerable<LocationDto>> GetActivesAsync()
         {
             var locations = await _unitOfWork.Location.GetAllAsync();

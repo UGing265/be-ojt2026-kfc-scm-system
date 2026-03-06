@@ -36,6 +36,13 @@ public class LocationsController : ControllerBase
         return Ok(locations);
     }
 
+    [HttpGet("warehouse/{warehouseId:int}")]
+    public async Task<IActionResult> GetByWarehouseId(int warehouseId)
+    {
+        var locations = await _locationService.GetByWarehouseIdAsync(warehouseId);
+        return Ok(locations);
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {

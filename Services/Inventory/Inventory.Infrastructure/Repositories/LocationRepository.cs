@@ -21,6 +21,13 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.Locations.ToListAsync();
         }
 
+        public async Task<IEnumerable<Location>> GetByWarehouseIdAsync(int warehouseId)
+        {
+            return await _context.Locations
+                .Where(l => l.WarehouseId == warehouseId)
+                .ToListAsync();
+        }
+
         public async Task<Location?> GetByIdAsync(int id)
         {
             return await _context.Locations.FirstOrDefaultAsync(l => l.Id == id);

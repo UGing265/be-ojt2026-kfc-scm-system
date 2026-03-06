@@ -6,6 +6,8 @@ public interface ILocationRepository
 {
     Task<IEnumerable<Location>> GetAllAsync();
 
+    Task<IEnumerable<Location>> GetByWarehouseIdAsync(int warehouseId);
+
     Task<Location?> GetByIdAsync(int id);
 
     Task AddRangeAsync(IEnumerable<Location> locations);
