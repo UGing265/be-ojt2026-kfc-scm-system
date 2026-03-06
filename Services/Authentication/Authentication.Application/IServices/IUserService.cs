@@ -17,5 +17,6 @@ namespace Authentication.Application.IServices
         Task<UpdateUserResponse> UpdateUserAsync(UpdateUserRequest user, int id);
         Task<bool> SoftDeleteUserAsync(int id);
         Task<bool> ReactivateUserAsync(int id);
+        Task<User> UpdateUserPasswordAsync(UpdateUserPasswordRequest user, int id);
     }
 }
