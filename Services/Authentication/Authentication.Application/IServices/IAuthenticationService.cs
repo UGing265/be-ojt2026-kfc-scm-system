@@ -10,5 +10,7 @@ namespace Authentication.Application.IServices
     public interface IAuthenticationService
     {
         Task<LoginResponse> LoginAsync(LoginRequest request);
+        Task SendOtpAsync(ForgotPasswordRequest request);
+        Task ResetPasswordAsync(ResetPasswordRequest request);
     }
 }

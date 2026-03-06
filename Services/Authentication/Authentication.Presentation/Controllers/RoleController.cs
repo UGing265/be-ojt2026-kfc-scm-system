@@ -1,20 +1,24 @@
-﻿using Authentication.Application.IRepositories;
+using Authentication.Application.DTOs.Roles;
 using Authentication.Application.IServices;
 using Authentication.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Authentication.Application.DTOs.Common;
 using Swashbuckle.AspNetCore.Annotations;
+using Authentication.Application.Validations.Roles;
+using System.ComponentModel.DataAnnotations;
 
 namespace Authentication.Presentation.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize(Roles = "Admin")]
+    [Authorize]
     public class RoleController : ControllerBase
     {
         private readonly IRoleService _roleService;
-        public RoleController(IRoleService roleService)
+
+        public RoleController(
+            IRoleService roleService)
         {
             _roleService = roleService;
         }
@@ -22,8 +26,8 @@ namespace Authentication.Presentation.Controllers
         [HttpGet]
         [SwaggerOperation(Summary = "Get a list of all roles in the system (Admin only)")]
         [SwaggerResponse(200, "List of roles retrieved successfully", typeof(IEnumerable<Role>))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
+        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
+        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
         public async Task<IActionResult> GetAllRoles()
         {
             var roles = await _roleService.GetAllRolesAsync();
@@ -33,9 +37,9 @@ namespace Authentication.Presentation.Controllers
         [HttpGet("{id}")]
         [SwaggerOperation(Summary = "Get the details of a specific Role by ID (Admin only)")]
         [SwaggerResponse(200, "Role details retrieved successfully", typeof(Role))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(404, "Role not found", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
+        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
+        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
+        [SwaggerResponse(404, "Role not found", typeof(ErrorResponse))]
         public async Task<IActionResult> GetRoleById(int id)
         {
             var role = await _roleService.GetRoleByIdAsync(id);
@@ -45,26 +49,32 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPost]
-        [SwaggerOperation(Summary = "Create a new Role (Admin only)")]
-        [SwaggerResponse(201, "Role created successfully", typeof(Role))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        public async Task<IActionResult> CreateRole([FromBody] Role role)
+        public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest role)
         {
+            var validation = new CreateRoleValidation();
+            var validationResult = await validation.ValidateAsync(role);
+            if (!validationResult.IsValid)
+            {
+                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+            }
+
             var createdRole = await _roleService.CreateRoleAsync(role);
             return CreatedAtAction(nameof(GetRoleById), new { id = createdRole.Id }, createdRole);
         }
 
         [HttpPut("{id}")]
-        [SwaggerOperation(Summary = "Update details of an existing Role (Admin only)")]
-        [SwaggerResponse(200, "Role updated successfully", typeof(Role))]
-        [SwaggerResponse(400, "Invalid request payload", typeof(Authentication.Application.DTOs.Common.ValidationErrorResponse))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        public async Task<IActionResult> UpdateRole(int id, [FromBody] Role role)
+        public async Task<IActionResult> UpdateRole([FromRoute] int id, [FromBody] UpdateRoleRequest role)
         {
-            if (id != role.Id)
-                return BadRequest(new ErrorResponse { Message = "Role ID mismatch" });
+            if (role == null)
+                return BadRequest(new ErrorResponse { Message = "Request body is required" });
+
+            var validation = new UpdateRoleValidation();
+            var validationResult = await validation.ValidateAsync(role);
+            if (!validationResult.IsValid)
+            {
+                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+            }
+
             var updatedRole = await _roleService.UpdateRoleAsync(role, id);
             return Ok(updatedRole);
         }
@@ -72,9 +82,9 @@ namespace Authentication.Presentation.Controllers
         [HttpDelete("{id}")]
         [SwaggerOperation(Summary = "Permanently remove a Role from the system (Admin only)")]
         [SwaggerResponse(204, "Role deleted successfully")]
-        [SwaggerResponse(401, "Unauthorized access", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
-        [SwaggerResponse(404, "Role not found", typeof(Authentication.Application.DTOs.Common.ErrorResponse))]
+        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
+        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
+        [SwaggerResponse(404, "Role not found", typeof(ErrorResponse))]
         public async Task<IActionResult> DeleteRole(int id)
         {
             var result = await _roleService.DeleteRoleAsync(id);

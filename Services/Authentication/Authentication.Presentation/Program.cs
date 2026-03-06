@@ -1,5 +1,6 @@
 using Authentication.Infrastructure.Data;
 using Authentication.Presentation.Extensions;
+using Authentication.Application.DTOs;
 using BuildingBlocks.Security;
 using BuildingBlocks.Web;
 using BuildingBlocks.Web.Middlewares;
@@ -17,6 +18,9 @@ builder.Configuration.AddUserSecrets<Program>();
 // Database
 builder.Services.AddDbContext<AuthenticationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// Mail settings
+builder.Services.Configure<MailSetting>(builder.Configuration.GetSection("MailSettings"));
 
 // Shared configuration from BuildingBlocks
 builder.Services.AddCorsFromConfig(builder.Configuration);

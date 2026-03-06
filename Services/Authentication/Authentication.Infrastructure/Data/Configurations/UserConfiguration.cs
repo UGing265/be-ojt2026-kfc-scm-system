@@ -39,7 +39,7 @@ namespace Authentication.Infrastructure.Data.Configurations
                 .HasMaxLength(50)
                 .HasColumnName("fullname");
             entity.Property(e => e.Phone)
-                .HasMaxLength(50)
+                .HasMaxLength(12)
                 .HasColumnName("phone");
             entity.HasOne(d => d.Role).WithMany(p => p.Users)
                 .HasForeignKey(d => d.RoleId)
