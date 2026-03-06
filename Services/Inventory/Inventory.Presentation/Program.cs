@@ -12,6 +12,8 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithBearer();
 builder.Services.AddJwtAuthenticationFromEnv(config);
+builder.Configuration.AddUserSecrets<Program>();
+
 
 
 // database, third party 
