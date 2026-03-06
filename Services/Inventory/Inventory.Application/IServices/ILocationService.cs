@@ -9,6 +9,8 @@ namespace Inventory.Application.IServices
 
         Task<IEnumerable<LocationDto>> GetAllAsync();
 
+        Task<IEnumerable<LocationDto>> GetByWarehouseIdAsync(int warehouseId);
+
         Task<IEnumerable<LocationDto>> GetActivesAsync();
 
         Task<IEnumerable<LocationDto>> GetInactivesAsync();
