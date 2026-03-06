@@ -13,16 +13,13 @@ namespace Authentication.Presentation.Controllers
     public class UserController : ControllerBase
     {
         private readonly IUserService _userservice;
-        private readonly IPasswordHasher _passwordHasher;
         private readonly ILogger<UserController> _logger;
         
         public UserController(
             IUserService userservice,
-            IPasswordHasher passwordHasher,
             ILogger<UserController> logger)
         {
             _userservice = userservice;
-            _passwordHasher = passwordHasher;
             _logger = logger;
         }
 
