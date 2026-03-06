@@ -1,7 +1,8 @@
-﻿using Authentication.Application.DTOs.User;
+using Authentication.Application.DTOs.User;
 using Authentication.Application.DTOs.Common;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
+using Authentication.Application.Validations.User;
 using Authentication.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using System;
@@ -32,6 +33,13 @@ namespace Authentication.Application.Services
         }
         public async Task<CreateUserResponse> CreateUserAsync(CreateUserRequest request)
         {
+            var validation = new CreateUserValidation();
+            var validationResult = validation.Validate(request);
+            if (!validationResult.IsValid)
+            {
+                var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                throw new ArgumentException($"Validation failed: {errors}");
+            }
             // Check if email already exists
             var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
             if (existingEmail != null)
@@ -79,6 +87,15 @@ namespace Authentication.Application.Services
         }
         public async Task<UpdateUserResponse> UpdateUserAsync(UpdateUserRequest request, int id)
         {
+            var validation = new UpdateUserValidation();
+            var validationResult = validation.Validate(request);
+            if (!validationResult.IsValid)
+            {
+                var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                throw new ArgumentException($"Validation failed: {errors}");
+            }
+
+
             var user = await _userrepository.GetUserByIdAsync(id);
             if(user == null)
             {
@@ -171,6 +188,36 @@ namespace Authentication.Application.Services
             return result;
         }
 
+        public async Task<User> UpdateUserPasswordAsync(UpdateUserPasswordRequest user, int id)
+        {
+            var validation = new UpdateUserPasswordValidation();
+            var validationResult = validation.Validate(user);
+            if (!validationResult.IsValid)
+            {
+                var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
+                throw new ArgumentException($"Validation failed: {errors}");
+            }
+            var existingUser = await _userrepository.GetUserByIdAsync(id);
+            if (existingUser == null)
+            {
+                throw new Exception("User not found");
+            }
+
+            //check current password
+            if (!_passwordHasher.VerifyPassword(existingUser.PasswordHash, user.CurrentPassword))
+            {
+                throw new Exception("Current password is incorrect");
+            }
+
+            //update password
+            existingUser.PasswordHash = _passwordHasher.HashPassword(user.NewPassword);
+
+            await _userrepository.UpdateUserAsync(existingUser);
+            await _unitOfWork.SaveChangesAsync();
+
+            return existingUser;
+
+        }
 
     }
 }

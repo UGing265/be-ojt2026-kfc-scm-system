@@ -1,4 +1,5 @@
-﻿using Authentication.Domain.Entities;
+﻿using Authentication.Application.DTOs.Roles;
+using Authentication.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,8 +12,8 @@ namespace Authentication.Application.IServices
     {
         Task<List<Role>> GetAllRolesAsync();
         Task<Role> GetRoleByIdAsync(int id);
-        Task<Role> CreateRoleAsync(Role role);
-        Task<Role> UpdateRoleAsync(Role role, int id);
+        Task<CreateRoleResponse> CreateRoleAsync(CreateRoleRequest role);
+        Task<UpdateRoleResponse> UpdateRoleAsync(UpdateRoleRequest role, int id);
         Task<bool> DeleteRoleAsync(int id);
     }
 }

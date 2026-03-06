@@ -10,6 +10,8 @@ namespace Authentication.Application.IRepositories
     {
         IUserRepository UserRepository { get; }
         IRoleRepository RoleRepository { get; }
+        IEmailRepository EmailRepository { get; }
+
 
         Task<int> SaveChangesAsync();
 

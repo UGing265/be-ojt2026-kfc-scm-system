@@ -23,5 +23,6 @@ namespace Authentication.Application.IRepositories
         Task<User> UpdateUserAsync(User user);
         Task<bool> SoftDeleteUserAsync(int id);
         Task<bool> ReactivateUserAsync(int id);
+
     }
 }
