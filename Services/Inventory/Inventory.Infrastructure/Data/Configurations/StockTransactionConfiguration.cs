@@ -18,6 +18,9 @@ public class StockTransactionConfiguration : IEntityTypeConfiguration<StockTrans
             .HasColumnName("actual_qty");
         entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
         entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+        entity.Property(e => e.PlannedDate)
+            .HasColumnType("datetime2(7)")
+            .HasColumnName("planned_date");
         entity.Property(e => e.DocumentId).HasColumnName("document_id");
         entity.Property(e => e.FromLocationId).HasColumnName("from_location_id");
         entity.Property(e => e.LotId).HasColumnName("lot_id");

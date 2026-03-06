@@ -32,6 +32,8 @@ public partial class StockTransaction
 
     public DateTime? CompletedAt { get; set; }
 
+    public DateTime? PlannedDate { get; set; }
+
     public virtual StockDocument? Document { get; set; }
 
     public virtual Location? FromLocation { get; set; }
