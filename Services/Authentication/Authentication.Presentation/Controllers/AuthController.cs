@@ -7,6 +7,7 @@ using Authentication.Application.DTOs.Common;
 using Swashbuckle.AspNetCore.Annotations;
 using System.Security.Claims;
 using Authentication.Application.Validations.Login;
+using System.ComponentModel.DataAnnotations;
 
 namespace Authentication.Presentation.Controllers;
 
@@ -19,7 +20,10 @@ public class AuthController : ControllerBase
     private readonly ILogger<AuthController> _logger;
     private readonly IUnitOfWork _unitOfWork;
 
-    public AuthController(IAuthenticationService authService, ILogger<AuthController> logger, IUnitOfWork unitOfWork)
+    public AuthController(
+        IAuthenticationService authService,
+        ILogger<AuthController> logger,
+        IUnitOfWork unitOfWork)
     {
         _authService = authService;
         _logger = logger;
@@ -35,14 +39,15 @@ public class AuthController : ControllerBase
     [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
+        var validation = new LoginValidation();
+        var validationResult = validation.Validate(request);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+        }
+
         try
         {
-            if (!ModelState.IsValid)
-            {
-                var errors = ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).ToList();
-                return BadRequest(new ValidationErrorResponse { Message = "Invalid request data", Errors = errors });
-            }
-
             var result = await _authService.LoginAsync(request);
 
             if (result == null)
@@ -103,19 +108,14 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
         var validation = new ForgotPasswordValidation();
-        var validationResult = validation.Validate(request);
+        var validationResult = await validation.ValidateAsync(request);
         if (!validationResult.IsValid)
         {
-            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
-            throw new Exception($"Validation failed: {errors}");
+            throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
         }
 
         try
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(new { message = "Invalid request data", errors = ModelState });
-            }
             await _authService.SendOtpAsync(request);
             return Ok(new { message = "OTP sent to your email." });
         }
@@ -130,12 +130,15 @@ public class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
+        var validation = new ResetPasswordValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+        }
+
         try
         {
-            if (!ModelState.IsValid)
-            {
-                return BadRequest(new { message = "Invalid request data", errors = ModelState });
-            }
             await _authService.ResetPasswordAsync(request);
             return Ok(new { message = "Password reset successful." });
         }

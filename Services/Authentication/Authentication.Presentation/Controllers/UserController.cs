@@ -1,9 +1,11 @@
-﻿using Authentication.Application.DTOs.User;
+using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Authentication.Application.DTOs.Common;
 using Swashbuckle.AspNetCore.Annotations;
+using FluentValidation;
+using Authentication.Application.Validations.User;
 
 namespace Authentication.Presentation.Controllers
 {
@@ -14,7 +16,7 @@ namespace Authentication.Presentation.Controllers
     {
         private readonly IUserService _userservice;
         private readonly ILogger<UserController> _logger;
-        
+
         public UserController(
             IUserService userservice,
             ILogger<UserController> logger)
@@ -57,20 +59,15 @@ namespace Authentication.Presentation.Controllers
         [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
+            var validation = new CreateUserValidation();
+            var validationResult = await validation.ValidateAsync(request);
+            if (!validationResult.IsValid)
+            {
+                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+            }
+
             try
             {
-                if (!ModelState.IsValid)
-                {
-                    _logger.LogWarning("Invalid model state for user creation request");
-                    return BadRequest(new ValidationErrorResponse { 
-                        Message = "Invalid request data", 
-                        Errors = ModelState.Values
-                            .SelectMany(v => v.Errors)
-                            .Select(e => e.ErrorMessage)
-                            .ToList()
-                    });
-                }
-
                 var result = await _userservice.CreateUserAsync(request);
 
                 return CreatedAtAction(
@@ -103,19 +100,15 @@ namespace Authentication.Presentation.Controllers
         [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
         public async Task<IActionResult> UpdateUser([FromRoute] int id, [FromBody] UpdateUserRequest request)
         {
+            var validation = new UpdateUserValidation();
+            var validationResult = await validation.ValidateAsync(request);
+            if (!validationResult.IsValid)
+            {
+                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+            }
+
             try
             {
-                if (!ModelState.IsValid)
-                {
-                    return BadRequest(new ValidationErrorResponse { 
-                        Message = "Invalid request data", 
-                        Errors = ModelState.Values
-                            .SelectMany(v => v.Errors)
-                            .Select(e => e.ErrorMessage)
-                            .ToList()
-                    });
-                }
-
                 var result = await _userservice.UpdateUserAsync(request, id);
 
                 if (result == null)
@@ -163,31 +156,23 @@ namespace Authentication.Presentation.Controllers
         [HttpPut("{id}/user/password")]
         public async Task<IActionResult> UpdateUserPassword([FromRoute] int id, [FromBody] UpdateUserPasswordRequest request)
         {
+            var validation = new UpdateUserPasswordValidation();
+            var validationResult = await validation.ValidateAsync(request);
+            if (!validationResult.IsValid)
+            {
+                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+            }
+
             try
             {
-                if (!ModelState.IsValid)
-                {
-                    return BadRequest(new
-                    {
-                        message = "Invalid request data",
-                        errors = ModelState.Values
-                            .SelectMany(v => v.Errors)
-                            .Select(e => e.ErrorMessage)
-                            .ToList()
-                    });
-                }
-
                 var result = await _userservice.UpdateUserPasswordAsync(request, id);
 
                 if (result == null)
                 {
-                    return NotFound(new { message = "User not found" });
+                    return NotFound(new ErrorResponse { Message = "User not found" });
                 }
 
-                return Ok(new
-                {
-                    message = "User password updated successfully"
-                });
+                return Ok(new { message = "User password updated successfully" });
             }
             catch (Exception ex)
             {

@@ -1,7 +1,9 @@
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Application.Services;
+using Authentication.Application.Validations.User;
 using Authentication.Infrastructure.Repositories;
+using FluentValidation;
 
 namespace Authentication.Presentation.Extensions;
 
@@ -9,6 +11,9 @@ public static class DependencyInjectionExtensions
 {
     public static IServiceCollection AddApplicationServices(this IServiceCollection services)
     {
+        // FluentValidation: register all validators so controllers can inject IValidator<T>
+        services.AddValidatorsFromAssemblyContaining<CreateUserValidation>();
+
         // Repositories
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IRoleRepository, RoleRepository>();

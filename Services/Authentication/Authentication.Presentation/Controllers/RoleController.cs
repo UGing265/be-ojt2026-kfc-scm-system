@@ -1,10 +1,12 @@
-﻿using Authentication.Application.DTOs.Roles;
+using Authentication.Application.DTOs.Roles;
 using Authentication.Application.IServices;
 using Authentication.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Authentication.Application.DTOs.Common;
 using Swashbuckle.AspNetCore.Annotations;
+using Authentication.Application.Validations.Roles;
+using System.ComponentModel.DataAnnotations;
 
 namespace Authentication.Presentation.Controllers
 {
@@ -14,7 +16,9 @@ namespace Authentication.Presentation.Controllers
     public class RoleController : ControllerBase
     {
         private readonly IRoleService _roleService;
-        public RoleController(IRoleService roleService)
+
+        public RoleController(
+            IRoleService roleService)
         {
             _roleService = roleService;
         }
@@ -47,6 +51,13 @@ namespace Authentication.Presentation.Controllers
         [HttpPost]
         public async Task<IActionResult> CreateRole([FromBody] CreateRoleRequest role)
         {
+            var validation = new CreateRoleValidation();
+            var validationResult = await validation.ValidateAsync(role);
+            if (!validationResult.IsValid)
+            {
+                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+            }
+
             var createdRole = await _roleService.CreateRoleAsync(role);
             return CreatedAtAction(nameof(GetRoleById), new { id = createdRole.Id }, createdRole);
         }
@@ -55,7 +66,15 @@ namespace Authentication.Presentation.Controllers
         public async Task<IActionResult> UpdateRole([FromRoute] int id, [FromBody] UpdateRoleRequest role)
         {
             if (role == null)
-                return BadRequest();
+                return BadRequest(new ErrorResponse { Message = "Request body is required" });
+
+            var validation = new UpdateRoleValidation();
+            var validationResult = await validation.ValidateAsync(role);
+            if (!validationResult.IsValid)
+            {
+                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+            }
+
             var updatedRole = await _roleService.UpdateRoleAsync(role, id);
             return Ok(updatedRole);
         }
