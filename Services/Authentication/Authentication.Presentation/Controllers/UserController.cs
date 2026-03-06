@@ -57,6 +57,7 @@ namespace Authentication.Presentation.Controllers
         [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
         [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+        [AllowAnonymous]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
             var validation = new CreateUserValidation();
@@ -90,7 +91,6 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPut("{id}")]
-        [Authorize(Roles = "Admin")]
         [SwaggerOperation(Summary = "Update user account details (Admin only)")]
         [SwaggerResponse(200, "User updated successfully")]
         [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
@@ -126,7 +126,6 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpDelete("{id}")]
-        [Authorize(Roles = "Admin")]
         [SwaggerOperation(Summary = "Soft delete a user account (Admin only)")]
         [SwaggerResponse(204, "User deleted successfully")]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
@@ -140,7 +139,6 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPost("{id}/reactivate")]
-        [Authorize(Roles = "Admin")]
         [SwaggerOperation(Summary = "Reactivate a locked/deleted user account (Admin only)")]
         [SwaggerResponse(204, "User reactivated successfully")]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]

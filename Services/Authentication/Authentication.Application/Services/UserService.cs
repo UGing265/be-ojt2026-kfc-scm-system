@@ -61,7 +61,7 @@ namespace Authentication.Application.Services
                 PasswordHash = _passwordHasher.HashPassword(request.Password),
                 Fullname = request.Fullname,
                 Phone = request.Phone,
-                RoleId = request.RoleId > 0 ? request.RoleId : 8,
+                RoleId =  8,
                 Status = "Active",
                 CreatedAt = DateTime.UtcNow
             };

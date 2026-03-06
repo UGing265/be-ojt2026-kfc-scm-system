@@ -13,7 +13,4 @@ public class CreateUserRequest
     public string Fullname { get; set; } = string.Empty;
 
     public string Phone { get; set; } = string.Empty;
-
-    [Range(1, int.MaxValue, ErrorMessage = "Role ID must be greater than 0")]
-    public int RoleId { get; set; } = 8;
 }

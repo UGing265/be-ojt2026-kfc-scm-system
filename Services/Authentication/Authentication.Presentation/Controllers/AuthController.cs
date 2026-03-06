@@ -13,7 +13,6 @@ namespace Authentication.Presentation.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
 public class AuthController : ControllerBase
 {
     private readonly IAuthenticationService _authService;
