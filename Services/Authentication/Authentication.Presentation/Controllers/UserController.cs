@@ -1,10 +1,7 @@
 ﻿using Authentication.Application.DTOs.User;
-using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Authentication.Infrastructure.Ulties;
-using Authentication.Domain.Entities;
 using Authentication.Application.DTOs.Common;
 using Swashbuckle.AspNetCore.Annotations;
 

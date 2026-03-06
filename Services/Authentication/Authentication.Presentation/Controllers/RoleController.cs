@@ -1,5 +1,4 @@
 ﻿using Authentication.Application.DTOs.Roles;
-using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
