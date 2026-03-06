@@ -1,15 +1,11 @@
-using Authentication.Application.DTOs.User;
 using Authentication.Application.DTOs.Common;
+using Authentication.Application.DTOs.User;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Application.Validations.User;
 using Authentication.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using Org.BouncyCastle.Asn1.Ocsp;
 
 namespace Authentication.Application.Services
 {
@@ -61,7 +57,7 @@ namespace Authentication.Application.Services
                 PasswordHash = _passwordHasher.HashPassword(request.Password),
                 Fullname = request.Fullname,
                 Phone = request.Phone,
-                RoleId =  8,
+                RoleId =  2,
                 Status = "Active",
                 CreatedAt = DateTime.UtcNow
             };
@@ -190,13 +186,6 @@ namespace Authentication.Application.Services
 
         public async Task<User> UpdateUserPasswordAsync(UpdateUserPasswordRequest user, int id)
         {
-            var validation = new UpdateUserPasswordValidation();
-            var validationResult = validation.Validate(user);
-            if (!validationResult.IsValid)
-            {
-                var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-                throw new ArgumentException($"Validation failed: {errors}");
-            }
             var existingUser = await _userrepository.GetUserByIdAsync(id);
             if (existingUser == null)
             {
@@ -219,5 +208,21 @@ namespace Authentication.Application.Services
 
         }
 
+        public async Task<User> UpdateUserForAdminAsync(UpdateUserForAdminRequest request, int id)
+        {
+            var user = await _userrepository.GetUserByIdAsync(id);
+            if (user == null)
+            {
+                throw new Exception("User not found");
+            }
+
+            //update user properties
+            user.RoleId = request.RoleId;
+
+            await _userrepository.UpdateUserAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+
+            return user;
+        }
     }
 }

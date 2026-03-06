@@ -50,9 +50,9 @@ namespace Authentication.Application.Services
         public async Task<bool> DeleteRoleAsync(int id)
         {
             var result = await _roleRepository.DeleteRoleAsync(id);
-            if (!result)
+            if (result)
             {
-                throw new Exception("Role not found");
+                await _unitOfWork.SaveChangesAsync();
             }
             return result;
         }
