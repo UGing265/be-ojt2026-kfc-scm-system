@@ -23,6 +23,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithBearer();
 builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
+builder.Configuration.AddUserSecrets<Program>();
 
 // Shared configuration from BuildingBlocks
 builder.Services.AddCorsFromConfig(builder.Configuration);
