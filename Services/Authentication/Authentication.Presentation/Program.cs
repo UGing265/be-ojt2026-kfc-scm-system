@@ -12,6 +12,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithBearer();
 builder.Services.AddSwaggerAndAuth(builder.Configuration);
+builder.Configuration.AddUserSecrets<Program>();
 
 // Database
 builder.Services.AddDbContext<AuthenticationDbContext>(options =>
