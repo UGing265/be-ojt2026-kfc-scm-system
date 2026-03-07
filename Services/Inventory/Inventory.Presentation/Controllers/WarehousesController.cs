@@ -1,11 +1,13 @@
 using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Inventory.Presentation.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class WarehousesController : ControllerBase
 {
     private readonly IWarehouseService _warehouseService;
