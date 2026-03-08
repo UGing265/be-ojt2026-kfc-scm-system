@@ -1,4 +1,3 @@
-using Inventory.Application.DTOs;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IRepositories;
@@ -6,4 +5,8 @@ namespace Inventory.Application.IRepositories;
 public interface IStockTransactionRepository
 {
     Task<IEnumerable<StockTransaction>> GetAllAsync();
+    Task<StockTransaction?> GetByIdAsync(int id);
+    Task AddAsync(StockTransaction transaction);
+    Task UpdateAsync(StockTransaction transaction);
+    Task DeleteAsync(StockTransaction transaction);
 }
