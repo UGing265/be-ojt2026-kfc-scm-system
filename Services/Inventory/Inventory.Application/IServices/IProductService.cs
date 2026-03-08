@@ -4,8 +4,12 @@ namespace Inventory.Application.IServices;
 
 public interface IProductService
 {
-    Task<IEnumerable<ProductDto>> GetAllAsync();
-    Task<IEnumerable<ProductDto>> GetArchivedAsync();
+    Task<PagedResultDto<ProductDto>> GetAllAsync(
+        string? search = null,
+        bool? isActive = true,
+        int? categoryId = null,
+        int page = 1,
+        int pageSize = 5);
     Task<ProductDto> GetByIdAsync(int id);
     Task<ProductDto> GetByCodeAsync(string code);
     Task CreateAsync(CreateProductDto dto);
