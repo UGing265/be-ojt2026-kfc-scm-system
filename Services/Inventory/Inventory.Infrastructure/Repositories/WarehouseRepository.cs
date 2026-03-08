@@ -21,6 +21,24 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.Warehouses.ToListAsync();
         }
 
+        public async Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null)
+        {
+            var query = _context.Warehouses.AsQueryable();
+            if (isActive.HasValue)
+            {
+                query = query.Where(w => w.IsActive == isActive.Value);
+            }
+
+            var totalCount = await query.CountAsync();
+            var items = await query
+                .OrderBy(w => w.Id)
+                .Skip((pageIndex - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (items, totalCount);
+        }
+
         public async Task<Warehouse?> GetByIdAsync(int id)
         {
             return await _context.Warehouses.FirstOrDefaultAsync(w => w.Id == id);

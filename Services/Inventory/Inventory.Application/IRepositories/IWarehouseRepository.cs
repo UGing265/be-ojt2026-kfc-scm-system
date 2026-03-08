@@ -6,6 +6,8 @@ public interface IWarehouseRepository
 {
     Task<IEnumerable<Warehouse>> GetAllAsync();
 
+    Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null);
+
     Task<Warehouse?> GetByIdAsync(int id);
 
     Task<Warehouse?> GetByCodeAsync(string warehouseCode);

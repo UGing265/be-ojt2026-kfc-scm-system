@@ -1,4 +1,5 @@
 using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.Common;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IServices
@@ -7,9 +8,13 @@ namespace Inventory.Application.IServices
     {
         Task CreateDefaultLocations(Warehouse warehouse);
 
+        Task<LocationDto> CreateAsync(CreateLocationDto dto);
+
         Task<IEnumerable<LocationDto>> GetAllAsync();
 
         Task<IEnumerable<LocationDto>> GetByWarehouseIdAsync(int warehouseId);
+
+        Task<PagedResponse<LocationDto>> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null);
 
         Task<IEnumerable<LocationDto>> GetActivesAsync();
 

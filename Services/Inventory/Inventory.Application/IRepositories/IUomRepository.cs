@@ -1,4 +1,3 @@
-using Inventory.Application.DTOs;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IRepositories;
@@ -6,5 +5,20 @@ namespace Inventory.Application.IRepositories;
 public interface IUomRepository
 {
     Task<IEnumerable<Uom>> GetAllAsync();
+
+    Task<(IEnumerable<Uom> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, string? category = null, bool? isBaseUnit = null);
+
     Task<Uom?> GetByIdAsync(int id);
+
+    Task<Uom?> GetBaseUnitByCategoryAsync(string category);
+
+    Task<IEnumerable<Uom>> GetByCategoryAsync(string category);
+
+    Task AddAsync(Uom uom);
+
+    Task UpdateAsync(Uom uom);
+
+    Task DeleteAsync(Uom uom);
+
+    Task<bool> IsUsedByProductsOrStockTransactionsAsync(int uomId);
 }

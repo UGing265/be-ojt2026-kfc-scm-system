@@ -17,32 +17,19 @@ public class LocationsController : ControllerBase
         _locationService = locationService;
     }
 
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateLocationDto dto)
+    {
+        var location = await _locationService.CreateAsync(dto);
+        return StatusCode(201, location);
+    }
+
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] int? warehouseId = null, [FromQuery] bool? isActive = null)
     {
-        var locations = await _locationService.GetAllAsync();
-        return Ok(locations);
-    }
-
-    [HttpGet("active")]
-    public async Task<IActionResult> GetActives()
-    {
-        var locations = await _locationService.GetActivesAsync();
-        return Ok(locations);
-    }
-
-    [HttpGet("inactive")]
-    public async Task<IActionResult> GetInactives()
-    {
-        var locations = await _locationService.GetInactivesAsync();
-        return Ok(locations);
-    }
-
-    [HttpGet("warehouse/{warehouseId:int}")]
-    public async Task<IActionResult> GetByWarehouseId(int warehouseId)
-    {
-        var locations = await _locationService.GetByWarehouseIdAsync(warehouseId);
-        return Ok(locations);
+        var result = await _locationService.GetPaginatedAsync(pageIndex, pageSize, warehouseId, isActive);
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]

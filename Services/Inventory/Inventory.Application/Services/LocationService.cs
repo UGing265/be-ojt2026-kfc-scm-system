@@ -1,4 +1,5 @@
 using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.Common;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
@@ -16,6 +17,88 @@ namespace Inventory.Application.Services
         }
 
         
+        public async Task<LocationDto> CreateAsync(CreateLocationDto dto)
+        {
+            var name = dto.Name?.Trim();
+            var type = dto.Type?.Trim();
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new BadRequestException("Location name is required.");
+            }
+
+            if (name.Length > 255)
+            {
+                throw new BadRequestException("Location name cannot exceed 255 characters.");
+            }
+
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                throw new BadRequestException("Location type is required.");
+            }
+
+            if (type.Length > 255)
+            {
+                throw new BadRequestException("Location type cannot exceed 255 characters.");
+            }
+
+            var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(dto.WarehouseId);
+            if (warehouse == null)
+            {
+                throw new NotFoundException($"The warehouse with ID {dto.WarehouseId} was not found.");
+            }
+
+            if (warehouse.IsActive != true)
+            {
+                throw new BadRequestException("Cannot create a location for an inactive warehouse. Please activate the warehouse first.");
+            }
+
+            if (dto.ParentId.HasValue)
+            {
+                var parent = await _unitOfWork.Location.GetByIdAsync(dto.ParentId.Value);
+                if (parent == null)
+                {
+                    throw new NotFoundException($"The parent location with ID {dto.ParentId.Value} was not found.");
+                }
+
+                if (parent.WarehouseId != dto.WarehouseId)
+                {
+                    throw new BadRequestException("Parent location must belong to the same warehouse.");
+                }
+            }
+
+            var allLocations = await _unitOfWork.Location.GetByWarehouseIdAsync(dto.WarehouseId);
+            var duplicateName = allLocations.Any(l =>
+                l.Name != null &&
+                l.Name.ToLower() == name.ToLower());
+            if (duplicateName)
+            {
+                throw new ConflictException($"A location with the name '{name}' already exists in this warehouse.");
+            }
+
+            var location = new Location
+            {
+                Name = name,
+                Type = type,
+                WarehouseId = dto.WarehouseId,
+                ParentId = dto.ParentId,
+                IsActive = true
+            };
+
+            await _unitOfWork.Location.AddRangeAsync(new[] { location });
+            await _unitOfWork.SaveChangesAsync();
+
+            return new LocationDto
+            {
+                Id = location.Id,
+                Name = location.Name,
+                Type = location.Type,
+                ParentId = location.ParentId,
+                WarehouseId = location.WarehouseId,
+                IsActive = location.IsActive ?? true
+            };
+        }
+
         public async Task CreateDefaultLocations(Warehouse warehouse)
         {
             var code = warehouse.WarehouseCode?.Trim() ?? string.Empty;
@@ -64,6 +147,42 @@ namespace Inventory.Application.Services
                 WarehouseId = l.WarehouseId,
                 IsActive = l.IsActive ?? false
             });
+        }
+
+        public async Task<PagedResponse<LocationDto>> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null)
+        {
+            if (pageIndex < 1)
+                throw new BadRequestException("PageIndex must be greater than 0.");
+            if (pageSize < 1 || pageSize > 100)
+                throw new BadRequestException("PageSize must be between 1 and 100.");
+
+            if (warehouseId.HasValue)
+            {
+                var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(warehouseId.Value);
+                if (warehouse == null)
+                {
+                    throw new NotFoundException($"The warehouse with ID {warehouseId.Value} was not found.");
+                }
+            }
+
+            var (items, totalCount) = await _unitOfWork.Location.GetPaginatedAsync(pageIndex, pageSize, warehouseId, isActive);
+            var data = items.Select(l => new LocationDto
+            {
+                Id = l.Id,
+                Name = l.Name,
+                Type = l.Type,
+                ParentId = l.ParentId,
+                WarehouseId = l.WarehouseId,
+                IsActive = l.IsActive ?? false
+            });
+
+            return new PagedResponse<LocationDto>
+            {
+                Data = data,
+                PageIndex = pageIndex,
+                PageSize = pageSize,
+                TotalCount = totalCount
+            };
         }
 
         public async Task<IEnumerable<LocationDto>> GetActivesAsync()
