@@ -21,12 +21,20 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.Warehouses.ToListAsync();
         }
 
-        public async Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null)
+        public async Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null, string? search = null)
         {
             var query = _context.Warehouses.AsQueryable();
             if (isActive.HasValue)
             {
                 query = query.Where(w => w.IsActive == isActive.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var searchTerm = search.Trim().ToLower();
+                query = query.Where(w =>
+                    (w.Name != null && w.Name.ToLower().Contains(searchTerm)) ||
+                    (w.WarehouseCode != null && w.WarehouseCode.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync();

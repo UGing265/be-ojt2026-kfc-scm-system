@@ -1,5 +1,4 @@
 using Inventory.Application.DTOs;
-using Inventory.Application.DTOs.Common;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
@@ -149,10 +148,10 @@ namespace Inventory.Application.Services
             });
         }
 
-        public async Task<PagedResponse<LocationDto>> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null)
+        public async Task<PagedResultDto<LocationDto>> GetPaginatedAsync(int page, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null)
         {
-            if (pageIndex < 1)
-                throw new BadRequestException("PageIndex must be greater than 0.");
+            if (page < 1)
+                throw new BadRequestException("Page must be greater than 0.");
             if (pageSize < 1 || pageSize > 100)
                 throw new BadRequestException("PageSize must be between 1 and 100.");
 
@@ -165,7 +164,7 @@ namespace Inventory.Application.Services
                 }
             }
 
-            var (items, totalCount) = await _unitOfWork.Location.GetPaginatedAsync(pageIndex, pageSize, warehouseId, isActive);
+            var (items, totalCount) = await _unitOfWork.Location.GetPaginatedAsync(page, pageSize, warehouseId, isActive, search);
             var data = items.Select(l => new LocationDto
             {
                 Id = l.Id,
@@ -174,14 +173,19 @@ namespace Inventory.Application.Services
                 ParentId = l.ParentId,
                 WarehouseId = l.WarehouseId,
                 IsActive = l.IsActive ?? false
-            });
+            }).ToList();
 
-            return new PagedResponse<LocationDto>
+            var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+            return new PagedResultDto<LocationDto>
             {
-                Data = data,
-                PageIndex = pageIndex,
+                Items = data,
+                Page = page,
                 PageSize = pageSize,
-                TotalCount = totalCount
+                TotalItems = totalCount,
+                TotalPages = totalPages,
+                HasNext = page < totalPages,
+                HasPrevious = page > 1 && totalCount > 0
             };
         }
 
@@ -318,6 +322,20 @@ namespace Inventory.Application.Services
             {
                 location.Type = newType;
             }
+
+            if (dto.IsActive == true && location.IsActive != true)
+            {
+                if (location.WarehouseId.HasValue)
+                {
+                    var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(location.WarehouseId.Value);
+                    if (warehouse != null && warehouse.IsActive != true)
+                    {
+                        throw new BadRequestException("Cannot activate this location because its warehouse is inactive. Please activate the warehouse first.");
+                    }
+                }
+            }
+
+            location.IsActive = dto.IsActive;
 
             await _unitOfWork.Location.UpdateAsync(location);
             await _unitOfWork.SaveChangesAsync();

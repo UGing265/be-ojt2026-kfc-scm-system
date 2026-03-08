@@ -28,7 +28,7 @@ namespace Inventory.Infrastructure.Repositories
                 .ToListAsync();
         }
 
-        public async Task<(IEnumerable<Location> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null)
+        public async Task<(IEnumerable<Location> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null)
         {
             var query = _context.Locations.AsQueryable();
             if (warehouseId.HasValue)
@@ -39,6 +39,12 @@ namespace Inventory.Infrastructure.Repositories
             if (isActive.HasValue)
             {
                 query = query.Where(l => l.IsActive == isActive.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var searchTerm = search.Trim().ToLower();
+                query = query.Where(l => l.Name != null && l.Name.ToLower().Contains(searchTerm));
             }
 
             var totalCount = await query.CountAsync();

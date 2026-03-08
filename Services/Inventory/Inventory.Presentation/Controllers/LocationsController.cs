@@ -26,10 +26,10 @@ public class LocationsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10,
-        [FromQuery] int? warehouseId = null, [FromQuery] bool? isActive = null)
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] int? warehouseId = null, [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
     {
-        var result = await _locationService.GetPaginatedAsync(pageIndex, pageSize, warehouseId, isActive);
+        var result = await _locationService.GetPaginatedAsync(page, pageSize, warehouseId, isActive, search);
         return Ok(result);
     }
 

@@ -1,5 +1,4 @@
 using Inventory.Application.DTOs;
-using Inventory.Application.DTOs.Common;
 
 namespace Inventory.Application.IServices;
 
@@ -7,11 +6,15 @@ public interface IUomService
 {
     Task<IEnumerable<UomDto>> GetAllAsync();
 
-    Task<PagedResponse<UomDto>> GetPaginatedAsync(int pageIndex, int pageSize, string? category = null, bool? isBaseUnit = null);
+    Task<IReadOnlyList<string>> GetCategoriesAsync();
+
+    Task<PagedResultDto<UomDto>> GetPaginatedAsync(int page, int pageSize, string? category = null, bool? isBaseUnit = null, string? search = null);
 
     Task<UomDto?> GetByIdAsync(int id);
 
     Task<IEnumerable<UomDto>> GetByCategoryAsync(string category);
+
+    Task<PagedResultDto<UomDto>> GetByCategoryPaginatedAsync(string category, int page, int pageSize);
 
     Task<UomDto> CreateBaseUnitAsync(CreateBaseUomDto dto);
 
@@ -20,6 +23,8 @@ public interface IUomService
     Task<UomDto> UpdateAsync(int id, CreateUomDto dto);
 
     Task<UomDto> UpdateBaseUnitAsync(int id, UpdateBaseUomDto dto);
+
+    Task<UomDto> UpdateBaseUnitByCategoryAsync(string category, UpdateBaseUomDto dto);
 
     Task DeleteAsync(int id);
 }

@@ -19,7 +19,7 @@ public class UomRepository : IUomRepository
         return await _context.Uoms.ToListAsync();
     }
 
-    public async Task<(IEnumerable<Uom> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, string? category = null, bool? isBaseUnit = null)
+    public async Task<(IEnumerable<Uom> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, string? category = null, bool? isBaseUnit = null, string? search = null)
     {
         var query = _context.Uoms.AsQueryable();
         if (!string.IsNullOrWhiteSpace(category))
@@ -30,6 +30,12 @@ public class UomRepository : IUomRepository
         if (isBaseUnit.HasValue)
         {
             query = query.Where(u => u.IsBaseUnit == isBaseUnit.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var searchTerm = search.Trim().ToLower();
+            query = query.Where(u => u.Name != null && u.Name.ToLower().Contains(searchTerm));
         }
 
         var totalCount = await query.CountAsync();
@@ -61,6 +67,22 @@ public class UomRepository : IUomRepository
             .OrderBy(u => u.IsBaseUnit == true ? 0 : 1)
             .ThenBy(u => u.Id)
             .ToListAsync();
+    }
+
+    public async Task<(IEnumerable<Uom> Items, int TotalCount)> GetPaginatedByCategoryAsync(string category, int page, int pageSize)
+    {
+        var query = _context.Uoms
+            .Where(u => u.Category == category)
+            .OrderBy(u => u.IsBaseUnit == true ? 0 : 1)
+            .ThenBy(u => u.Id);
+
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalCount);
     }
 
     public async Task AddAsync(Uom uom)

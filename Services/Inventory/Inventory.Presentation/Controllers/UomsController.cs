@@ -17,18 +17,25 @@ public class UomsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10,
-        [FromQuery] string? category = null, [FromQuery] bool? isBaseUnit = null)
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] string? category = null, [FromQuery] bool? isBaseUnit = null, [FromQuery] string? search = null)
     {
-        var result = await _uomService.GetPaginatedAsync(pageIndex, pageSize, category, isBaseUnit);
+        var result = await _uomService.GetPaginatedAsync(page, pageSize, category, isBaseUnit, search);
         return Ok(result);
     }
 
-    [HttpGet("category/{category}")]
-    public async Task<IActionResult> GetByCategory(string category)
+    [HttpGet("categories")]
+    public async Task<IActionResult> GetCategories()
     {
-        var uoms = await _uomService.GetByCategoryAsync(category);
-        return Ok(uoms);
+        var categories = await _uomService.GetCategoriesAsync();
+        return Ok(categories);
+    }
+
+    [HttpGet("category/{category}")]
+    public async Task<IActionResult> GetByCategory(string category, [FromQuery] int page = 1, [FromQuery] int pageSize = 10)
+    {
+        var result = await _uomService.GetByCategoryPaginatedAsync(category, page, pageSize);
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]
@@ -77,6 +84,17 @@ public class UomsController : ControllerBase
     public async Task<IActionResult> UpdateBaseUnit(int id, [FromBody] UpdateBaseUomDto dto)
     {
         var uom = await _uomService.UpdateBaseUnitAsync(id, dto);
+        return Ok(new
+        {
+            message = "Base unit updated successfully.",
+            uom
+        });
+    }
+
+    [HttpPut("base-unit/category")]
+    public async Task<IActionResult> UpdateBaseUnitByCategory([FromQuery] string category, [FromBody] UpdateBaseUomDto dto)
+    {
+        var uom = await _uomService.UpdateBaseUnitByCategoryAsync(category, dto);
         return Ok(new
         {
             message = "Base unit updated successfully.",

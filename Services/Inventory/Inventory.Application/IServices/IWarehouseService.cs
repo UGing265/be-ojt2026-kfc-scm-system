@@ -1,5 +1,4 @@
 using Inventory.Application.DTOs;
-using Inventory.Application.DTOs.Common;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IServices;
@@ -8,7 +7,7 @@ public interface IWarehouseService
 {
     Task<IEnumerable<WarehouseDto>> GetAllAsync();
 
-    Task<PagedResponse<WarehouseDto>> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null);
+    Task<PagedResultDto<WarehouseDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null);
 
     Task<IEnumerable<WarehouseDto>> GetActivesAsync();
 

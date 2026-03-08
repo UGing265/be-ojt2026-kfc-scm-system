@@ -19,10 +19,10 @@ public class WarehousesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10,
-        [FromQuery] bool? isActive = null)
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
     {
-        var result = await _warehouseService.GetPaginatedAsync(pageIndex, pageSize, isActive);
+        var result = await _warehouseService.GetPaginatedAsync(page, pageSize, isActive, search);
         return Ok(result);
     }
 

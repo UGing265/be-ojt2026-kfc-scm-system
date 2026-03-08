@@ -1,6 +1,5 @@
 using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
-using Inventory.Application.DTOs.Common;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
@@ -23,10 +22,16 @@ public class UomService : IUomService
         return uoms.Select(MapToDto);
     }
 
-    public async Task<PagedResponse<UomDto>> GetPaginatedAsync(int pageIndex, int pageSize, string? category = null, bool? isBaseUnit = null)
+    public Task<IReadOnlyList<string>> GetCategoriesAsync()
     {
-        if (pageIndex < 1)
-            throw new BadRequestException("PageIndex must be greater than 0.");
+        var categories = Enum.GetNames<UomCategory>();
+        return Task.FromResult<IReadOnlyList<string>>(categories);
+    }
+
+    public async Task<PagedResultDto<UomDto>> GetPaginatedAsync(int page, int pageSize, string? category = null, bool? isBaseUnit = null, string? search = null)
+    {
+        if (page < 1)
+            throw new BadRequestException("Page must be greater than 0.");
         if (pageSize < 1 || pageSize > 100)
             throw new BadRequestException("PageSize must be between 1 and 100.");
 
@@ -41,13 +46,19 @@ public class UomService : IUomService
             categoryStr = parsedCategory.ToString();
         }
 
-        var (items, totalCount) = await _unitOfWork.Uom.GetPaginatedAsync(pageIndex, pageSize, categoryStr, isBaseUnit);
-        return new PagedResponse<UomDto>
+        var (items, totalCount) = await _unitOfWork.Uom.GetPaginatedAsync(page, pageSize, categoryStr, isBaseUnit, search);
+        var data = items.Select(MapToDto).ToList();
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResultDto<UomDto>
         {
-            Data = items.Select(MapToDto),
-            PageIndex = pageIndex,
+            Items = data,
+            Page = page,
             PageSize = pageSize,
-            TotalCount = totalCount
+            TotalItems = totalCount,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalCount > 0
         };
     }
 
@@ -73,13 +84,46 @@ public class UomService : IUomService
         return uoms.Select(MapToDto);
     }
 
+    public async Task<PagedResultDto<UomDto>> GetByCategoryPaginatedAsync(string category, int page, int pageSize)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+            throw new BadRequestException("Category is required.");
+
+        if (!Enum.TryParse<UomCategory>(category.Trim(), ignoreCase: true, out var parsedCategory))
+        {
+            var validValues = string.Join(", ", Enum.GetNames<UomCategory>());
+            throw new BadRequestException($"Invalid category '{category}'. Valid values: {validValues}");
+        }
+
+        if (page < 1)
+            throw new BadRequestException("Page must be greater than 0.");
+        if (pageSize < 1 || pageSize > 100)
+            throw new BadRequestException("PageSize must be between 1 and 100.");
+
+        var categoryStr = parsedCategory.ToString();
+        var (items, totalCount) = await _unitOfWork.Uom.GetPaginatedByCategoryAsync(categoryStr, page, pageSize);
+        var data = items.Select(MapToDto).ToList();
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResultDto<UomDto>
+        {
+            Items = data,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = totalCount,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalCount > 0
+        };
+    }
+
     public async Task<UomDto> CreateBaseUnitAsync(CreateBaseUomDto dto)
     {
         if (dto == null)
             throw new BadRequestException("Request body is required.");
 
         var name = dto.Name?.Trim();
-        var categoryStr = dto.Category.ToString();
+        var categoryStr = ValidateAndParseCategory(dto.Category);
 
         if (string.IsNullOrWhiteSpace(name))
             throw new BadRequestException("UOM name is required.");
@@ -113,7 +157,7 @@ public class UomService : IUomService
             throw new BadRequestException("Request body is required.");
 
         var name = dto.Name?.Trim();
-        var categoryStr = dto.Category.ToString();
+        var categoryStr = ValidateAndParseCategory(dto.Category);
 
         if (string.IsNullOrWhiteSpace(name))
             throw new BadRequestException("UOM name is required.");
@@ -161,7 +205,7 @@ public class UomService : IUomService
         if (name.Length > 255)
             throw new BadRequestException("UOM name cannot exceed 255 characters.");
 
-        var categoryStr = dto.Category.ToString();
+        var categoryStr = ValidateAndParseCategory(dto.Category);
         if (dto.ConversionRatio <= 0)
             throw new BadRequestException("ConversionRatio must be greater than 0.");
 
@@ -207,6 +251,30 @@ public class UomService : IUomService
         return MapToDto(uom);
     }
 
+    public async Task<UomDto> UpdateBaseUnitByCategoryAsync(string category, UpdateBaseUomDto dto)
+    {
+        if (dto == null)
+            throw new BadRequestException("Request body is required.");
+
+        var categoryStr = ValidateAndParseCategory(category);
+
+        var uom = await _unitOfWork.Uom.GetBaseUnitByCategoryAsync(categoryStr);
+        if (uom == null)
+            throw new NotFoundException($"No base unit found for category '{categoryStr}'.");
+
+        var name = dto.Name?.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new BadRequestException("UOM name is required.");
+        if (name.Length > 255)
+            throw new BadRequestException("UOM name cannot exceed 255 characters.");
+
+        uom.Name = name;
+        await _unitOfWork.Uom.UpdateAsync(uom);
+        await _unitOfWork.SaveChangesAsync();
+
+        return MapToDto(uom);
+    }
+
     public async Task DeleteAsync(int id)
     {
         var uom = await _unitOfWork.Uom.GetByIdAsync(id);
@@ -225,6 +293,20 @@ public class UomService : IUomService
 
         await _unitOfWork.Uom.DeleteAsync(uom);
         await _unitOfWork.SaveChangesAsync();
+    }
+
+    private static string ValidateAndParseCategory(string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+            throw new BadRequestException("Category is required.");
+
+        if (!Enum.TryParse<UomCategory>(category.Trim(), ignoreCase: true, out var parsedCategory))
+        {
+            var validValues = string.Join(", ", Enum.GetNames<UomCategory>());
+            throw new BadRequestException($"Invalid category '{category}'. Valid values: {validValues}.");
+        }
+
+        return parsedCategory.ToString();
     }
 
     private static UomDto MapToDto(Uom u)
