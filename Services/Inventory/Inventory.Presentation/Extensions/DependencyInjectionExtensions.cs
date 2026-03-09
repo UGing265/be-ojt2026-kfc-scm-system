@@ -54,6 +54,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<ITransferOrderItemService, TransferOrderItemService>();
         services.AddScoped<IUomService, UomService>();
         services.AddScoped<IWarehouseService, WarehouseService>();
+        services.AddScoped<IInventoryVoucherService, InventoryVoucherService>();
 
         //unit of work
         services.AddScoped<IUnitOfWork, UnitOfWork>();

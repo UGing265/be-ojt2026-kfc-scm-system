@@ -1,6 +1,7 @@
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
+using Inventory.Domain.Entities;
 
 namespace Inventory.Application.Services
 {
@@ -35,5 +36,43 @@ namespace Inventory.Application.Services
                 PlannedDate = t.PlannedDate
             });
         }
+
+        public async Task<StockTransaction> CreateStockTransaction(StockTransaction tran)
+        {
+            if (tran == null)
+                throw new ArgumentNullException(nameof(tran));
+
+            if (tran.ProductId <= 0)
+                throw new ArgumentException("ProductId must be greater than 0");
+
+            if (tran.PlannedQty <= 0)
+                throw new ArgumentException("Planned quantity must be greater than 0");
+
+            var result = await _unitOfWork.StockTransaction.CreateStockTransaction(tran);
+            await _unitOfWork.SaveChangesAsync();
+            return result;
+        }
+
+        public async Task CompleteStockTransaction(int id, decimal actualQty)
+        {
+            if (id <= 0)
+                throw new ArgumentException("Invalid transaction id");
+
+            if (actualQty < 0)
+                throw new ArgumentException("Actual quantity cannot be negative");
+
+            await _unitOfWork.StockTransaction.CompleteStockTransaction(id, actualQty);
+            await _unitOfWork.SaveChangesAsync();
+        }
+        public async Task<StockTransaction> GetTransactionById(int id)
+        {
+            var transaction = await _unitOfWork.StockTransaction.GetTransactionById(id);
+            if (transaction == null)
+                throw new KeyNotFoundException($"Transaction {id} not found");
+
+            return transaction;
+        }
+
+
     }
 }

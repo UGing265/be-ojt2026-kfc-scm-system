@@ -1,9 +1,13 @@
-using Inventory.Application.DTOs;
 using Inventory.Domain.Entities;
 
-namespace Inventory.Application.IRepositories;
-
-public interface IStockTransactionRepository
+namespace Inventory.Application.IRepositories
 {
-    Task<IEnumerable<StockTransaction>> GetAllAsync();
+    public interface IStockTransactionRepository
+    {
+        Task<IEnumerable<StockTransaction>> GetAllAsync();
+        Task<StockTransaction> CreateStockTransaction(StockTransaction stock);
+        Task CompleteStockTransaction(int id, decimal count);
+        Task<StockTransaction?> GetTransactionById(int id);
+
+    }
 }
