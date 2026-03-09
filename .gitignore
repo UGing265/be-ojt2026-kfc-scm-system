@@ -485,5 +485,8 @@ $RECYCLE.BIN/
 # Database Sample Data Flag
 samples_loaded.flag
 
-# Database samples
 Samples/samples_loaded.flag
+
+# Application configurations
+appsettings.json
+appsettings.*.json

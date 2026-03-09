@@ -1,4 +1,4 @@
-﻿namespace Inventory.Presentation.Extensions;
+namespace Inventory.Presentation.Extensions;
 
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;

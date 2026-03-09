@@ -1,8 +1,8 @@
+using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
-using BuildingBlocks.Exceptions;
 
 namespace Inventory.Application.Services;
 
@@ -15,18 +15,63 @@ public class ProductService : IProductService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<IEnumerable<ProductDto>> GetAllAsync()
+    public async Task<PagedResultDto<ProductDto>> GetAllAsync(
+        string? search = null,
+        bool? isActive = true,
+        int? categoryId = null,
+        int page = 1,
+        int pageSize = 5)
     {
-        var products = await _unitOfWork.Product.GetAllActiveAsync();
+        IEnumerable<Product> products;
 
-        return products.Select(MapToDto);
-    }
+        if (isActive.HasValue)
+        {
+            products = isActive.Value
+                ? await _unitOfWork.Product.GetAllActiveAsync()
+                : await _unitOfWork.Product.GetAllArchivedAsync();
+        }
+        else
+        {
+            products = await _unitOfWork.Product.GetAllAsync();
+        }
 
-    public async Task<IEnumerable<ProductDto>> GetArchivedAsync()
-    {
-        var products = await _unitOfWork.Product.GetAllArchivedAsync();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = search.Trim();
+            products = products.Where(p =>
+                p.Name.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)
+                || p.Code.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase));
+        }
 
-        return products.Select(MapToDto);
+        if (categoryId.HasValue)
+            products = products.Where(p => p.CategoryId == categoryId.Value);
+
+        if (page <= 0)
+            throw new BadRequestException("page must be greater than 0.");
+
+        if (pageSize <= 0)
+            throw new BadRequestException("pageSize must be greater than 0.");
+
+        var filteredProducts = products.ToList();
+        var totalItems = filteredProducts.Count;
+        var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
+
+        var items = filteredProducts
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(MapToDto)
+            .ToList();
+
+        return new PagedResultDto<ProductDto>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalItems > 0
+        };
     }
 
     public async Task<ProductDto> GetByIdAsync(int id)
@@ -40,17 +85,22 @@ public class ProductService : IProductService
 
     public async Task<ProductDto> GetByCodeAsync(string code)
     {
-        var product = await _unitOfWork.Product.GetByCodeAsync(code);
+        if (string.IsNullOrWhiteSpace(code))
+            throw new BadRequestException("Product code is required.");
+
+        var normalizedCode = code.Trim();
+        var product = await _unitOfWork.Product.GetByCodeAsync(normalizedCode);
         if (product == null)
-            throw new NotFoundException($"Product with code '{code}' was not found.");
+            throw new NotFoundException($"Product with code '{normalizedCode}' was not found.");
 
         return MapToDto(product);
     }
 
     public async Task CreateAsync(CreateProductDto dto)
     {
-        dto.Name = dto.Name.Trim();
-        dto.Code = dto.Code.Trim();
+        dto.Name = NormalizeRequiredText(dto.Name, nameof(dto.Name));
+        dto.Code = NormalizeRequiredText(dto.Code, nameof(dto.Code));
+        dto.ProductType = NormalizeOptionalText(dto.ProductType);
 
         // Validate code uniqueness
         var existing = await _unitOfWork.Product.GetByCodeAsync(dto.Code);
@@ -58,25 +108,19 @@ public class ProductService : IProductService
             throw new ConflictException($"A product with code '{dto.Code}' already exists.");
 
         // Validate BaseUomId exists
-        var baseUom = await _unitOfWork.Uom.GetByIdAsync(dto.BaseUomId);
-        if (baseUom == null)
-            throw new NotFoundException($"Base UOM with ID {dto.BaseUomId} was not found.");
+        await EnsureBaseUomExists(dto.BaseUomId);
 
         // Validate PurchaseUomId if provided
         if (dto.PurchaseUomId.HasValue)
-        {
-            var purchaseUom = await _unitOfWork.Uom.GetByIdAsync(dto.PurchaseUomId.Value);
-            if (purchaseUom == null)
-                throw new NotFoundException($"Purchase UOM with ID {dto.PurchaseUomId.Value} was not found.");
-        }
+            await EnsurePurchaseUomExists(dto.PurchaseUomId.Value);
 
         // Validate CategoryId if provided
         if (dto.CategoryId.HasValue)
-        {
-            var category = await _unitOfWork.Category.GetCategoryByIdAsync(dto.CategoryId.Value);
-            if (category == null)
-                throw new NotFoundException($"Category with ID {dto.CategoryId.Value} was not found.");
-        }
+            await EnsureCategoryExists(dto.CategoryId.Value);
+
+        // Validate decimal precision/scale against DB decimal(18,2)
+        EnsureMoneyFitsDatabase(dto.SalePrice, nameof(dto.SalePrice));
+        EnsureMoneyFitsDatabase(dto.StockPrice, nameof(dto.StockPrice));
 
         var product = new Product
         {
@@ -102,43 +146,59 @@ public class ProductService : IProductService
         if (product == null)
             throw new NotFoundException($"Product with ID {id} was not found.");
 
-        dto.Name = dto.Name.Trim();
-        dto.Code = dto.Code.Trim();
+        if (dto.Name is not null)
+        {
+            dto.Name = NormalizeRequiredText(dto.Name, nameof(dto.Name));
+            product.Name = dto.Name;
+        }
 
-        // Validate code uniqueness (excluding self)
-        var duplicate = await _unitOfWork.Product.GetByCodeAsync(dto.Code);
-        if (duplicate != null && duplicate.Id != id)
-            throw new ConflictException($"The code '{dto.Code}' is already assigned to another product.");
+        if (dto.Code is not null)
+        {
+            dto.Code = NormalizeRequiredText(dto.Code, nameof(dto.Code));
 
-        // Validate BaseUomId exists
-        var baseUom = await _unitOfWork.Uom.GetByIdAsync(dto.BaseUomId);
-        if (baseUom == null)
-            throw new NotFoundException($"Base UOM with ID {dto.BaseUomId} was not found.");
+            var duplicate = await _unitOfWork.Product.GetByCodeAsync(dto.Code);
+            if (duplicate != null && duplicate.Id != id)
+                throw new ConflictException($"The code '{dto.Code}' is already assigned to another product.");
 
-        // Validate PurchaseUomId if provided
+            product.Code = dto.Code;
+        }
+
+        if (dto.ProductType is not null)
+            product.ProductType = NormalizeOptionalText(dto.ProductType);
+
+        if (dto.BaseUomId.HasValue)
+        {
+            await EnsureBaseUomExists(dto.BaseUomId.Value);
+            product.BaseUomId = dto.BaseUomId.Value;
+        }
+
         if (dto.PurchaseUomId.HasValue)
         {
-            var purchaseUom = await _unitOfWork.Uom.GetByIdAsync(dto.PurchaseUomId.Value);
-            if (purchaseUom == null)
-                throw new NotFoundException($"Purchase UOM with ID {dto.PurchaseUomId.Value} was not found.");
+            await EnsurePurchaseUomExists(dto.PurchaseUomId.Value);
+            product.PurchaseUomId = dto.PurchaseUomId;
         }
 
-        // Validate CategoryId if provided
         if (dto.CategoryId.HasValue)
         {
-            var category = await _unitOfWork.Category.GetCategoryByIdAsync(dto.CategoryId.Value);
-            if (category == null)
-                throw new NotFoundException($"Category with ID {dto.CategoryId.Value} was not found.");
+            await EnsureCategoryExists(dto.CategoryId.Value);
+            product.CategoryId = dto.CategoryId;
         }
 
-        product.Name = dto.Name;
-        product.Code = dto.Code;
-        product.ProductType = dto.ProductType;
-        product.BaseUomId = dto.BaseUomId;
-        product.PurchaseUomId = dto.PurchaseUomId;
-        product.CategoryId = dto.CategoryId;
-        product.SalePrice = dto.SalePrice;
-        product.StockPrice = dto.StockPrice;
+        if (dto.SalePrice.HasValue)
+        {
+            EnsureMoneyFitsDatabase(dto.SalePrice, nameof(dto.SalePrice));
+            product.SalePrice = dto.SalePrice;
+        }
+
+        if (dto.StockPrice.HasValue)
+        {
+            EnsureMoneyFitsDatabase(dto.StockPrice, nameof(dto.StockPrice));
+            product.StockPrice = dto.StockPrice;
+        }
+
+        if (dto.IsActive.HasValue)
+            product.IsActive = dto.IsActive.Value;
+
         product.UpdatedAt = DateTime.UtcNow;
 
         _unitOfWork.Product.Update(product);
@@ -175,6 +235,72 @@ public class ProductService : IProductService
 
         _unitOfWork.Product.Update(product);
         await _unitOfWork.SaveChangesAsync();
+    }
+
+    private async Task EnsureBaseUomExists(int baseUomId)
+    {
+        var baseUom = await _unitOfWork.Uom.GetByIdAsync(baseUomId);
+        if (baseUom == null)
+            throw new NotFoundException($"Base UOM with ID {baseUomId} was not found.");
+    }
+
+    private async Task EnsurePurchaseUomExists(int purchaseUomId)
+    {
+        var purchaseUom = await _unitOfWork.Uom.GetByIdAsync(purchaseUomId);
+        if (purchaseUom == null)
+            throw new NotFoundException($"Purchase UOM with ID {purchaseUomId} was not found.");
+    }
+
+    private async Task EnsureCategoryExists(int categoryId)
+    {
+        var category = await _unitOfWork.Category.GetCategoryByIdAsync(categoryId);
+        if (category == null)
+            throw new NotFoundException($"Category with ID {categoryId} was not found.");
+    }
+
+    private static string NormalizeRequiredText(string value, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new BadRequestException($"{fieldName} is required.");
+
+        var normalized = value.Trim();
+        if (normalized.Length > 255)
+            throw new BadRequestException($"{fieldName} must not exceed 255 characters.");
+
+        return normalized;
+    }
+
+    private static string? NormalizeOptionalText(string? value)
+    {
+        if (value is null)
+            return null;
+
+        var normalized = value.Trim();
+        if (normalized.Length == 0)
+            return null;
+
+        if (normalized.Length > 255)
+            throw new BadRequestException("ProductType must not exceed 255 characters.");
+
+        return normalized;
+    }
+
+    private static void EnsureMoneyFitsDatabase(decimal? value, string fieldName)
+    {
+        if (!value.HasValue)
+            return;
+
+        if (value.Value < 0)
+            throw new BadRequestException($"{fieldName} cannot be negative.");
+
+        var rounded = decimal.Round(value.Value, 2, MidpointRounding.AwayFromZero);
+        if (rounded != value.Value)
+            throw new BadRequestException($"{fieldName} supports up to 2 decimal places.");
+
+        // decimal(18,2) => max absolute value is 9999999999999999.99
+        const decimal max = 9999999999999999.99m;
+        if (Math.Abs(value.Value) > max)
+            throw new BadRequestException($"{fieldName} exceeds database precision decimal(18,2).");
     }
 
     private static ProductDto MapToDto(Product p)
