@@ -16,6 +16,88 @@ namespace Inventory.Application.Services
         }
 
         
+        public async Task<LocationDto> CreateAsync(CreateLocationDto dto)
+        {
+            var name = dto.Name?.Trim();
+            var type = dto.Type?.Trim();
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new BadRequestException("Location name is required.");
+            }
+
+            if (name.Length > 255)
+            {
+                throw new BadRequestException("Location name cannot exceed 255 characters.");
+            }
+
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                throw new BadRequestException("Location type is required.");
+            }
+
+            if (type.Length > 255)
+            {
+                throw new BadRequestException("Location type cannot exceed 255 characters.");
+            }
+
+            var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(dto.WarehouseId);
+            if (warehouse == null)
+            {
+                throw new NotFoundException($"The warehouse with ID {dto.WarehouseId} was not found.");
+            }
+
+            if (warehouse.IsActive != true)
+            {
+                throw new BadRequestException("Cannot create a location for an inactive warehouse. Please activate the warehouse first.");
+            }
+
+            if (dto.ParentId.HasValue)
+            {
+                var parent = await _unitOfWork.Location.GetByIdAsync(dto.ParentId.Value);
+                if (parent == null)
+                {
+                    throw new NotFoundException($"The parent location with ID {dto.ParentId.Value} was not found.");
+                }
+
+                if (parent.WarehouseId != dto.WarehouseId)
+                {
+                    throw new BadRequestException("Parent location must belong to the same warehouse.");
+                }
+            }
+
+            var allLocations = await _unitOfWork.Location.GetByWarehouseIdAsync(dto.WarehouseId);
+            var duplicateName = allLocations.Any(l =>
+                l.Name != null &&
+                l.Name.ToLower() == name.ToLower());
+            if (duplicateName)
+            {
+                throw new ConflictException($"A location with the name '{name}' already exists in this warehouse.");
+            }
+
+            var location = new Location
+            {
+                Name = name,
+                Type = type,
+                WarehouseId = dto.WarehouseId,
+                ParentId = dto.ParentId,
+                IsActive = true
+            };
+
+            await _unitOfWork.Location.AddRangeAsync(new[] { location });
+            await _unitOfWork.SaveChangesAsync();
+
+            return new LocationDto
+            {
+                Id = location.Id,
+                Name = location.Name,
+                Type = location.Type,
+                ParentId = location.ParentId,
+                WarehouseId = location.WarehouseId,
+                IsActive = location.IsActive ?? true
+            };
+        }
+
         public async Task CreateDefaultLocations(Warehouse warehouse)
         {
             var code = warehouse.WarehouseCode?.Trim() ?? string.Empty;
@@ -64,6 +146,47 @@ namespace Inventory.Application.Services
                 WarehouseId = l.WarehouseId,
                 IsActive = l.IsActive ?? false
             });
+        }
+
+        public async Task<PagedResultDto<LocationDto>> GetPaginatedAsync(int page, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null)
+        {
+            if (page < 1)
+                throw new BadRequestException("Page must be greater than 0.");
+            if (pageSize < 1 || pageSize > 100)
+                throw new BadRequestException("PageSize must be between 1 and 100.");
+
+            if (warehouseId.HasValue)
+            {
+                var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(warehouseId.Value);
+                if (warehouse == null)
+                {
+                    throw new NotFoundException($"The warehouse with ID {warehouseId.Value} was not found.");
+                }
+            }
+
+            var (items, totalCount) = await _unitOfWork.Location.GetPaginatedAsync(page, pageSize, warehouseId, isActive, search);
+            var data = items.Select(l => new LocationDto
+            {
+                Id = l.Id,
+                Name = l.Name,
+                Type = l.Type,
+                ParentId = l.ParentId,
+                WarehouseId = l.WarehouseId,
+                IsActive = l.IsActive ?? false
+            }).ToList();
+
+            var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+            return new PagedResultDto<LocationDto>
+            {
+                Items = data,
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalCount,
+                TotalPages = totalPages,
+                HasNext = page < totalPages,
+                HasPrevious = page > 1 && totalCount > 0
+            };
         }
 
         public async Task<IEnumerable<LocationDto>> GetActivesAsync()
@@ -199,6 +322,20 @@ namespace Inventory.Application.Services
             {
                 location.Type = newType;
             }
+
+            if (dto.IsActive == true && location.IsActive != true)
+            {
+                if (location.WarehouseId.HasValue)
+                {
+                    var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(location.WarehouseId.Value);
+                    if (warehouse != null && warehouse.IsActive != true)
+                    {
+                        throw new BadRequestException("Cannot activate this location because its warehouse is inactive. Please activate the warehouse first.");
+                    }
+                }
+            }
+
+            location.IsActive = dto.IsActive;
 
             await _unitOfWork.Location.UpdateAsync(location);
             await _unitOfWork.SaveChangesAsync();
