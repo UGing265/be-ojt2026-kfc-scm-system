@@ -1,3 +1,4 @@
+using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
@@ -20,10 +21,45 @@ namespace Inventory.Application.Services
             _unitOfWork = unitOfWork;
         }
 
-        public async Task<IEnumerable<DeliveryOrderListItemDto>> GetDeliveryOrdersAsync(string? status, string? documentType)
+        public async Task<PagedResultDto<DeliveryOrderListItemDto>> GetDeliveryOrdersAsync(string? status, string? documentType, int page = 1, int pageSize = 5)
         {
-            var docs = await _unitOfWork.StockDocument.GetDeliveriesAsync(status, documentType);
-            return docs.Select(MapListItem);
+            if (page <= 0)
+                throw new BadRequestException("page must be greater than 0.");
+
+            if (pageSize <= 0)
+                throw new BadRequestException("pageSize must be greater than 0.");
+
+            var selectedStatuses = ParseStatuses(status);
+            var normalizedDocumentType = NormalizeDocumentType(documentType);
+
+            var docs = await _unitOfWork.StockDocument.GetDeliveriesAsync(status: null, documentType: normalizedDocumentType);
+
+            if (selectedStatuses.Any())
+            {
+                docs = docs.Where(x => !string.IsNullOrWhiteSpace(x.Status)
+                    && selectedStatuses.Contains(x.Status!.Trim().ToLowerInvariant()));
+            }
+
+            var filteredDocs = docs.ToList();
+            var totalItems = filteredDocs.Count;
+            var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
+
+            var items = filteredDocs
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(MapListItem)
+                .ToList();
+
+            return new PagedResultDto<DeliveryOrderListItemDto>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = totalPages,
+                HasNext = page < totalPages,
+                HasPrevious = page > 1 && totalItems > 0
+            };
         }
 
         public async Task<DeliveryOrderDetailDto> GetDeliveryOrderByIdAsync(int id)
@@ -93,23 +129,23 @@ namespace Inventory.Application.Services
             if (dto.FromLocationId.HasValue && dto.FromLocationId.Value > 0)
             {
                 var fromLoc = await _unitOfWork.Location.GetByIdAsync(dto.FromLocationId.Value);
-                if (fromLoc == null) throw new Exception("From location not found.");
+                if (fromLoc == null) throw new BadRequestException("From location not found.");
                 doc.FromLocationId = dto.FromLocationId;
             }
 
             if (dto.ToLocationId.HasValue && dto.ToLocationId.Value > 0)
             {
                 var toLoc = await _unitOfWork.Location.GetByIdAsync(dto.ToLocationId.Value);
-                if (toLoc == null) throw new Exception("To location not found.");
+                if (toLoc == null) throw new NotFoundException("To location not found.");
                 doc.ToLocationId = dto.ToLocationId;
             }
 
             if (doc.DocumentType == "transfer")
             {
                 if (!doc.FromLocationId.HasValue || !doc.ToLocationId.HasValue)
-                    throw new Exception("Transfer document must have from/to location.");
+                    throw new BadRequestException("Transfer document must have from/to location.");
                 if (doc.FromLocationId == doc.ToLocationId)
-                    throw new Exception("FromLocation and ToLocation must be different.");
+                    throw new BadRequestException("FromLocation and ToLocation must be different.");
             }
 
             doc.ReferenceType = dto.ReferenceType ?? doc.ReferenceType;
@@ -184,7 +220,7 @@ namespace Inventory.Application.Services
 
             var item = await _unitOfWork.StockTransaction.GetByIdAsync(itemId);
             if (item == null || item.DocumentId != documentId)
-                throw new Exception("Delivery order item not found.");
+                throw new BadRequestException("Delivery order item not found.");
 
             item.ProductId = dto.ProductId;
             item.UomId = dto.UomId;
@@ -207,7 +243,7 @@ namespace Inventory.Application.Services
 
             var item = await _unitOfWork.StockTransaction.GetByIdAsync(itemId);
             if (item == null || item.DocumentId != documentId)
-                throw new Exception("Delivery order item not found.");
+                throw new NotFoundException("Delivery order item not found.");
 
             await _unitOfWork.StockTransaction.DeleteAsync(item);
             await _unitOfWork.SaveChangesAsync();
@@ -239,7 +275,7 @@ namespace Inventory.Application.Services
         {
             var doc = await GetDocumentWithDetailsOrThrow(id);
             if (doc.Status != Draft && doc.Status != Waiting)
-                throw new Exception("Only draft/waiting delivery orders can be marked ready.");
+                throw new BadRequestException("Only draft/waiting delivery orders can be marked ready.");
             EnsureHasItems(doc);
 
             foreach (var item in doc.StockTransactions)
@@ -271,7 +307,7 @@ namespace Inventory.Application.Services
             foreach (var item in doc.StockTransactions)
             {
                 var qty = item.PlannedQty ?? 0;
-                if (qty <= 0) throw new Exception($"Invalid planned quantity for item {item.Id}.");
+                if (qty <= 0) throw new NotFoundException($"Invalid planned quantity for item {item.Id}.");
 
                 await ConsumeStock(item, qty);
 
@@ -301,9 +337,9 @@ namespace Inventory.Application.Services
         {
             var doc = await GetDocumentWithDetailsOrThrow(id);
             if (doc.Status == Done)
-                throw new Exception("Done delivery order cannot be cancelled.");
+                throw new BadRequestException("Done delivery order cannot be cancelled.");
             if (doc.Status == Cancelled)
-                throw new Exception("Delivery order is already cancelled.");
+                throw new BadRequestException("Delivery order is already cancelled.");
 
             foreach (var item in doc.StockTransactions)
             {
@@ -348,84 +384,117 @@ namespace Inventory.Application.Services
         private async Task ValidateHeaderRefs(string documentType, int fromLocationId, int? toLocationId)
         {
             var fromLoc = await _unitOfWork.Location.GetByIdAsync(fromLocationId);
-            if (fromLoc == null) throw new Exception("From location not found.");
+            if (fromLoc == null) throw new NotFoundException("From location not found.");
 
             if (documentType == "transfer")
             {
                 if (!toLocationId.HasValue)
-                    throw new Exception("To location is required for transfer.");
+                    throw new BadRequestException("To location is required for transfer.");
 
                 var toLoc = await _unitOfWork.Location.GetByIdAsync(toLocationId.Value);
-                if (toLoc == null) throw new Exception("To location not found.");
+                if (toLoc == null) throw new NotFoundException("To location not found.");
 
                 if (toLocationId == fromLocationId)
-                    throw new Exception("FromLocation and ToLocation must be different.");
+                    throw new BadRequestException("FromLocation and ToLocation must be different.");
             }
         }
 
         private async Task ValidateItemDto(DeliveryOrderItemUpsertDto dto)
         {
-            if (dto.ProductId <= 0) throw new Exception("ProductId is invalid.");
-            if (dto.UomId <= 0) throw new Exception("UomId is invalid.");
-            if (dto.PlannedQty <= 0) throw new Exception("PlannedQty must be greater than 0.");
+            if (dto.ProductId <= 0) throw new BadRequestException("ProductId is invalid.");
+            if (dto.UomId <= 0) throw new BadRequestException("UomId is invalid.");
+            if (dto.PlannedQty <= 0) throw new BadRequestException("PlannedQty must be greater than 0.");
 
             var product = await _unitOfWork.Product.GetByIdAsync(dto.ProductId);
-            if (product == null) throw new Exception($"Product {dto.ProductId} not found.");
+            if (product == null) throw new NotFoundException($"Product {dto.ProductId} not found.");
 
             var uom = await _unitOfWork.Uom.GetByIdAsync(dto.UomId);
-            if (uom == null) throw new Exception($"Uom {dto.UomId} not found.");
+            if (uom == null) throw new NotFoundException($"Uom {dto.UomId} not found.");
 
             if (dto.FromLocationId.HasValue)
             {
                 var fromLoc = await _unitOfWork.Location.GetByIdAsync(dto.FromLocationId.Value);
-                if (fromLoc == null) throw new Exception("Item from location not found.");
+                if (fromLoc == null) throw new NotFoundException("Item from location not found.");
             }
 
             if (dto.ToLocationId.HasValue)
             {
                 var toLoc = await _unitOfWork.Location.GetByIdAsync(dto.ToLocationId.Value);
-                if (toLoc == null) throw new Exception("Item to location not found.");
+                if (toLoc == null) throw new NotFoundException("Item to location not found.");
             }
         }
 
         private static void ValidateCreateDto(CreateDeliveryOrderDto dto)
         {
             if (dto == null) throw new ArgumentNullException(nameof(dto));
-            if (dto.FromLocationId <= 0) throw new Exception("FromLocationId is required.");
+            if (dto.FromLocationId <= 0) throw new BadRequestException("FromLocationId is required.");
 
             dto.DocumentType = dto.DocumentType?.Trim().ToLowerInvariant() ?? "delivery";
             if (dto.DocumentType != "delivery" && dto.DocumentType != "transfer")
-                throw new Exception("DocumentType must be 'delivery' or 'transfer'.");
+                throw new BadRequestException("DocumentType must be 'delivery' or 'transfer'.");
         }
 
         private static void EnsureMutable(string? status)
         {
             if (status == Done || status == Cancelled)
-                throw new Exception("Delivery order is immutable in done/cancelled status.");
+                throw new BadRequestException("Delivery order is immutable in done/cancelled status.");
         }
 
         private static void EnsureDeleteAllowed(string? status)
         {
             if (status != Draft && status != Waiting)
-                throw new Exception("Only draft/waiting delivery orders can be deleted.");
+                throw new BadRequestException("Only draft/waiting delivery orders can be deleted.");
         }
 
         private static void EnsureStatus(string? actual, string expected)
         {
             if (actual != expected)
-                throw new Exception($"Invalid status transition. Expected '{expected}', actual '{actual}'.");
+                throw new BadRequestException($"Invalid status transition. Expected '{expected}', actual '{actual}'.");
         }
 
         private static void EnsureHasItems(StockDocument doc)
         {
             if (!doc.StockTransactions.Any())
-                throw new Exception("Delivery order must have at least one item.");
+                throw new BadRequestException("Delivery order must have at least one item.");
+        }
+
+        private static HashSet<string> ParseStatuses(string? status)
+        {
+            var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                Draft,
+                Waiting,
+                Ready,
+                Done,
+                Cancelled
+            };
+
+            if (string.IsNullOrWhiteSpace(status))
+                return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            return status
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => s.Trim().ToLowerInvariant())
+                .Where(allowed.Contains)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static string? NormalizeDocumentType(string? documentType)
+        {
+            if (string.IsNullOrWhiteSpace(documentType))
+                return null;
+
+            var normalized = documentType.Trim().ToLowerInvariant();
+            if (normalized != "delivery" && normalized != "transfer")
+                throw new BadRequestException("documentType must be 'delivery' or 'transfer'.");
+
+            return normalized;
         }
 
         private async Task EnsureAvailableStock(StockTransaction item)
         {
             if (!item.ProductId.HasValue || !item.FromLocationId.HasValue)
-                throw new Exception($"Item {item.Id} must have product and from location.");
+                throw new BadRequestException($"Item {item.Id} must have product and from location.");
 
             var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
                 item.ProductId.Value,
@@ -436,20 +505,20 @@ namespace Inventory.Application.Services
             var required = item.PlannedQty ?? 0;
 
             if (available < required)
-                throw new Exception($"Insufficient stock for item {item.Id}. Required {required}, available {available}.");
+                throw new BadRequestException($"Insufficient stock for item {item.Id}. Required {required}, available {available}.");
         }
 
         private async Task ReserveStock(StockTransaction item, decimal qty)
         {
             if (!item.ProductId.HasValue || !item.FromLocationId.HasValue)
-                throw new Exception("Cannot reserve stock: missing product/location.");
+                throw new BadRequestException("Cannot reserve stock: missing product/location.");
 
             var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
                 item.ProductId.Value,
                 item.FromLocationId.Value,
                 item.LotId);
 
-            if (inventory == null) throw new Exception("Inventory row not found for reserve.");
+            if (inventory == null) throw new NotFoundException("Inventory row not found for reserve.");
 
             inventory.ReservedQuantity = (inventory.ReservedQuantity ?? 0) + qty;
             await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
@@ -475,7 +544,7 @@ namespace Inventory.Application.Services
         private async Task ConsumeStock(StockTransaction item, decimal qty)
         {
             if (!item.ProductId.HasValue || !item.FromLocationId.HasValue)
-                throw new Exception("Cannot consume stock: missing product/location.");
+                throw new BadRequestException("Cannot consume stock: missing product/location.");
 
             var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
                 item.ProductId.Value,
@@ -483,11 +552,11 @@ namespace Inventory.Application.Services
                 item.LotId);
 
             if (inventory == null)
-                throw new Exception($"Inventory not found for product {item.ProductId} at location {item.FromLocationId}.");
+                throw new NotFoundException($"Inventory not found for product {item.ProductId} at location {item.FromLocationId}.");
 
             var currentQty = inventory.Quantity ?? 0;
             if (currentQty < qty)
-                throw new Exception($"Insufficient stock to confirm item {item.Id}.");
+                throw new BadRequestException($"Insufficient stock to confirm item {item.Id}.");
 
             inventory.Quantity = currentQty - qty;
 
@@ -501,7 +570,7 @@ namespace Inventory.Application.Services
         private async Task IncreaseDestinationStock(StockTransaction item, decimal qty)
         {
             if (!item.ProductId.HasValue || !item.ToLocationId.HasValue)
-                throw new Exception("Cannot increase destination stock: missing product/toLocation.");
+                throw new BadRequestException("Cannot increase destination stock: missing product/toLocation.");
 
             var destination = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
                 item.ProductId.Value,
@@ -528,17 +597,17 @@ namespace Inventory.Application.Services
 
         private async Task<StockDocument> GetDocumentOrThrow(int id)
         {
-            if (id <= 0) throw new Exception("Id is invalid.");
+            if (id <= 0) throw new BadRequestException("Id is invalid.");
             var doc = await _unitOfWork.StockDocument.GetByIdAsync(id);
-            if (doc == null) throw new Exception("Delivery order not found.");
+            if (doc == null) throw new NotFoundException("Delivery order not found.");
             return doc;
         }
 
         private async Task<StockDocument> GetDocumentWithDetailsOrThrow(int id)
         {
-            if (id <= 0) throw new Exception("Id is invalid.");
+            if (id <= 0) throw new BadRequestException("Id is invalid.");
             var doc = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(id);
-            if (doc == null) throw new Exception("Delivery order not found.");
+            if (doc == null) throw new NotFoundException("Delivery order not found.");
             return doc;
         }
 

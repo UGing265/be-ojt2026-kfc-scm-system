@@ -4,7 +4,7 @@ namespace Inventory.Application.IServices
 {
     public interface IStockDocumentService
     {
-        Task<IEnumerable<DeliveryOrderListItemDto>> GetDeliveryOrdersAsync(string? status, string? documentType);
+        Task<PagedResultDto<DeliveryOrderListItemDto>> GetDeliveryOrdersAsync(string? status, string? documentType, int page = 1, int pageSize = 5);
         Task<DeliveryOrderDetailDto> GetDeliveryOrderByIdAsync(int id);
         Task<DeliveryOrderDetailDto> CreateDeliveryOrderAsync(CreateDeliveryOrderDto dto);
         Task<DeliveryOrderDetailDto> UpdateDeliveryOrderAsync(int id, UpdateDeliveryOrderDto dto);

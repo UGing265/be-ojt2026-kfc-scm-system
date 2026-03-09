@@ -7,8 +7,8 @@ using Swashbuckle.AspNetCore.Annotations;
 
 namespace Inventory.Presentation.Controllers;
 
-[Route("api/[controller]")]
 [ApiController]
+[Route("api/[controller]")]
 [Authorize]
 [Produces("application/json")]
 [SwaggerTag("API quản lý sản phẩm: danh sách, chi tiết, tạo mới, cập nhật, lưu trữ, khôi phục")]
@@ -35,6 +35,11 @@ public class ProductsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 5)
     {
+        if (pageSize > 20)
+        {
+            pageSize = 20;
+        }
+
         var products = await _productService.GetAllAsync(search, isActive, categoryId, page, pageSize);
         return Ok(products);
     }

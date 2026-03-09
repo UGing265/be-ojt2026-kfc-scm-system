@@ -18,7 +18,7 @@ namespace Inventory.Presentation.Controllers
             _service = service ?? throw new ArgumentNullException(nameof(service));
         }
 
-   
+
         [HttpGet]
         public async Task<ActionResult<IEnumerable<PurchaseOrderItem>>> GetAll()
         {
