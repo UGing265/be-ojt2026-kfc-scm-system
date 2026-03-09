@@ -1,0 +1,6 @@
+namespace Inventory.Application.DTOs;
+
+public class UpdateSaleOrderDto
+{
+    public int? CustomerId { get; set; }
+}

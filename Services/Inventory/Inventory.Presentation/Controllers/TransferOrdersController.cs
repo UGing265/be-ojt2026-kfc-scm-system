@@ -1,0 +1,156 @@
+using Inventory.Application.DTOs;
+using Inventory.Application.IServices;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Swashbuckle.AspNetCore.Annotations;
+
+namespace Inventory.Presentation.Controllers;
+
+[Route("api/[controller]")]
+[ApiController]
+[SwaggerTag("Manage Transfer Orders")]
+public class TransferOrdersController : ControllerBase
+{
+    private readonly ITransferOrderService _transferOrderService;
+
+    public TransferOrdersController(ITransferOrderService transferOrderService)
+    {
+        _transferOrderService = transferOrderService;
+    }
+
+    [HttpGet]
+    [SwaggerOperation("Get a paginated list of transfer orders.", "Requires authentication. Optionally filter by status.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PagedResultDto<TransferOrderListItemDto>>> GetTransferOrders(
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
+    {
+        if (pageSize > 20) pageSize = 20;
+        var result = await _transferOrderService.GetAllAsync(status, page, pageSize);
+        return Ok(result);
+    }
+
+    [HttpGet("{id}")]
+    [SwaggerOperation("Get details of a specific transfer order by ID.", "Requires authentication.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TransferOrderDetailDto>> GetTransferOrder(int id)
+    {
+        var result = await _transferOrderService.GetByIdAsync(id);
+        return Ok(result);
+    }
+
+    [HttpGet("status-count")]
+    [SwaggerOperation("Get the count of transfer orders by status.", "Requires authentication.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<TransferOrderStatusCountDto>> GetStatusCount()
+    {
+        var result = await _transferOrderService.GetStatusCountAsync();
+        return Ok(result);
+    }
+
+    [HttpPost]
+    [SwaggerOperation("Create a new transfer order.", "Requires authentication. Status will be 'pending'.")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> CreateTransferOrder([FromBody] CreateTransferOrderDto dto)
+    {
+        await _transferOrderService.CreateAsync(dto);
+        return StatusCode(201, new { message = "Transfer order created successfully" });
+    }
+
+    [HttpPut("{id}")]
+    [SwaggerOperation("Update the header of a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateTransferOrderHeader(int id, [FromBody] UpdateTransferOrderDto dto)
+    {
+        await _transferOrderService.UpdateAsync(id, dto);
+        return Ok(new { message = "Transfer order updated successfully" });
+    }
+
+    [HttpDelete("{id}")]
+    [SwaggerOperation("Delete a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteTransferOrder(int id)
+    {
+        await _transferOrderService.DeleteAsync(id);
+        return Ok(new { message = "Transfer order deleted successfully" });
+    }
+
+    // ===== ITEMS =====
+
+    [HttpPost("{id}/items")]
+    [SwaggerOperation("Add an item to a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AddItem(int id, [FromBody] TransferOrderItemUpsertDto dto)
+    {
+        await _transferOrderService.AddItemAsync(id, dto);
+        return StatusCode(201, new { message = "Item added to transfer order successfully" });
+    }
+
+    [HttpPut("{id}/items/{itemId}")]
+    [SwaggerOperation("Update an item in a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateItem(int id, int itemId, [FromBody] TransferOrderItemUpsertDto dto)
+    {
+        await _transferOrderService.UpdateItemAsync(id, itemId, dto);
+        return Ok(new { message = "Transfer order item updated successfully" });
+    }
+
+    [HttpDelete("{id}/items/{itemId}")]
+    [SwaggerOperation("Delete an item from a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteItem(int id, int itemId)
+    {
+        await _transferOrderService.DeleteItemAsync(id, itemId);
+        return Ok(new { message = "Transfer order item deleted successfully" });
+    }
+
+    // ===== STATUS WORKFLOW =====
+
+    [HttpPost("{id}/complete")]
+    [SwaggerOperation("Complete the transfer order (pending -> done).", "Requires authentication. Will check inventory, deduct from source and add to destination.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CompleteTransferOrder(int id)
+    {
+        await _transferOrderService.CompleteAsync(id);
+        return Ok(new { message = "Transfer order completed successfully" });
+    }
+
+    [HttpPost("{id}/cancel")]
+    [SwaggerOperation("Cancel the transfer order (pending -> cancelled).", "Requires authentication. No stock will be impacted.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CancelTransferOrder(int id)
+    {
+        await _transferOrderService.CancelAsync(id);
+        return Ok(new { message = "Transfer order cancelled successfully" });
+    }
+}

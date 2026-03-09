@@ -20,7 +20,6 @@ public class CustomerService : ICustomerService
         return customers.Select(c => new CustomerDto
         {
             Id = c.Id,
-            CustomerCode = c.CustomerCode,
             CustomerName = c.CustomerName,
             Phone = c.Phone,
             Email = c.Email,

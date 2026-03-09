@@ -18,4 +18,9 @@ public class CustomerRepository : ICustomerRepository
     {
         return await _context.Customers.ToListAsync();
     }
+
+    public async Task<Customer?> GetByIdAsync(int id)
+    {
+        return await _context.Customers.FirstOrDefaultAsync(x => x.Id == id);
+    }
 }

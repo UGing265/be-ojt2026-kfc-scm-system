@@ -1,8 +1,7 @@
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.Infrastructure.Repositories
 {
@@ -15,9 +14,33 @@ namespace Inventory.Infrastructure.Repositories
             _context = context;
         }
 
-        public Task<IEnumerable<TransferOrderItem>> GetAllAsync()
+        public async Task<IEnumerable<TransferOrderItem>> GetAllAsync()
         {
-            throw new System.NotImplementedException();
+            return await _context.TransferOrderItems
+                .Include(x => x.Product)
+                .ToListAsync();
+        }
+
+        public async Task<TransferOrderItem?> GetByIdAsync(int id)
+        {
+            return await _context.TransferOrderItems.FirstOrDefaultAsync(x => x.Id == id);
+        }
+
+        public async Task AddAsync(TransferOrderItem item)
+        {
+            await _context.TransferOrderItems.AddAsync(item);
+        }
+
+        public Task UpdateAsync(TransferOrderItem item)
+        {
+            _context.TransferOrderItems.Update(item);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAsync(TransferOrderItem item)
+        {
+            _context.TransferOrderItems.Remove(item);
+            return Task.CompletedTask;
         }
     }
 }
