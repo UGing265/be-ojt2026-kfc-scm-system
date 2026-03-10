@@ -28,7 +28,7 @@ namespace Inventory.Application.Services
                 Address = w.Address,
                 Phone = w.Phone,
                 Email = w.Email,
-                ManagerName = w.ManagerName,
+                ManagerId = w.ManagerId,
                 WarehouseType = w.WarehouseType,
                 AreaSqm = w.AreaSqm,
                 IsActive = w.IsActive ?? false,
@@ -54,7 +54,7 @@ namespace Inventory.Application.Services
                 Address = w.Address,
                 Phone = w.Phone,
                 Email = w.Email,
-                ManagerName = w.ManagerName,
+                ManagerId = w.ManagerId,
                 WarehouseType = w.WarehouseType,
                 AreaSqm = w.AreaSqm,
                 IsActive = w.IsActive ?? false,
@@ -90,7 +90,7 @@ namespace Inventory.Application.Services
                 Address = w.Address,
                 Phone = w.Phone,
                 Email = w.Email,
-                ManagerName = w.ManagerName,
+                ManagerId = w.ManagerId,
                 WarehouseType = w.WarehouseType,
                 AreaSqm = w.AreaSqm,
                 IsActive = w.IsActive ?? false,
@@ -113,7 +113,7 @@ namespace Inventory.Application.Services
                 Address = w.Address,
                 Phone = w.Phone,
                 Email = w.Email,
-                ManagerName = w.ManagerName,
+                ManagerId = w.ManagerId,
                 WarehouseType = w.WarehouseType,
                 AreaSqm = w.AreaSqm,
                 IsActive = w.IsActive ?? false,
@@ -139,7 +139,7 @@ namespace Inventory.Application.Services
                 Address = warehouse.Address,
                 Phone = warehouse.Phone,
                 Email = warehouse.Email,
-                ManagerName = warehouse.ManagerName,
+                ManagerId = warehouse.ManagerId,
                 WarehouseType = warehouse.WarehouseType,
                 AreaSqm = warehouse.AreaSqm,
                 IsActive = warehouse.IsActive ?? false,
@@ -179,11 +179,6 @@ namespace Inventory.Application.Services
                 throw new BadRequestException("Warehouse email cannot exceed 255 characters.");
             }
 
-            if (dto.ManagerName != null && dto.ManagerName.Length > 255)
-            {
-                throw new BadRequestException("Warehouse manager name cannot exceed 255 characters.");
-            }
-
             if (dto.WarehouseType != null && dto.WarehouseType.Length > 100)
             {
                 throw new BadRequestException("Warehouse type cannot exceed 100 characters.");
@@ -213,7 +208,7 @@ namespace Inventory.Application.Services
                 Address = dto.Address,
                 Phone = dto.Phone,
                 Email = dto.Email,
-                ManagerName = dto.ManagerName,
+                ManagerId = dto.ManagerId,
                 WarehouseType = dto.WarehouseType,
                 AreaSqm = dto.AreaSqm,
                 IsActive = true,
@@ -255,11 +250,6 @@ namespace Inventory.Application.Services
                 throw new BadRequestException("Warehouse email cannot exceed 255 characters.");
             }
 
-            if (dto.ManagerName != null && dto.ManagerName.Length > 255)
-            {
-                throw new BadRequestException("Warehouse manager name cannot exceed 255 characters.");
-            }
-
             if (dto.WarehouseType != null && dto.WarehouseType.Length > 100)
             {
                 throw new BadRequestException("Warehouse type cannot exceed 100 characters.");
@@ -289,7 +279,7 @@ namespace Inventory.Application.Services
                 Address = dto.Address,
                 Phone = dto.Phone,
                 Email = dto.Email,
-                ManagerName = dto.ManagerName,
+                ManagerId = dto.ManagerId,
                 WarehouseType = dto.WarehouseType,
                 AreaSqm = dto.AreaSqm,
                 IsActive = true,
@@ -308,7 +298,7 @@ namespace Inventory.Application.Services
                 Address = warehouse.Address,
                 Phone = warehouse.Phone,
                 Email = warehouse.Email,
-                ManagerName = warehouse.ManagerName,
+                ManagerId = warehouse.ManagerId,
                 WarehouseType = warehouse.WarehouseType,
                 AreaSqm = warehouse.AreaSqm,
                 IsActive = warehouse.IsActive ?? true,
@@ -405,16 +395,6 @@ namespace Inventory.Application.Services
                 warehouse.Email = dto.Email;
             }
 
-            if (dto.ManagerName != null)
-            {
-                if (dto.ManagerName.Length > 255)
-                {
-                    throw new BadRequestException("Warehouse manager name cannot exceed 255 characters.");
-                }
-
-                warehouse.ManagerName = dto.ManagerName;
-            }
-
             if (dto.WarehouseType != null)
             {
                 if (dto.WarehouseType.Length > 100)
@@ -462,7 +442,7 @@ namespace Inventory.Application.Services
                 Address = warehouse.Address,
                 Phone = warehouse.Phone,
                 Email = warehouse.Email,
-                ManagerName = warehouse.ManagerName,
+                ManagerId = warehouse.ManagerId,
                 WarehouseType = warehouse.WarehouseType,
                 AreaSqm = warehouse.AreaSqm,
                 IsActive = warehouse.IsActive ?? false,

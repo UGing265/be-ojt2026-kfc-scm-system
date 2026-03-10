@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Authentication.Domain.Entities;
@@ -16,6 +16,8 @@ public partial class User
     public int RoleId { get; set; }
 
     public string? Status { get; set; }
+
+    public int? ManagerId { get; set; }
 
     public DateTime? CreatedAt { get; set; }
 

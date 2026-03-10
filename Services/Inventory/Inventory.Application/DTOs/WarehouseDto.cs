@@ -10,7 +10,7 @@ public class WarehouseDto
     public string? Address { get; set; }
     public string? Phone { get; set; }
     public string? Email { get; set; }
-    public string? ManagerName { get; set; }
+    public int? ManagerId { get; set; }
     public string? WarehouseType { get; set; }
     public decimal? AreaSqm { get; set; }
     public bool IsActive { get; set; }

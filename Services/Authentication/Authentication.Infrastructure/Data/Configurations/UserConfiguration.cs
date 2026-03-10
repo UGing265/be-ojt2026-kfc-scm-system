@@ -1,4 +1,4 @@
-﻿using Authentication.Domain.Entities;
+using Authentication.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System;
@@ -28,6 +28,7 @@ namespace Authentication.Infrastructure.Data.Configurations
                 .HasMaxLength(255)
                 .HasColumnName("password_hash");
             entity.Property(e => e.RoleId).HasColumnName("role_id");
+            entity.Property(e => e.ManagerId).HasColumnName("manager_id");
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("Active")
