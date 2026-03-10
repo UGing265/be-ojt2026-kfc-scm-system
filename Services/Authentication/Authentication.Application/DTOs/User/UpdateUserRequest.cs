@@ -9,7 +9,6 @@ namespace Authentication.Application.DTOs.User
 {
     public class UpdateUserRequest
     {
-        public string Email { get; set; } = string.Empty;
         public string Fullname { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
     }

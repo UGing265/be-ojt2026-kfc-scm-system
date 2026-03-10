@@ -13,6 +13,7 @@ namespace Authentication.Presentation.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[AllowAnonymous]
 public class AuthController : ControllerBase
 {
     private readonly IAuthenticationService _authService;
@@ -30,7 +31,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
-    [AllowAnonymous]
+
     [SwaggerOperation(Summary = "Login to the system")]
     [SwaggerResponse(200, "JWT Token returned successfully")]
     [SwaggerResponse(400, "Invalid request payload", typeof(ErrorResponse))]
@@ -88,12 +89,12 @@ public class AuthController : ControllerBase
 
             return Ok(new 
             {
-                id = userId,
-                username = username,
-                email = email,
-                fullname = fullname,
-                phone = phone,
-                role = role
+                Id = userId,
+                Username = username,
+                Email = email,
+                Fullname = fullname,
+                Phone = phone,
+                Role = role
             });
         }
         catch (Exception ex)
@@ -134,7 +135,6 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("forgot-password")]
-    [AllowAnonymous]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
         var validation = new ForgotPasswordValidation();
@@ -157,7 +157,6 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("reset-password/otp")]
-    [AllowAnonymous]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         var validation = new ResetPasswordValidation();
@@ -176,6 +175,27 @@ public class AuthController : ControllerBase
         {
             _logger.LogError(ex, "Error during password reset attempt for {Email}", request.Email);
             return StatusCode(500, new { message = "Internal server error" });
+        }
+    }
+
+    [HttpPost("register")]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+    {
+        var validation = new RegisterValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+        }
+        try
+        {
+            var result = await _authService.RegisterAsync(request);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during registration attempt for {EmailOrUsername}", request.Email);
+            return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
         }
     }
 }

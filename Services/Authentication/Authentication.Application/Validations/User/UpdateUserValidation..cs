@@ -7,7 +7,6 @@ namespace Authentication.Application.Validations.User
     {
         public UpdateUserValidation()
         {
-            RuleFor(x => x.Email).ValidEmail();
             RuleFor(x => x.Fullname).RequiredMaxLength(100, "Fullname");
             RuleFor(x => x.Phone).ValidPhone();
         }
