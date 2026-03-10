@@ -42,6 +42,11 @@ namespace Authentication.Infrastructure.Data.Configurations
             entity.Property(e => e.Phone)
                 .HasMaxLength(12)
                 .HasColumnName("phone");
+            entity.Property(e => e.isActiveMail)
+                .HasColumnName("is_active_mail")
+                .HasDefaultValue(false);
+                entity.Property(e => e.ManagerId)
+          .HasColumnName("manager_id");
             entity.HasOne(d => d.Role).WithMany(p => p.Users)
                 .HasForeignKey(d => d.RoleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
