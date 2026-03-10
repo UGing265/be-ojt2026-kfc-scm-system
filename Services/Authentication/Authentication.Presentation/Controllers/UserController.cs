@@ -72,14 +72,15 @@ namespace Authentication.Presentation.Controllers
                 var result = await _userservice.CreateUserAsync(request);
 
                 return CreatedAtAction(
-                    nameof(GetUserById), 
-                    new { id = result.Id }, 
+                    nameof(GetUserById),
+                    new { id = result.Id },
                     result);
             }
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning(ex, "Validation error during user creation for {Username}", request.Username);
-                return BadRequest(new ErrorResponse { 
+                return BadRequest(new ErrorResponse
+                {
                     Message = ex.Message
                 });
             }
@@ -91,7 +92,7 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPut("{id}")]
-        [SwaggerOperation(Summary = "Update user account details (Admin only)")]
+        [SwaggerOperation(Summary = "Update user info")]
         [SwaggerResponse(200, "User updated successfully")]
         [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
@@ -171,6 +172,31 @@ namespace Authentication.Presentation.Controllers
                 }
 
                 return Ok(new { message = "User password updated successfully" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error during user update for ID {UserId}", id);
+                return StatusCode(500, new { message = "Internal server error" });
+            }
+        }
+
+        [SwaggerResponse(200, "User role updated successfully")]
+        [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
+        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
+        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
+        [SwaggerResponse(404, "User not found", typeof(ErrorResponse))]
+        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+        [HttpPut("{id}/user-role(admin)")]
+        public async Task<IActionResult> UpdateUserForAdmin([FromRoute] int id, [FromBody] UpdateUserForAdminRequest request)
+        {
+            try
+            {
+                var result = await _userservice.UpdateUserForAdminAsync(request, id);
+                if (result == null)
+                {
+                    return NotFound(new ErrorResponse { Message = "User not found" });
+                }
+                return Ok(new { message = "User updated successfully" });
             }
             catch (Exception ex)
             {

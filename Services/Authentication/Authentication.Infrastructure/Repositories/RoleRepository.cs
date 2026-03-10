@@ -28,16 +28,14 @@ namespace Authentication.Infrastructure.Repositories
         //create role
         public async Task<Role> CreateRoleAsync(Role role)
         {
-            _context.Roles.Add(role);
-            await _context.SaveChangesAsync();
+            await _context.Roles.AddAsync(role);
             return role;
         }
 
         //update role
         public async Task<Role> UpdateRoleAsync(Role role)
         {
-            _context.Roles.Update(role);
-            await _context.SaveChangesAsync();
+            await _context.Roles.AddAsync(role);
             return role;
         }
 
@@ -47,7 +45,6 @@ namespace Authentication.Infrastructure.Repositories
             var role = await _context.Roles.FindAsync(id);
             if (role == null) return false;
             _context.Roles.Remove(role);
-            await _context.SaveChangesAsync();
             return true;
         }
 
