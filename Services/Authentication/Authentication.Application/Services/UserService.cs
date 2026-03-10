@@ -99,7 +99,6 @@ namespace Authentication.Application.Services
             }
 
             //update user properties
-            user.Email = request.Email;
             user.Fullname = request.Fullname;
             user.Phone = request.Phone;
 
