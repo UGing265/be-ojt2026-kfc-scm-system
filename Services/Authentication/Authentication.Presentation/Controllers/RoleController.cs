@@ -65,9 +65,6 @@ namespace Authentication.Presentation.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateRole([FromRoute] int id, [FromBody] UpdateRoleRequest role)
         {
-            if (role == null)
-                return BadRequest(new ErrorResponse { Message = "Request body is required" });
-
             var validation = new UpdateRoleValidation();
             var validationResult = await validation.ValidateAsync(role);
             if (!validationResult.IsValid)

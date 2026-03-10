@@ -57,7 +57,6 @@ namespace Authentication.Presentation.Controllers
         [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
         [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
-        [AllowAnonymous]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
             var validation = new CreateUserValidation();
@@ -152,7 +151,7 @@ namespace Authentication.Presentation.Controllers
             return NoContent();
         }
 
-        [HttpPut("{id}/user/password")]
+        [HttpPut("{id}/password")]
         public async Task<IActionResult> UpdateUserPassword([FromRoute] int id, [FromBody] UpdateUserPasswordRequest request)
         {
             var validation = new UpdateUserPasswordValidation();

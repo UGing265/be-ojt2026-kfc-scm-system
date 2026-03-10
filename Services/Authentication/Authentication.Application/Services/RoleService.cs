@@ -24,18 +24,10 @@ namespace Authentication.Application.Services
 
         public async Task<CreateRoleResponse> CreateRoleAsync(CreateRoleRequest role)
         {
-            var validation = new CreateRoleValidation();
-            var validationResult = await validation.ValidateAsync(role);
-            if (!validationResult.IsValid)
-            {
-                throw new Exception(string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage)));
-            }
-
             var newRole = new Role
             {
                 Name = role.Name
             };
-
 
             await _roleRepository.CreateRoleAsync(newRole);
             await _unitOfWork.SaveChangesAsync();
@@ -75,13 +67,6 @@ namespace Authentication.Application.Services
 
         public async Task<UpdateRoleResponse> UpdateRoleAsync(UpdateRoleRequest role, int id)
         {
-            var validation = new UpdateRoleValidation();
-            var validationResult = await validation.ValidateAsync(role);
-            if (!validationResult.IsValid)
-            {
-                throw new Exception(string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage)));
-            }
-
             var existingRole = await _roleRepository.GetRoleByIdAsync(id);
             if (existingRole == null)
             {
