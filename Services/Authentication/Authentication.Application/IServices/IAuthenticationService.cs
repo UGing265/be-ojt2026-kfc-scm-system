@@ -1,4 +1,4 @@
-﻿using Authentication.Application.DTOs.Login;
+using Authentication.Application.DTOs.Login;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,6 +11,7 @@ namespace Authentication.Application.IServices
     {
         Task<LoginResponse> LoginAsync(LoginRequest request);
         Task SendOtpAsync(ForgotPasswordRequest request);
+        Task<VerifyOtpResponse> VerifyOtpAsync(VerifyOtpRequest request);
         Task ResetPasswordAsync(ResetPasswordRequest request);
     }
 }

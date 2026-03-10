@@ -141,6 +141,17 @@ namespace Authentication.Application.Services
             int code = BitConverter.ToInt32(bytes, 0);
             return Math.Abs(code % 1000000).ToString("D6");
         }
+        public async Task<VerifyOtpResponse> VerifyOtpAsync(VerifyOtpRequest request)
+        {
+            var token = await _otpRepository.GetValidOtpAsync(request.OtpCode);
+            if (token == null)
+            {
+                return new VerifyOtpResponse { Valid = false, Message = "Invalid or expired OTP code." };
+            }
+
+            return new VerifyOtpResponse { Valid = true, Message = "OTP verified successfully." };
+        }
+
         private async Task<User> ValidateOtpAndGetUserAsync(string email, string otpCode)
         {
             var user = await _userrepository.GetUserByEmailAsync(email);

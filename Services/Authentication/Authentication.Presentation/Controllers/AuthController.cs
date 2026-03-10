@@ -102,6 +102,37 @@ public class AuthController : ControllerBase
             return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
         }
     }
+    [HttpPost("verify-otp")]
+    [AllowAnonymous]
+    [SwaggerOperation(Summary = "Verify OTP code for password reset")]
+    [SwaggerResponse(200, "OTP verified successfully", typeof(VerifyOtpResponse))]
+    [SwaggerResponse(400, "Invalid request payload", typeof(ErrorResponse))]
+    [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+    public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpRequest request)
+    {
+        var validation = new VerifyOtpValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        try
+        {
+            var result = await _authService.VerifyOtpAsync(request);
+            if (!result.Valid)
+            {
+                return BadRequest(new ErrorResponse { Message = result.Message });
+            }
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during OTP verification");
+            return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
+        }
+    }
+
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
