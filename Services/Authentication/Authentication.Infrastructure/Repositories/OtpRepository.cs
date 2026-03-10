@@ -23,6 +23,14 @@ namespace Authentication.Infrastructure.Repositories
             await _context.SaveChangesAsync();
         }
 
+        public async Task<PasswordResetToken?> GetValidOtpAsync(string otpCode)
+        {
+            return await _context.PasswordResetTokens
+                .FirstOrDefaultAsync(x => x.OtpCode == otpCode
+                                         && !x.IsUsed
+                                         && x.ExpirationTime > DateTime.UtcNow);
+        }
+
         public async Task<PasswordResetToken?> GetValidTokenAsync(int userId, string otpCode)
         {
             return await _context.PasswordResetTokens
@@ -37,5 +45,6 @@ namespace Authentication.Infrastructure.Repositories
             token.IsUsed = true;
             await _context.SaveChangesAsync();
         }
+
     }
 }
