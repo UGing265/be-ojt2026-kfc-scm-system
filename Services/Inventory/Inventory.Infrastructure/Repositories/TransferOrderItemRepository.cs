@@ -21,6 +21,13 @@ namespace Inventory.Infrastructure.Repositories
                 .ToListAsync();
         }
 
+        public async Task<IEnumerable<TransferOrderItem>> GetByTransferOrderIdAsync(int transferOrderId)
+        {
+            return await _context.TransferOrderItems
+                .Where(x => x.TransferOrderId == transferOrderId)
+                .ToListAsync();
+        }
+
         public async Task<TransferOrderItem?> GetByIdAsync(int id)
         {
             return await _context.TransferOrderItems.FirstOrDefaultAsync(x => x.Id == id);

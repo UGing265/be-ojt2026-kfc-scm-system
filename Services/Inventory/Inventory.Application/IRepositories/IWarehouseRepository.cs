@@ -10,6 +10,8 @@ public interface IWarehouseRepository
 
     Task<Warehouse?> GetByCodeAsync(string warehouseCode);
 
+    Task<IEnumerable<Warehouse>> GetByManagerIdAsync(int managerId);
+
     Task UpdateAsync(Warehouse warehouse);
 
     Task SetActiveStatusAsync(Warehouse warehouse, bool isActive);

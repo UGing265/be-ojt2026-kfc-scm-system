@@ -14,7 +14,7 @@ namespace Inventory.Application.DTOs
 
         public string? Email { get; set; }
 
-        public string? ManagerName { get; set; }
+        public int? ManagerId { get; set; }
 
         public string? WarehouseType { get; set; }
 

@@ -32,6 +32,13 @@ namespace Inventory.Infrastructure.Repositories
                 .FirstOrDefaultAsync(w => w.WarehouseCode.ToLower() == warehouseCode.ToLower());
         }
 
+        public async Task<IEnumerable<Warehouse>> GetByManagerIdAsync(int managerId)
+        {
+            return await _context.Warehouses
+                .Where(w => w.ManagerId == managerId)
+                .ToListAsync();
+        }
+
         public Task UpdateAsync(Warehouse warehouse)
         {
             _context.Warehouses.Update(warehouse);
