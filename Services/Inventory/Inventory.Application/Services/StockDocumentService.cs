@@ -9,9 +9,7 @@ namespace Inventory.Application.Services
 {
     public class StockDocumentService : IStockDocumentService
     {
-        private static readonly string Draft = StockDocumentStatus.Draft.ToString().ToLowerInvariant();
-        private static readonly string Waiting = StockDocumentStatus.Waiting.ToString().ToLowerInvariant();
-        private static readonly string Ready = StockDocumentStatus.Ready.ToString().ToLowerInvariant();
+        private static readonly string Pending = StockDocumentStatus.Pending.ToString().ToLowerInvariant();
         private static readonly string Done = StockDocumentStatus.Done.ToString().ToLowerInvariant();
         private static readonly string Cancelled = StockDocumentStatus.Cancelled.ToString().ToLowerInvariant();
 
@@ -73,21 +71,42 @@ namespace Inventory.Application.Services
         {
             return new StockDocumentStatusCountDto
             {
-                Draft = await _unitOfWork.StockDocument.CountByStatusAsync(Draft, documentType),
-                Waiting = await _unitOfWork.StockDocument.CountByStatusAsync(Waiting, documentType),
-                Ready = await _unitOfWork.StockDocument.CountByStatusAsync(Ready, documentType),
+                Pending = await _unitOfWork.StockDocument.CountByStatusAsync(Pending, documentType),
                 Done = await _unitOfWork.StockDocument.CountByStatusAsync(Done, documentType),
                 Cancelled = await _unitOfWork.StockDocument.CountByStatusAsync(Cancelled, documentType)
             };
+        }
+
+        public async Task<StockDocumentDetailDto> UpdateLocationAsync(int id, UpdateStockDocumentLocationDto dto)
+        {
+            var doc = await GetDocumentWithDetailsOrThrow(id);
+
+            // Chỉ cho sửa kho khi đang pending
+            if (doc.Status != null && !doc.Status.Equals(Pending, StringComparison.OrdinalIgnoreCase))
+                throw new BadRequestException("Only pending stock documents can be updated.");
+
+            doc.FromLocationId = dto.FromLocationId;
+            doc.ToLocationId = dto.ToLocationId;
+
+            foreach (var t in doc.StockTransactions)
+            {
+                t.FromLocationId = dto.FromLocationId;
+                t.ToLocationId = dto.ToLocationId;
+                await _unitOfWork.StockTransaction.UpdateAsync(t);
+            }
+
+            await _unitOfWork.StockDocument.UpdateAsync(doc);
+            await _unitOfWork.SaveChangesAsync();
+
+            var updatedDoc = await GetDocumentWithDetailsOrThrow(id);
+            return MapDetail(updatedDoc);
         }
 
         private static HashSet<string> ParseStatuses(string? status)
         {
             var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
-                Draft,
-                Waiting,
-                Ready,
+                Pending,
                 Done,
                 Cancelled
             };
@@ -113,7 +132,6 @@ namespace Inventory.Application.Services
 
             return normalized;
         }
-
 
         private async Task<StockDocument> GetDocumentWithDetailsOrThrow(int id)
         {

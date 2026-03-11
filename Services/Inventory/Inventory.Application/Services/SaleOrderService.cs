@@ -9,9 +9,12 @@ namespace Inventory.Application.Services
 {
     public class SaleOrderService : ISaleOrderService
     {
-        private static readonly string Pending = SaleOrderStatus.Pending.ToString().ToLowerInvariant();
+        private static readonly string Draft = SaleOrderStatus.Draft.ToString().ToLowerInvariant();
+        private static readonly string Waiting = SaleOrderStatus.Waiting.ToString().ToLowerInvariant();
+        private static readonly string Ready = SaleOrderStatus.Ready.ToString().ToLowerInvariant();
         private static readonly string Done = SaleOrderStatus.Done.ToString().ToLowerInvariant();
         private static readonly string Cancelled = SaleOrderStatus.Cancelled.ToString().ToLowerInvariant();
+        private static readonly string StockPending = StockDocumentStatus.Pending.ToString().ToLowerInvariant();
 
         private readonly IUnitOfWork _unitOfWork;
 
@@ -69,7 +72,9 @@ namespace Inventory.Application.Services
         {
             return new SaleOrderStatusCountDto
             {
-                Pending = await _unitOfWork.SaleOrder.CountByStatusAsync(Pending),
+                Draft = await _unitOfWork.SaleOrder.CountByStatusAsync(Draft),
+                Waiting = await _unitOfWork.SaleOrder.CountByStatusAsync(Waiting),
+                Ready = await _unitOfWork.SaleOrder.CountByStatusAsync(Ready),
                 Done = await _unitOfWork.SaleOrder.CountByStatusAsync(Done),
                 Cancelled = await _unitOfWork.SaleOrder.CountByStatusAsync(Cancelled)
             };
@@ -77,21 +82,40 @@ namespace Inventory.Application.Services
 
         // ===== CREATE =====
 
-        public async Task<SaleOrderDetailDto> CreateAsync(CreateSaleOrderDto dto)
+        public async Task<SaleOrderDetailDto> CreateAsync(int managerId, CreateSaleOrderDto dto)
         {
+            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
             if (dto.CustomerId <= 0) throw new BadRequestException("CustomerId is required.");
+
+            var now = DateTime.UtcNow;
+            if (dto.PlannedDate == default || dto.PlannedDate.Date < now.Date)
+                throw new BadRequestException("PlannedDate must be provided and cannot be in the past.");
+
+            // 1. Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager.");
+
+            // 2. Validate LocationId phải thuộc kho cùng manager
+            if (dto.LocationId.HasValue && dto.LocationId.Value > 0)
+            {
+                var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId.Value);
+                if (location == null) throw new NotFoundException("Location not found.");
+                if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
+                    throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
+            }
 
             var customer = await _unitOfWork.Customer.GetByIdAsync(dto.CustomerId);
             if (customer == null) throw new NotFoundException("Customer not found.");
 
-            var now = DateTime.UtcNow;
             var orderNo = await GenerateOrderNoAsync();
 
             var order = new SaleOrder
             {
                 OrderNo = orderNo,
                 CustomerId = dto.CustomerId,
-                Status = Pending,
+                Status = Draft,
                 TotalAmount = 0,
                 CreatedAt = now
             };
@@ -131,7 +155,8 @@ namespace Inventory.Application.Services
                 ReferenceType = "sale_order",
                 ReferenceId = order.Id,
                 Origin = $"Sale Order {orderNo}",
-                Status = Pending,
+                FromLocationId = dto.LocationId,
+                Status = StockPending,
                 CreatedAt = now
             };
             await _unitOfWork.StockDocument.AddAsync(stockDoc);
@@ -145,12 +170,14 @@ namespace Inventory.Application.Services
                 {
                     DocumentId = stockDoc.Id,
                     ProductId = item.ProductId,
+                    FromLocationId = dto.LocationId,
                     PlannedQty = item.OrderedQty,
                     ActualQty = 0,
                     ReservedQty = 0,
                     TransactionType = "sale_order",
-                    Status = Pending,
-                    CreatedAt = now
+                    Status = StockPending,
+                    CreatedAt = now,
+                    PlannedDate = dto.PlannedDate.Date
                 };
                 await _unitOfWork.StockTransaction.AddAsync(transaction);
             }
@@ -161,10 +188,18 @@ namespace Inventory.Application.Services
 
         // ===== UPDATE HEADER =====
 
-        public async Task<SaleOrderDetailDto> UpdateAsync(int id, UpdateSaleOrderDto dto)
+        public async Task<SaleOrderDetailDto> UpdateAsync(int managerId, int id, UpdateSaleOrderDto dto)
         {
             var order = await GetOrderOrThrow(id);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
+
+            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
+
+            // Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager.");
 
             if (dto.CustomerId.HasValue && dto.CustomerId.Value > 0)
             {
@@ -173,11 +208,32 @@ namespace Inventory.Application.Services
                 order.CustomerId = dto.CustomerId.Value;
             }
 
+            var stockDoc = await FindLinkedStockDocument(id);
+            if (dto.LocationId.HasValue && stockDoc != null)
+            {
+                // Validate LocationId phải thuộc kho cùng manager
+                var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId.Value);
+                if (location == null) throw new NotFoundException("Location not found.");
+                if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
+                    throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
+
+                var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
+                if (docDetail != null)
+                {
+                    docDetail.FromLocationId = dto.LocationId;
+                    foreach (var t in docDetail.StockTransactions)
+                    {
+                        t.FromLocationId = dto.LocationId;
+                        await _unitOfWork.StockTransaction.UpdateAsync(t);
+                    }
+                    await _unitOfWork.StockDocument.UpdateAsync(docDetail);
+                }
+            }
+
             await _unitOfWork.SaleOrder.UpdateAsync(order);
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(id);
-            var stockDoc = await FindLinkedStockDocument(id);
             return MapDetail(updated, stockDoc?.Id);
         }
 
@@ -186,7 +242,7 @@ namespace Inventory.Application.Services
         public async Task DeleteAsync(int id)
         {
             var order = await GetOrderWithItemsOrThrow(id);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
 
             // Xóa StockTransactions + StockDocument liên kết
             var stockDoc = await FindLinkedStockDocument(id);
@@ -213,10 +269,14 @@ namespace Inventory.Application.Services
         public async Task<SaleOrderDetailDto> AddItemAsync(int orderId, SaleOrderItemUpsertDto dto)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
             await ValidateProduct(dto.ProductId);
             if (dto.OrderedQty <= 0) throw new BadRequestException("OrderedQty must be greater than 0.");
             if (dto.UnitPrice < 0) throw new BadRequestException("UnitPrice must not be negative.");
+
+            var existingItems = await _unitOfWork.SaleOrderItem.GetBySaleOrderIdAsync(orderId);
+            if (existingItems.Any(i => i.ProductId == dto.ProductId))
+                throw new BadRequestException($"Product {dto.ProductId} already exists in sale order.");
 
             var subtotal = dto.OrderedQty * dto.UnitPrice;
             var item = new SaleOrderItem
@@ -238,11 +298,12 @@ namespace Inventory.Application.Services
                 {
                     DocumentId = stockDoc.Id,
                     ProductId = dto.ProductId,
+                    FromLocationId = stockDoc.FromLocationId,
                     PlannedQty = dto.OrderedQty,
                     ActualQty = 0,
                     ReservedQty = 0,
                     TransactionType = "sale_order",
-                    Status = Pending,
+                    Status = stockDoc.Status,
                     CreatedAt = DateTime.UtcNow
                 };
                 await _unitOfWork.StockTransaction.AddAsync(transaction);
@@ -258,7 +319,7 @@ namespace Inventory.Application.Services
         public async Task<SaleOrderDetailDto> UpdateItemAsync(int orderId, int itemId, SaleOrderItemUpsertDto dto)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
 
             var item = await _unitOfWork.SaleOrderItem.GetByIdAsync(itemId);
             if (item == null || item.SaleOrderId != orderId)
@@ -302,7 +363,7 @@ namespace Inventory.Application.Services
         public async Task<SaleOrderDetailDto> DeleteItemAsync(int orderId, int itemId)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
 
             var item = await _unitOfWork.SaleOrderItem.GetByIdAsync(itemId);
             if (item == null || item.SaleOrderId != orderId)
@@ -330,12 +391,69 @@ namespace Inventory.Application.Services
             return MapDetail(updated, stockDoc?.Id);
         }
 
-        // ===== COMPLETE (pending → done) =====
+        // ===== STATUS WORKFLOW =====
 
-        public async Task<SaleOrderDetailDto> CompleteAsync(int id)
+        public async Task<SaleOrderDetailDto> CheckAvailabilityAsync(int id)
         {
             var order = await GetOrderWithItemsOrThrow(id);
-            EnsurePending(order.Status);
+            if (order.Status != Draft && order.Status != Waiting)
+                throw new BadRequestException("Can only check availability from Draft or Waiting status.");
+
+            if (!order.SaleOrderItems.Any())
+                throw new BadRequestException("Sale order must have at least one item.");
+
+            var stockDoc = await FindLinkedStockDocument(id);
+            if (stockDoc == null)
+                throw new BadRequestException("Linked stock document not found.");
+
+            var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
+            if (docDetail == null)
+                throw new BadRequestException("Stock document details not found.");
+
+            // Check inventory availability
+            bool isEnoughStock = true;
+            foreach (var item in order.SaleOrderItems)
+            {
+                var fromLocationId = docDetail.FromLocationId;
+                if (!fromLocationId.HasValue)
+                {
+                    isEnoughStock = false;
+                    break;
+                }
+
+                var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
+                    item.ProductId, fromLocationId.Value, null);
+                var available = (inventory?.Quantity ?? 0) - (inventory?.ReservedQuantity ?? 0);
+
+                if (available < item.OrderedQty)
+                {
+                    isEnoughStock = false;
+                    break;
+                }
+            }
+
+            if (!isEnoughStock)
+            {
+                // Not enough stock -> go to (or stay in) waiting
+                order.Status = Waiting;
+            }
+            else
+            {
+                // Enough stock -> go to ready
+                order.Status = Ready;
+            }
+
+            await _unitOfWork.SaleOrder.UpdateAsync(order);
+            await _unitOfWork.SaveChangesAsync();
+
+            var result = await GetOrderWithItemsOrThrow(id);
+            return MapDetail(result, stockDoc.Id);
+        }
+
+        public async Task<SaleOrderDetailDto> MarkDoneAsync(int id)
+        {
+            var order = await GetOrderWithItemsOrThrow(id);
+            EnsureDraftOrReady(order.Status);
 
             if (!order.SaleOrderItems.Any())
                 throw new BadRequestException("Sale order must have at least one item.");
@@ -444,9 +562,27 @@ namespace Inventory.Application.Services
 
         private async Task<string> GenerateOrderNoAsync()
         {
+            const string prefix = "SO";
+            const int padWidth = 3;
+
             var all = await _unitOfWork.SaleOrder.GetAllAsync();
-            var next = all.Count() + 1;
-            return $"SO/{next:D5}";
+
+            var maxNumber = all
+                .Select(o => o.OrderNo)
+                .Where(no => !string.IsNullOrWhiteSpace(no)
+                    && no!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(no =>
+                {
+                    var raw = no![prefix.Length..];
+                    return int.TryParse(raw, out var value) ? value : 0;
+                })
+                .DefaultIfEmpty(0)
+                .Max();
+
+            var next = maxNumber + 1;
+            return next < 1000
+                ? $"{prefix}{next.ToString($"D{padWidth}")}" 
+                : $"{prefix}{next}";
         }
 
         private async Task<SaleOrder> GetOrderOrThrow(int id)
@@ -471,10 +607,10 @@ namespace Inventory.Application.Services
             if (product == null) throw new NotFoundException($"Product {productId} not found.");
         }
 
-        private static void EnsurePending(string? status)
+        private static void EnsureDraftOrReady(string? status)
         {
-            if (status != Pending)
-                throw new BadRequestException("Operation only allowed when sale order is in pending status.");
+            if (status != Draft && status != Ready)
+                throw new BadRequestException("Operation only allowed when sale order is in draft or ready status.");
         }
 
         private async Task RecalculateTotal(int orderId)

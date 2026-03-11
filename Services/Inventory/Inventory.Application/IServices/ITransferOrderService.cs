@@ -10,8 +10,8 @@ public interface ITransferOrderService
     Task<TransferOrderStatusCountDto> GetStatusCountAsync();
 
     // === CRUD Header ===
-    Task<TransferOrderDetailDto> CreateAsync(CreateTransferOrderDto dto);
-    Task<TransferOrderDetailDto> UpdateAsync(int id, UpdateTransferOrderDto dto);
+    Task<TransferOrderDetailDto> CreateAsync(int managerId, CreateTransferOrderDto dto);
+    Task<TransferOrderDetailDto> UpdateAsync(int managerId, int id, UpdateTransferOrderDto dto);
     Task DeleteAsync(int id);
 
     // === CRUD Items ===
@@ -20,6 +20,7 @@ public interface ITransferOrderService
     Task<TransferOrderDetailDto> DeleteItemAsync(int orderId, int itemId);
 
     // === Status workflow ===
-    Task<TransferOrderDetailDto> CompleteAsync(int id);
+    Task<TransferOrderDetailDto> CheckAvailabilityAsync(int id);
+    Task<TransferOrderDetailDto> MarkDoneAsync(int id);
     Task<TransferOrderDetailDto> CancelAsync(int id);
 }

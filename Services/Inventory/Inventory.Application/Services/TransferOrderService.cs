@@ -9,9 +9,12 @@ namespace Inventory.Application.Services
 {
     public class TransferOrderService : ITransferOrderService
     {
-        private static readonly string Pending = TransferOrderStatus.Pending.ToString().ToLowerInvariant();
+        private static readonly string Draft = TransferOrderStatus.Draft.ToString().ToLowerInvariant();
+        private static readonly string Waiting = TransferOrderStatus.Waiting.ToString().ToLowerInvariant();
+        private static readonly string Ready = TransferOrderStatus.Ready.ToString().ToLowerInvariant();
         private static readonly string Done = TransferOrderStatus.Done.ToString().ToLowerInvariant();
         private static readonly string Cancelled = TransferOrderStatus.Cancelled.ToString().ToLowerInvariant();
+        private static readonly string StockPending = StockDocumentStatus.Pending.ToString().ToLowerInvariant();
 
         private readonly IUnitOfWork _unitOfWork;
 
@@ -69,7 +72,9 @@ namespace Inventory.Application.Services
         {
             return new TransferOrderStatusCountDto
             {
-                Pending = await _unitOfWork.TransferOrder.CountByStatusAsync(Pending),
+                Draft = await _unitOfWork.TransferOrder.CountByStatusAsync(Draft),
+                Waiting = await _unitOfWork.TransferOrder.CountByStatusAsync(Waiting),
+                Ready = await _unitOfWork.TransferOrder.CountByStatusAsync(Ready),
                 Done = await _unitOfWork.TransferOrder.CountByStatusAsync(Done),
                 Cancelled = await _unitOfWork.TransferOrder.CountByStatusAsync(Cancelled)
             };
@@ -77,19 +82,36 @@ namespace Inventory.Application.Services
 
         // ===== CREATE =====
 
-        public async Task<TransferOrderDetailDto> CreateAsync(CreateTransferOrderDto dto)
+        public async Task<TransferOrderDetailDto> CreateAsync(int managerId, CreateTransferOrderDto dto)
         {
+            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
             if (dto.FromLocationId <= 0) throw new BadRequestException("FromLocationId is required.");
             if (dto.ToLocationId <= 0) throw new BadRequestException("ToLocationId is required.");
             if (dto.FromLocationId == dto.ToLocationId)
                 throw new BadRequestException("FromLocation and ToLocation must be different.");
 
+            var now = DateTime.UtcNow;
+            if (dto.PlannedDate == default || dto.PlannedDate.Date < now.Date)
+                throw new BadRequestException("PlannedDate must be provided and cannot be in the past.");
+
+            // 1. Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager.");
+
+            // 2. Validate FromLocation phải thuộc kho cùng manager
             var fromLoc = await _unitOfWork.Location.GetByIdAsync(dto.FromLocationId);
             if (fromLoc == null) throw new NotFoundException("From location not found.");
+            if (!fromLoc.WarehouseId.HasValue || !managerWarehouseIds.Contains(fromLoc.WarehouseId.Value))
+                throw new BadRequestException("From location must belong to one of the warehouses managed by the staff's manager.");
+
+            // 3. Validate ToLocation phải thuộc kho cùng manager
             var toLoc = await _unitOfWork.Location.GetByIdAsync(dto.ToLocationId);
             if (toLoc == null) throw new NotFoundException("To location not found.");
+            if (!toLoc.WarehouseId.HasValue || !managerWarehouseIds.Contains(toLoc.WarehouseId.Value))
+                throw new BadRequestException("To location must belong to one of the warehouses managed by the staff's manager.");
 
-            var now = DateTime.UtcNow;
             var transferNo = await GenerateTransferNoAsync();
 
             var order = new TransferOrder
@@ -97,7 +119,7 @@ namespace Inventory.Application.Services
                 TransferNo = transferNo,
                 FromLocationId = dto.FromLocationId,
                 ToLocationId = dto.ToLocationId,
-                Status = Pending,
+                Status = Draft,
                 CreatedAt = now
             };
 
@@ -129,7 +151,7 @@ namespace Inventory.Application.Services
                 Origin = $"Transfer Order {transferNo}",
                 FromLocationId = dto.FromLocationId,
                 ToLocationId = dto.ToLocationId,
-                Status = Pending,
+                Status = StockPending,
                 CreatedAt = now
             };
             await _unitOfWork.StockDocument.AddAsync(stockDoc);
@@ -149,8 +171,9 @@ namespace Inventory.Application.Services
                     FromLocationId = dto.FromLocationId,
                     ToLocationId = dto.ToLocationId,
                     TransactionType = "transfer_order",
-                    Status = Pending,
-                    CreatedAt = now
+                    Status = StockPending,
+                    CreatedAt = now,
+                    PlannedDate = dto.PlannedDate.Date
                 };
                 await _unitOfWork.StockTransaction.AddAsync(transaction);
             }
@@ -161,22 +184,34 @@ namespace Inventory.Application.Services
 
         // ===== UPDATE HEADER =====
 
-        public async Task<TransferOrderDetailDto> UpdateAsync(int id, UpdateTransferOrderDto dto)
+        public async Task<TransferOrderDetailDto> UpdateAsync(int managerId, int id, UpdateTransferOrderDto dto)
         {
             var order = await GetOrderOrThrow(id);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
 
-            if (dto.FromLocationId.HasValue && dto.FromLocationId.Value > 0)
+            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
+
+            // Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager.");
+
+            if (dto.FromLocationId.HasValue)
             {
                 var fromLoc = await _unitOfWork.Location.GetByIdAsync(dto.FromLocationId.Value);
                 if (fromLoc == null) throw new NotFoundException("From location not found.");
+                if (!fromLoc.WarehouseId.HasValue || !managerWarehouseIds.Contains(fromLoc.WarehouseId.Value))
+                    throw new BadRequestException("From location must belong to one of the warehouses managed by the staff's manager.");
                 order.FromLocationId = dto.FromLocationId.Value;
             }
 
-            if (dto.ToLocationId.HasValue && dto.ToLocationId.Value > 0)
+            if (dto.ToLocationId.HasValue)
             {
                 var toLoc = await _unitOfWork.Location.GetByIdAsync(dto.ToLocationId.Value);
                 if (toLoc == null) throw new NotFoundException("To location not found.");
+                if (!toLoc.WarehouseId.HasValue || !managerWarehouseIds.Contains(toLoc.WarehouseId.Value))
+                    throw new BadRequestException("To location must belong to one of the warehouses managed by the staff's manager.");
                 order.ToLocationId = dto.ToLocationId.Value;
             }
 
@@ -205,7 +240,7 @@ namespace Inventory.Application.Services
         public async Task DeleteAsync(int id)
         {
             var order = await GetOrderWithItemsOrThrow(id);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
 
             // Xóa StockTransactions + StockDocument
             var stockDoc = await FindLinkedStockDocument(id);
@@ -232,9 +267,13 @@ namespace Inventory.Application.Services
         public async Task<TransferOrderDetailDto> AddItemAsync(int orderId, TransferOrderItemUpsertDto dto)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
             await ValidateProduct(dto.ProductId);
             if (dto.RequestedQty <= 0) throw new BadRequestException("RequestedQty must be greater than 0.");
+
+            var existingItems = await _unitOfWork.TransferOrderItem.GetByTransferOrderIdAsync(orderId);
+            if (existingItems.Any(i => i.ProductId == dto.ProductId))
+                throw new BadRequestException($"Product {dto.ProductId} already exists in transfer order.");
 
             var item = new TransferOrderItem
             {
@@ -259,7 +298,7 @@ namespace Inventory.Application.Services
                     FromLocationId = order.FromLocationId,
                     ToLocationId = order.ToLocationId,
                     TransactionType = "transfer_order",
-                    Status = Pending,
+                    Status = stockDoc.Status,
                     CreatedAt = DateTime.UtcNow
                 };
                 await _unitOfWork.StockTransaction.AddAsync(transaction);
@@ -274,7 +313,7 @@ namespace Inventory.Application.Services
         public async Task<TransferOrderDetailDto> UpdateItemAsync(int orderId, int itemId, TransferOrderItemUpsertDto dto)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
 
             var item = await _unitOfWork.TransferOrderItem.GetByIdAsync(itemId);
             if (item == null || item.TransferOrderId != orderId)
@@ -314,7 +353,7 @@ namespace Inventory.Application.Services
         public async Task<TransferOrderDetailDto> DeleteItemAsync(int orderId, int itemId)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsurePending(order.Status);
+            EnsureDraftOrReady(order.Status);
 
             var item = await _unitOfWork.TransferOrderItem.GetByIdAsync(itemId);
             if (item == null || item.TransferOrderId != orderId)
@@ -341,12 +380,59 @@ namespace Inventory.Application.Services
             return MapDetail(updated, stockDoc?.Id);
         }
 
-        // ===== COMPLETE (pending → done) =====
+        // ===== STATUS WORKFLOW =====
 
-        public async Task<TransferOrderDetailDto> CompleteAsync(int id)
+        public async Task<TransferOrderDetailDto> CheckAvailabilityAsync(int id)
         {
             var order = await GetOrderWithItemsOrThrow(id);
-            EnsurePending(order.Status);
+            if (order.Status != Draft && order.Status != Waiting)
+                throw new BadRequestException("Can only check availability from Draft or Waiting status.");
+
+            if (!order.TransferOrderItems.Any())
+                throw new BadRequestException("Transfer order must have at least one item.");
+
+            var stockDoc = await FindLinkedStockDocument(id);
+            if (stockDoc == null)
+                throw new BadRequestException("Linked stock document not found.");
+
+            // Check inventory availability at From Location
+            bool isEnoughStock = true;
+            foreach (var item in order.TransferOrderItems)
+            {
+                var qty = item.RequestedQty ?? 0;
+                var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
+                    item.ProductId, order.FromLocationId, null);
+                var available = (inventory?.Quantity ?? 0) - (inventory?.ReservedQuantity ?? 0);
+
+                if (available < qty)
+                {
+                    isEnoughStock = false;
+                    break;
+                }
+            }
+
+            if (!isEnoughStock)
+            {
+                // Not enough stock -> go to (or stay in) waiting
+                order.Status = Waiting;
+            }
+            else
+            {
+                // Enough stock -> go to ready
+                order.Status = Ready;
+            }
+
+            await _unitOfWork.TransferOrder.UpdateAsync(order);
+            await _unitOfWork.SaveChangesAsync();
+
+            var result = await GetOrderWithItemsOrThrow(id);
+            return MapDetail(result, stockDoc.Id);
+        }
+
+        public async Task<TransferOrderDetailDto> MarkDoneAsync(int id)
+        {
+            var order = await GetOrderWithItemsOrThrow(id);
+            EnsureDraftOrReady(order.Status);
 
             if (!order.TransferOrderItems.Any())
                 throw new BadRequestException("Transfer order must have at least one item.");
@@ -474,9 +560,27 @@ namespace Inventory.Application.Services
 
         private async Task<string> GenerateTransferNoAsync()
         {
+            const string prefix = "TO";
+            const int padWidth = 3;
+
             var all = await _unitOfWork.TransferOrder.GetAllAsync();
-            var next = all.Count() + 1;
-            return $"TR/{next:D5}";
+
+            var maxNumber = all
+                .Select(o => o.TransferNo)
+                .Where(no => !string.IsNullOrWhiteSpace(no)
+                    && no!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(no =>
+                {
+                    var raw = no![prefix.Length..];
+                    return int.TryParse(raw, out var value) ? value : 0;
+                })
+                .DefaultIfEmpty(0)
+                .Max();
+
+            var next = maxNumber + 1;
+            return next < 1000
+                ? $"{prefix}{next.ToString($"D{padWidth}")}" 
+                : $"{prefix}{next}";
         }
 
         private async Task<TransferOrder> GetOrderOrThrow(int id)
@@ -501,10 +605,10 @@ namespace Inventory.Application.Services
             if (product == null) throw new NotFoundException($"Product {productId} not found.");
         }
 
-        private static void EnsurePending(string? status)
+        private static void EnsureDraftOrReady(string? status)
         {
-            if (status != Pending)
-                throw new BadRequestException("Operation only allowed when transfer order is in pending status.");
+            if (status != Draft && status != Ready)
+                throw new BadRequestException("Operation only allowed when transfer order is in draft or ready status.");
         }
 
         private async Task<StockDocument?> FindLinkedStockDocument(int orderId)

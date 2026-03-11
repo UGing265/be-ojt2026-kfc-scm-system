@@ -10,8 +10,8 @@ public interface ISaleOrderService
     Task<SaleOrderStatusCountDto> GetStatusCountAsync();
 
     // === CRUD Header ===
-    Task<SaleOrderDetailDto> CreateAsync(CreateSaleOrderDto dto);
-    Task<SaleOrderDetailDto> UpdateAsync(int id, UpdateSaleOrderDto dto);
+    Task<SaleOrderDetailDto> CreateAsync(int managerId, CreateSaleOrderDto dto);
+    Task<SaleOrderDetailDto> UpdateAsync(int managerId, int id, UpdateSaleOrderDto dto);
     Task DeleteAsync(int id);
 
     // === CRUD Items ===
@@ -20,6 +20,7 @@ public interface ISaleOrderService
     Task<SaleOrderDetailDto> DeleteItemAsync(int orderId, int itemId);
 
     // === Status workflow ===
-    Task<SaleOrderDetailDto> CompleteAsync(int id);
+    Task<SaleOrderDetailDto> CheckAvailabilityAsync(int id);
+    Task<SaleOrderDetailDto> MarkDoneAsync(int id);
     Task<SaleOrderDetailDto> CancelAsync(int id);
 }
