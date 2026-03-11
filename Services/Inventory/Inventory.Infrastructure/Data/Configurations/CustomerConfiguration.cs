@@ -12,13 +12,9 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 
         entity.ToTable("customers");
 
-        entity.HasIndex(e => e.CustomerCode, "UQ__customers__customer_code").IsUnique();
-
         entity.Property(e => e.Id).HasColumnName("id");
-        entity.Property(e => e.CustomerCode)
-            .HasMaxLength(50)
-            .HasColumnName("customer_code");
         entity.Property(e => e.CustomerName)
+            .IsRequired()
             .HasMaxLength(255)
             .HasColumnName("customer_name");
         entity.Property(e => e.Phone)
