@@ -62,7 +62,13 @@ public class TransferOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateTransferOrder([FromBody] CreateTransferOrderDto dto)
     {
-        await _transferOrderService.CreateAsync(dto);
+        var managerIdStr = User.FindFirst("manager_id")?.Value;
+        if (!int.TryParse(managerIdStr, out var managerId))
+        {
+            return Unauthorized(new { message = "Invalid or missing manager_id claim in token." });
+        }
+
+        await _transferOrderService.CreateAsync(managerId, dto);
         return StatusCode(201, new { message = "Transfer order created successfully" });
     }
 
@@ -74,7 +80,13 @@ public class TransferOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateTransferOrderHeader(int id, [FromBody] UpdateTransferOrderDto dto)
     {
-        await _transferOrderService.UpdateAsync(id, dto);
+        var managerIdStr = User.FindFirst("manager_id")?.Value;
+        if (!int.TryParse(managerIdStr, out var managerId))
+        {
+            return Unauthorized(new { message = "Invalid or missing manager_id claim in token." });
+        }
+
+        await _transferOrderService.UpdateAsync(managerId, id, dto);
         return Ok(new { message = "Transfer order updated successfully" });
     }
 
@@ -130,6 +142,18 @@ public class TransferOrdersController : ControllerBase
 
     // ===== STATUS WORKFLOW =====
 
+    [HttpPost("{id}/check-availability")]
+    [SwaggerOperation("Check inventory availability and update status.", "Requires authentication. If enough stock, status becomes Ready, else Waiting. Can be called multiple times while in Waiting.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CheckAvailability(int id)
+    {
+        var result = await _transferOrderService.CheckAvailabilityAsync(id);
+        return Ok(new { message = $"Availability checked. Current status: {result.Status}", data = result });
+    }
+
     [HttpPost("{id}/complete")]
     [SwaggerOperation("Complete the transfer order (pending -> done).", "Requires authentication. Will check inventory, deduct from source and add to destination.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -138,7 +162,7 @@ public class TransferOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CompleteTransferOrder(int id)
     {
-        await _transferOrderService.CompleteAsync(id);
+        await _transferOrderService.MarkDoneAsync(id);
         return Ok(new { message = "Transfer order completed successfully" });
     }
 

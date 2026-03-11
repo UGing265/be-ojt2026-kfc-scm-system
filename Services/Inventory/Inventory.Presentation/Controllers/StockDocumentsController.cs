@@ -64,5 +64,19 @@ namespace Inventory.Presentation.Controllers
             var result = await _stockDocumentService.GetStatusCountAsync(documentType);
             return Ok(result);
         }
+
+        [HttpPut("{id:int}/location")]
+        [SwaggerOperation(
+            Summary = "Cập nhật vị trí xuất/nhập kho cho chứng từ",
+            Description = "Cập nhật FromLocationId và ToLocationId cho chứng từ đang ở trạng thái Pending.")]
+        [ProducesResponseType(typeof(StockDocumentDetailDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> UpdateLocation(int id, [FromBody] UpdateStockDocumentLocationDto dto)
+        {
+            var result = await _stockDocumentService.UpdateLocationAsync(id, dto);
+            return Ok(result);
+        }
     }
 }
