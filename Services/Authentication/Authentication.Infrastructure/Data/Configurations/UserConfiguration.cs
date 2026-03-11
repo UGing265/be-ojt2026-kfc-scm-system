@@ -1,4 +1,4 @@
-﻿using Authentication.Domain.Entities;
+using Authentication.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using System;
@@ -28,6 +28,7 @@ namespace Authentication.Infrastructure.Data.Configurations
                 .HasMaxLength(255)
                 .HasColumnName("password_hash");
             entity.Property(e => e.RoleId).HasColumnName("role_id");
+            entity.Property(e => e.ManagerId).HasColumnName("manager_id");
             entity.Property(e => e.Status)
                 .HasMaxLength(20)
                 .HasDefaultValue("Active")
@@ -41,6 +42,11 @@ namespace Authentication.Infrastructure.Data.Configurations
             entity.Property(e => e.Phone)
                 .HasMaxLength(12)
                 .HasColumnName("phone");
+            entity.Property(e => e.isActiveMail)
+                .HasColumnName("is_active_mail")
+                .HasDefaultValue(false);
+                entity.Property(e => e.ManagerId)
+          .HasColumnName("manager_id");
             entity.HasOne(d => d.Role).WithMany(p => p.Users)
                 .HasForeignKey(d => d.RoleId)
                 .OnDelete(DeleteBehavior.ClientSetNull)

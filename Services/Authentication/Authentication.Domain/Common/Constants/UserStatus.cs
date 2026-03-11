@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 
 namespace Authentication.Domain.Common.Constants
 {
-    internal class Class1
+    public enum UserStatus
     {
+        Active,
+        Inactive
     }
 }

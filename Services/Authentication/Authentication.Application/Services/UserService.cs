@@ -2,6 +2,7 @@ using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
+using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
 using Microsoft.Extensions.Logging;
 
@@ -41,6 +42,11 @@ namespace Authentication.Application.Services
                 throw new InvalidOperationException($"Email/Username already exists");
             }
 
+            var roleName = RegisterRole.Guest.ToString();
+            var roleId = _unitOfWork.RoleRepository.GetRoleByNameAsync(roleName);
+
+            var status = UserStatus.Active.ToString();
+
             var user = new User
             {
                 Username = request.Username,
@@ -48,9 +54,10 @@ namespace Authentication.Application.Services
                 PasswordHash = _passwordHasher.HashPassword(request.Password),
                 Fullname = request.Fullname,
                 Phone = request.Phone,
-                RoleId = request.RoleId,
-                Status = "Active",
-                CreatedAt = DateTime.UtcNow
+                RoleId = roleId.Id,
+                Status = status,
+                CreatedAt = DateTime.UtcNow,
+                ManagerId = null
             };
 
             //save using repository
@@ -93,7 +100,8 @@ namespace Authentication.Application.Services
                 Email = user.Email,
                 Fullname = user.Fullname,
                 Phone = user.Phone,
-                Role = user.Role.Name
+                Role = user.Role.Name,
+                ManagerId = user.ManagerId
             };
 
         }
@@ -109,7 +117,8 @@ namespace Authentication.Application.Services
                 Fullname = user.Fullname,
                 Phone = user.Phone,
                 Role = user.Role.Name,
-                Status = user.Status ?? "Unknown"
+                Status = user.Status ?? "Unknown",
+                ManagerId = user.ManagerId
             }).ToList();
 
             return new PagedResponse<GetAllUsersResponse>
@@ -139,7 +148,8 @@ namespace Authentication.Application.Services
                 Phone = user.Phone,
                 Role = user.Role.Name,
                 Status = user.Status ?? "Unknown",
-                CreatedAt = user.CreatedAt
+                CreatedAt = user.CreatedAt,
+                managerId = user.ManagerId
             };
         }
 
@@ -204,6 +214,88 @@ namespace Authentication.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             return user;
+        }
+
+        public async Task AssignManagerIdAsync(int staffId, int managerId)
+        {
+            if(staffId == managerId)
+            {
+                throw new Exception("A user cannot be their own manager.");
+            }
+
+            var staff = await _userrepository.GetUserByIdAsync(staffId);
+            if(staff == null)
+            {
+                throw new Exception("Staff user not found.");
+            }
+
+            var manager = await _userrepository.GetUserByIdAsync(managerId);
+            if (manager == null)
+            {
+                throw new Exception("Manager user not found");
+            }
+
+            //map Role.name -> registerrole
+            if(!Enum.TryParse<RegisterRole>(manager.Role.Name, out var managerRole))
+            {
+                throw new Exception($"Unknown role '{manager.Role.Name}' for manager.");
+            }
+
+            //the user with the right role that allow to use this func
+            var allowRole = new[]
+            {
+                RegisterRole.WareHouse_Manager,
+                RegisterRole.Administrator
+            };
+
+            if(!allowRole.Contains(managerRole))
+            {
+                throw new Exception("Selected user does not have permission to manage staff.");
+
+            }
+
+            staff.ManagerId = managerId;
+
+            await _userrepository.UpdateUserAsync(staff);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        public async Task UnAssignManagerAsync(int staffId, int requestUserId, string requestUserName)
+        {
+            var staff = await _userrepository.GetUserByIdAsync(staffId);
+            if (staff == null)
+            {
+                throw new Exception("Staff user not found.");
+            }
+
+            if (staff.ManagerId == null)
+            {
+                throw new InvalidOperationException("This staff does not have a manager assigned.");
+            }
+
+            if (!Enum.TryParse<RegisterRole>(requestUserName, out var requestRole))
+            {
+                throw new Exception($"Unknown role '{requestUserName}'.");
+            }
+
+            var isAdmin = requestRole == RegisterRole.Administrator;
+            var isManager = requestRole == RegisterRole.WareHouse_Manager;
+
+            if (!isAdmin && !isManager)
+            {
+                throw new InvalidOperationException("You do not have permission to unassign managers.");
+            }
+
+            if (isManager && staff.ManagerId != requestUserId)
+            {
+                throw new InvalidOperationException("You can only unassign staff that you manage.");
+            }
+
+            staff.ManagerId = null;
+
+            await _userrepository.UpdateUserAsync(staff);
+            await _unitOfWork.SaveChangesAsync();
+
         }
     }
 }
