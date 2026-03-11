@@ -86,6 +86,7 @@ public class AuthController : ControllerBase
             var role = User.FindFirst(ClaimTypes.Role)?.Value;
             var fullname = User.FindFirst("Fullname")?.Value;
             var phone = User.FindFirst("Phone")?.Value;
+            var managerId = User.FindFirst("ManagerId")?.Value;
 
             return Ok(new 
             {
@@ -94,7 +95,8 @@ public class AuthController : ControllerBase
                 Email = email,
                 Fullname = fullname,
                 Phone = phone,
-                Role = role
+                Role = role,
+                ManagerId = managerId
             });
         }
         catch (Exception ex)
