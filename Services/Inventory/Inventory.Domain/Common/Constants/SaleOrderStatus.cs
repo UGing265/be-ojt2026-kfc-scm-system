@@ -2,7 +2,9 @@ namespace Inventory.Domain.Common.Constants;
 
 public enum SaleOrderStatus
 {
-    Pending,
+    Draft,
+    Waiting,
+    Ready,
     Done,
     Cancelled
 }
