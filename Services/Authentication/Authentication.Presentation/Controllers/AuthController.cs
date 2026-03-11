@@ -100,7 +100,7 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error retrieving user profile");
-            return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
+            return StatusCode(500, new ErrorResponse { Message = ex.Message });
         }
     }
     [HttpPost("verify-otp")]
@@ -130,7 +130,7 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during OTP verification");
-            return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
+            return StatusCode(500, new ErrorResponse { Message = ex.Message });
         }
     }
 
@@ -152,7 +152,7 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during forgot password attempt for {Email}", request.Email);
-            return StatusCode(500, new { message = "Internal server error" });
+            return StatusCode(500, new ErrorResponse { Message = ex.Message });
         }
     }
 
@@ -174,7 +174,7 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during password reset attempt for {Email}", request.Email);
-            return StatusCode(500, new { message = "Internal server error" });
+            return StatusCode(500, new ErrorResponse { Message = ex.Message });
         }
     }
 
@@ -195,7 +195,7 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during registration attempt for {EmailOrUsername}", request.Email);
-            return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
+            return StatusCode(500, new ErrorResponse { Message = ex.Message });
         }
     }
 }

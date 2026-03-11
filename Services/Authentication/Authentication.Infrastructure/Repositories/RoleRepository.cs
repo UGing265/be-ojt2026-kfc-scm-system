@@ -35,8 +35,8 @@ namespace Authentication.Infrastructure.Repositories
         //update role
         public async Task<Role> UpdateRoleAsync(Role role)
         {
-            await _context.Roles.AddAsync(role);
-            return role;
+            _context.Roles.Update(role);
+            return await Task.FromResult(role);
         }
 
         //delete role (hard)
@@ -48,5 +48,10 @@ namespace Authentication.Infrastructure.Repositories
             return true;
         }
 
+        public async Task<Role?> GetRoleByNameAsync(string name)
+        {
+            return await _context.Roles
+                .FirstOrDefaultAsync(r => r.Name == name);
+        }
     }
 }

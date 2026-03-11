@@ -1,17 +1,9 @@
 using Authentication.Application.DTOs.Login;
-using Authentication.Application.DTOs.User;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
-using Authentication.Application.Validations.Login;
-using Authentication.Application.Validations.User;
+using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
-using Org.BouncyCastle.Crypto.Generators;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Authentication.Application.Services
 {
@@ -96,6 +88,14 @@ namespace Authentication.Application.Services
                 throw new InvalidOperationException($"Email/Username already exists");
             }
 
+            var roleName = RegisterRole.Guest.ToString();
+            var roleId = await _unitOfWork.RoleRepository.GetRoleByNameAsync(roleName);
+            if (roleId == null)
+            {
+                throw new InvalidOperationException($"Role '{roleName}' not found.");
+            }
+            var status = UserStatus.Active.ToString();
+
             var user = new User
             {
                 Username = request.Username,
@@ -103,9 +103,10 @@ namespace Authentication.Application.Services
                 PasswordHash = _passwordHasher.HashPassword(request.Password),
                 Fullname = request.Fullname,
                 Phone = request.Phone,
-                RoleId = 8,
-                Status = "Active",
-                CreatedAt = DateTime.UtcNow
+                RoleId = roleId.Id,
+                Status = status,
+                CreatedAt = DateTime.UtcNow,
+                ManagerId = null
             };
 
             //save using repository
@@ -123,7 +124,8 @@ namespace Authentication.Application.Services
                 Email = user.Email,
                 Fullname = user.Fullname,
                 Phone = user.Phone,
-                Role = role.Name ?? "unknown"
+                Role = role.Name ?? "unknown",
+                ManagerId = user.ManagerId
             };
         }
 

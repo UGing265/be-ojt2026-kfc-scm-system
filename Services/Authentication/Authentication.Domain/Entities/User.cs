@@ -25,5 +25,7 @@ public partial class User
 
     public string? Phone { get; set; }
 
+    public bool? isActiveMail { get; set; }
+
     public virtual Role Role { get; set; } = null!;
 }
