@@ -7,9 +7,13 @@ namespace Inventory.Application.IServices
     {
         Task CreateDefaultLocations(Warehouse warehouse);
 
+        Task<LocationDto> CreateAsync(CreateLocationDto dto);
+
         Task<IEnumerable<LocationDto>> GetAllAsync();
 
         Task<IEnumerable<LocationDto>> GetByWarehouseIdAsync(int warehouseId);
+
+        Task<PagedResultDto<LocationDto>> GetPaginatedAsync(int page, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null);
 
         Task<IEnumerable<LocationDto>> GetActivesAsync();
 

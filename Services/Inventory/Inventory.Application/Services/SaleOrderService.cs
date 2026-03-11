@@ -106,7 +106,7 @@ namespace Inventory.Application.Services
                     throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
             }
 
-            var customer = await _unitOfWork.Customer.GetByIdAsync(dto.CustomerId);
+            var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.CustomerId);
             if (customer == null) throw new NotFoundException("Customer not found.");
 
             var orderNo = await GenerateOrderNoAsync();
@@ -203,7 +203,7 @@ namespace Inventory.Application.Services
 
             if (dto.CustomerId.HasValue && dto.CustomerId.Value > 0)
             {
-                var customer = await _unitOfWork.Customer.GetByIdAsync(dto.CustomerId.Value);
+                var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.CustomerId.Value);
                 if (customer == null) throw new NotFoundException("Customer not found.");
                 order.CustomerId = dto.CustomerId.Value;
             }

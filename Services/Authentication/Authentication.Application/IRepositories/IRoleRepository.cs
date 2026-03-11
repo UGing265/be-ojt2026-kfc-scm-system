@@ -9,5 +9,6 @@ namespace Authentication.Application.IRepositories
         Task<Role> CreateRoleAsync(Role role);
         Task<Role> UpdateRoleAsync(Role role);
         Task<bool> DeleteRoleAsync(int id);
+        Task<Role?> GetRoleByNameAsync(string name);
     }
 }

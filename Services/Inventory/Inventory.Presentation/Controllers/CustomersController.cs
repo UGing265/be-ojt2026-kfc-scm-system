@@ -2,8 +2,7 @@ using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Swashbuckle.AspNetCore.Annotations;
-using Inventory.Application.DTOs;
-using Microsoft.AspNetCore.Http;
+using Inventory.Application.DTOs.Customer;
 
 namespace Inventory.Presentation.Controllers;
 
@@ -19,10 +18,121 @@ public class CustomersController : ControllerBase
         _customerService = customerService;
     }
 
+
+    //get all customers with pagination
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAllCustomer([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
     {
-        var customers = await _customerService.GetAllAsync();
+        var customers = await _customerService.GetCustomersPaginatedAsync(pageIndex, pageSize);
         return Ok(customers);
+    }
+
+
+    //get customer by email
+    [HttpGet("{email}")]
+    public async Task<IActionResult> GetCustomerByEmail([FromRoute] string email)
+    {
+        try
+        {
+            var customer = await _customerService.GetCustomerByEmailAsync(email);
+            return Ok(customer);
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { Message = "Customer not found" });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new
+            {
+                message = ex.Message
+            });
+        }
+    }
+
+    //create customer
+    [HttpPost]
+     public async Task<IActionResult> CreateCustomer([FromBody] CreateCustomerRequest request)
+     {
+        try
+        {
+            var createdCustomer = await _customerService.CreateCustomerAsync(request);
+            return CreatedAtAction(
+                nameof(GetCustomerByEmail),
+                new { email = createdCustomer.Email },
+                createdCustomer);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new 
+            { 
+                message = ex.Message 
+            });
+        }
+
+     }
+
+
+    //update customer by id
+    [HttpPut("{id}")]
+    public async Task<IActionResult> UpdateCustomer([FromRoute] int id, [FromBody] UpdateCustomerRequest request)
+    {
+        try
+        {
+            var updatedCustomer = await _customerService.UpdateCustomerAsync(request, id);
+            return Ok(updatedCustomer);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new 
+            { 
+                message = ex.Message 
+            });
+        }
+    }
+
+    //soft delete customer
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> SoftDeleteCustomerAsync([FromRoute] int id)
+     {
+        try
+        {
+            await _customerService.SoftDeleteCustomerAsync(id);
+            return NoContent();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { Message = "Customer not found" });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new 
+            { 
+                message = ex.Message 
+            });
+        }
+    }
+
+
+    //reactivate customer
+    [HttpPost("{id}/reactivate")]
+    public async Task<IActionResult> ReactivateCustomer([FromRoute] int id)
+     {
+        try
+        {
+            await _customerService.ReactivateCustomerAsync(id);
+            return NoContent();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound(new { Message = "Customer not found" });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new 
+            { 
+                message = ex.Message 
+            });
+        }
     }
 }

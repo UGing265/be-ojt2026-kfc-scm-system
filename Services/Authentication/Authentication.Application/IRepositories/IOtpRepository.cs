@@ -1,4 +1,4 @@
-﻿using Authentication.Domain.Entities;
+using Authentication.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,5 +12,6 @@ namespace Authentication.Application.IRepositories
         Task CreateOtpAsync(PasswordResetToken token);
         Task<PasswordResetToken?> GetValidTokenAsync(int userId, string otpCode);
         Task MarkAsUsedAsync(PasswordResetToken token);
+        Task<PasswordResetToken?> GetValidOtpAsync(string otpCode);
     }
 }

@@ -1,5 +1,6 @@
 using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 
@@ -18,24 +19,11 @@ public class WarehousesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
     {
-        var warehouses = await _warehouseService.GetAllAsync();
-        return Ok(warehouses);
-    }
-
-    [HttpGet("active")]
-    public async Task<IActionResult> GetActives()
-    {
-        var warehouses = await _warehouseService.GetActivesAsync();
-        return Ok(warehouses);
-    }
-
-    [HttpGet("inactive")]
-    public async Task<IActionResult> GetInactives()
-    {
-        var warehouses = await _warehouseService.GetInactivesAsync();
-        return Ok(warehouses);
+        var result = await _warehouseService.GetPaginatedAsync(page, pageSize, isActive, search);
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]
@@ -48,6 +36,17 @@ public class WarehousesController : ControllerBase
         }
 
         return Ok(warehouse);
+    }
+
+    [HttpPost("create-only")]
+    public async Task<IActionResult> CreateWithoutDefaultLocations([FromBody] CreateWarehouseDto dto)
+    {
+        var warehouse = await _warehouseService.CreateWithoutDefaultLocationsAsync(dto);
+        return StatusCode(201, new
+        {
+            message = "Warehouse created successfully without default locations.",
+            warehouse
+        });
     }
 
     [HttpPost]

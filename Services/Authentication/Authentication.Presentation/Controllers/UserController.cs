@@ -1,11 +1,12 @@
+using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
+using Authentication.Application.Validations.User;
+using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Authentication.Application.DTOs.Common;
 using Swashbuckle.AspNetCore.Annotations;
-using FluentValidation;
-using Authentication.Application.Validations.User;
+using System.Security.Claims;
 
 namespace Authentication.Presentation.Controllers
 {
@@ -57,7 +58,6 @@ namespace Authentication.Presentation.Controllers
         [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
         [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
-        [AllowAnonymous]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
             var validation = new CreateUserValidation();
@@ -72,26 +72,27 @@ namespace Authentication.Presentation.Controllers
                 var result = await _userservice.CreateUserAsync(request);
 
                 return CreatedAtAction(
-                    nameof(GetUserById), 
-                    new { id = result.Id }, 
+                    nameof(GetUserById),
+                    new { id = result.Id },
                     result);
             }
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning(ex, "Validation error during user creation for {Username}", request.Username);
-                return BadRequest(new ErrorResponse { 
+                return BadRequest(new ErrorResponse
+                {
                     Message = ex.Message
                 });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during user creation for {Username}", request.Username);
-                return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
+                return StatusCode(500, new ErrorResponse { Message = ex.Message });
             }
         }
 
         [HttpPut("{id}")]
-        [SwaggerOperation(Summary = "Update user account details (Admin only)")]
+        [SwaggerOperation(Summary = "Update user info")]
         [SwaggerResponse(200, "User updated successfully")]
         [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
@@ -121,7 +122,7 @@ namespace Authentication.Presentation.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during user update for ID {UserId}", id);
-                return StatusCode(500, new ErrorResponse { Message = "Internal server error" });
+                return StatusCode(500, new ErrorResponse { Message = ex.Message });
             }
         }
 
@@ -151,7 +152,7 @@ namespace Authentication.Presentation.Controllers
             return NoContent();
         }
 
-        [HttpPut("{id}/user/password")]
+        [HttpPut("{id}/password")]
         public async Task<IActionResult> UpdateUserPassword([FromRoute] int id, [FromBody] UpdateUserPasswordRequest request)
         {
             var validation = new UpdateUserPasswordValidation();
@@ -175,8 +176,98 @@ namespace Authentication.Presentation.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during user update for ID {UserId}", id);
-                return StatusCode(500, new { message = "Internal server error" });
+                return StatusCode(500, new ErrorResponse { Message = ex.Message });
             }
         }
+
+        [SwaggerResponse(200, "User role updated successfully")]
+        [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
+        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
+        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
+        [SwaggerResponse(404, "User not found", typeof(ErrorResponse))]
+        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+        [HttpPut("{id}/user-role(admin)")]
+        public async Task<IActionResult> UpdateUserForAdmin([FromRoute] int id, [FromBody] UpdateUserForAdminRequest request)
+        {
+            try
+            {
+                var result = await _userservice.UpdateUserForAdminAsync(request, id);
+                if (result == null)
+                {
+                    return NotFound(new ErrorResponse { Message = "User not found" });
+                }
+                return Ok(new { message = "User updated successfully" });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error during user update for ID {UserId}", id);
+                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+            }
+        }
+
+
+
+
+        [HttpPut("{staffId}/assign-manager/{managerId}")]
+        [SwaggerOperation(Summary = "Assign a manager to a staff user (Admin/Manager only)")]
+        [SwaggerResponse(200, "Manager assigned successfully")]
+        [SwaggerResponse(400, "Validation/business error", typeof(ErrorResponse))]
+        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
+        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+        public async Task<IActionResult> AssignManager(int staffId, int managerId)
+        {
+            try
+            {
+                await _userservice.AssignManagerIdAsync(staffId, managerId);
+                return Ok(new { message = "Manager assigned successfully" });
+            }
+            catch (Exception ex)
+            {
+                // Business/validation errors (e.g. invalid role, user not found)
+                if (ex is InvalidOperationException)
+                {
+                    return BadRequest(new ErrorResponse { Message = ex.Message });
+                }
+                _logger.LogError(ex, "Error assigning manager {ManagerId} to staff {StaffId}", managerId, staffId);
+                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+            }
+        }
+
+
+        [HttpPut("{staffId}/unassign-manager")]
+        [SwaggerOperation(Summary = "Unassign manager from a staff user (Admin can unassign anyone; Manager only their own staff)")]
+        [SwaggerResponse(200, "Manager unassigned successfully")]
+        [SwaggerResponse(400, "Validation/business error", typeof(ErrorResponse))]
+        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
+        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+        public async Task<IActionResult> UnassignManager(int staffId)
+        {
+            try
+            {
+                var actingUserIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var actingRoleName = User.FindFirst(ClaimTypes.Role)?.Value;
+                if (string.IsNullOrWhiteSpace(actingUserIdClaim) || string.IsNullOrWhiteSpace(actingRoleName))
+                {
+                    return Unauthorized(new ErrorResponse { Message = "Invalid user context." });
+                }
+                var actingUserId = int.Parse(actingUserIdClaim);
+                await _userservice.UnAssignManagerAsync(staffId, actingUserId, actingRoleName);
+                return Ok(new { message = "Manager unassigned successfully" });
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(new ErrorResponse { Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error unassigning manager from staff {StaffId}", staffId);
+                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+            }
+        }
+
+
+
+
+
     }
 }

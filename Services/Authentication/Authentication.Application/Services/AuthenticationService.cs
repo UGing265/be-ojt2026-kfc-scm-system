@@ -1,15 +1,9 @@
 using Authentication.Application.DTOs.Login;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
-using Authentication.Application.Validations.Login;
+using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
-using Org.BouncyCastle.Crypto.Generators;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Authentication.Application.Services
 {
@@ -40,13 +34,6 @@ namespace Authentication.Application.Services
 
         public async Task<LoginResponse> LoginAsync(LoginRequest request)
         {
-            var validation = new LoginValidation();
-            var validationResult = validation.Validate(request);
-            if (!validationResult.IsValid)
-            {
-                var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
-                throw new Exception($"Validation failed: {errors}");
-            }
             //check username/email
             User? user = await _userrepository.GetUserByUsernameAsync(request.EmailOrUsername);
             if (user == null)
@@ -85,16 +72,65 @@ namespace Authentication.Application.Services
 
         }
 
-        public async Task ResetPasswordAsync(ResetPasswordRequest request)
+        public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
         {
-            var validation = new ResetPasswordValidation();
-            var validationResult = validation.Validate(request);
-            if (!validationResult.IsValid)
+            // Check if email already exists
+            var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
+            if (existingEmail != null)
             {
-                var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
-                throw new Exception($"Validation failed: {errors}");
+                throw new InvalidOperationException($"Email/Username already exists");
             }
 
+            // Check if username already exists
+            var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
+            if (existingUsername != null)
+            {
+                throw new InvalidOperationException($"Email/Username already exists");
+            }
+
+            var roleName = RegisterRole.Guest.ToString();
+            var roleId = await _unitOfWork.RoleRepository.GetRoleByNameAsync(roleName);
+            if (roleId == null)
+            {
+                throw new InvalidOperationException($"Role '{roleName}' not found.");
+            }
+            var status = UserStatus.Active.ToString();
+
+            var user = new User
+            {
+                Username = request.Username,
+                Email = request.Email,
+                PasswordHash = _passwordHasher.HashPassword(request.Password),
+                Fullname = request.Fullname,
+                Phone = request.Phone,
+                RoleId = roleId.Id,
+                Status = status,
+                CreatedAt = DateTime.UtcNow,
+                ManagerId = null
+            };
+
+            //save using repository
+            await _userrepository.CreateUserAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+
+            //get role name since "user.Role.Name" doesnt work
+            var roleRepository = _unitOfWork.RoleRepository;
+            var role = await roleRepository.GetRoleByIdAsync(user.RoleId);
+
+            return new RegisterResponse
+            {
+                Id = user.Id,
+                Username = user.Username,
+                Email = user.Email,
+                Fullname = user.Fullname,
+                Phone = user.Phone,
+                Role = role.Name ?? "unknown",
+                ManagerId = user.ManagerId
+            };
+        }
+
+        public async Task ResetPasswordAsync(ResetPasswordRequest request)
+        {
             if (request.NewPassword != request.ConfirmPassword)
             {
                 throw new Exception("Passwords do not match. Please try again.");
@@ -141,6 +177,17 @@ namespace Authentication.Application.Services
             int code = BitConverter.ToInt32(bytes, 0);
             return Math.Abs(code % 1000000).ToString("D6");
         }
+        public async Task<VerifyOtpResponse> VerifyOtpAsync(VerifyOtpRequest request)
+        {
+            var token = await _otpRepository.GetValidOtpAsync(request.OtpCode);
+            if (token == null)
+            {
+                return new VerifyOtpResponse { Valid = false, Message = "Invalid or expired OTP code." };
+            }
+
+            return new VerifyOtpResponse { Valid = true, Message = "OTP verified successfully." };
+        }
+
         private async Task<User> ValidateOtpAndGetUserAsync(string email, string otpCode)
         {
             var user = await _userrepository.GetUserByEmailAsync(email);

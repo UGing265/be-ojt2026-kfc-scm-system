@@ -21,5 +21,7 @@ namespace Inventory.Application.DTOs
         public decimal? AreaSqm { get; set; }
 
         public string? Notes { get; set; }
+
+        public bool? IsActive { get; set; }
     }
 }

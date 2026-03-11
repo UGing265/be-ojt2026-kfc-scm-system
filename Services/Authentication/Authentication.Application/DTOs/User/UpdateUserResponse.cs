@@ -13,5 +13,6 @@ namespace Authentication.Application.DTOs.User
         public string Fullname { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
+        public int? ManagerId { get; set; }
     }
 }
