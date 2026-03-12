@@ -17,6 +17,10 @@ public class CreateSaleOrderDtoValidator : AbstractValidator<CreateSaleOrderDto>
             .Must(x => x != null && x.Count > 0)
             .WithMessage(ValidationRules.ItemsRequired);
 
+        RuleFor(x => x.ToLocationId)
+            .NotNull()
+            .WithMessage(ValidationRules.ToLocationRequired);
+
         RuleForEach(x => x.Items)
             .SetValidator(new CreateSaleOrderItemDtoValidator());
     }
