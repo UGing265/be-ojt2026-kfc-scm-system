@@ -27,6 +27,38 @@ namespace Inventory.Infrastructure.Repositories
                 && x.LotId == lotId);
         }
 
+        public async Task<List<CurrentInventory>> GetAvailableByProductLocationAsync(int productId, int locationId)
+        {
+            return await _context.CurrentInventories
+                .Include(x => x.Lot)
+                .Where(x => x.ProductId == productId
+                    && x.LocationId == locationId
+                    && x.LotId.HasValue
+                    && ((x.Quantity ?? 0) - (x.ReservedQuantity ?? 0)) > 0)
+                .ToListAsync();
+        }
+
+        public async Task<List<CurrentInventory>> GetAllByProductLocationAsync(int productId, int locationId)
+        {
+            return await _context.CurrentInventories
+                .Include(x => x.Lot)
+                .Where(x => x.ProductId == productId
+                    && x.LocationId == locationId
+                    && x.LotId.HasValue)
+                .ToListAsync();
+        }
+
+        public async Task<List<CurrentInventory>> GetReservedByProductLocationAsync(int productId, int locationId)
+        {
+            return await _context.CurrentInventories
+                .Include(x => x.Lot)
+                .Where(x => x.ProductId == productId
+                    && x.LocationId == locationId
+                    && x.LotId.HasValue
+                    && (x.ReservedQuantity ?? 0) > 0)
+                .ToListAsync();
+        }
+
         public async Task AddAsync(CurrentInventory currentInventory)
         {
             await _context.CurrentInventories.AddAsync(currentInventory);
