@@ -43,11 +43,12 @@ namespace Inventory.Application.Services
             var totalItems = filtered.Count;
             var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
 
-            var items = filtered
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(MapListItem)
-                .ToList();
+            var items = new List<SaleOrderListItemDto>();
+            foreach (var order in filtered.Skip((page - 1) * pageSize).Take(pageSize))
+            {
+                var stockDoc = await FindLinkedStockDocument(order.Id);
+                items.Add(MapListItem(order, stockDoc));
+            }
 
             return new PagedResultDto<SaleOrderListItemDto>
             {
@@ -65,7 +66,7 @@ namespace Inventory.Application.Services
         {
             var order = await GetOrderWithItemsOrThrow(id);
             var stockDoc = await FindLinkedStockDocument(id);
-            return MapDetail(order, stockDoc?.Id);
+            return MapDetail(order, stockDoc);
         }
 
         public async Task<SaleOrderStatusCountDto> GetStatusCountAsync()
@@ -91,6 +92,9 @@ namespace Inventory.Application.Services
             if (dto.PlannedDate == default || dto.PlannedDate.Date < now.Date)
                 throw new BadRequestException("PlannedDate must be provided and cannot be in the past.");
 
+            if (!dto.ToLocationId.HasValue || dto.ToLocationId.Value <= 0)
+                throw new BadRequestException("ToLocationId is required.");
+
             // 1. Lấy danh sách kho cùng manager
             var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
@@ -106,8 +110,14 @@ namespace Inventory.Application.Services
                     throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
             }
 
+            if (!dto.ToLocationId.HasValue || dto.ToLocationId.Value <= 0)
+                throw new BadRequestException("ToLocationId is required.");
+
             var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.CustomerId);
             if (customer == null) throw new NotFoundException("Customer not found.");
+
+            var toCustomer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.ToLocationId.Value);
+            if (toCustomer == null) throw new NotFoundException("To location customer not found.");
 
             var orderNo = await GenerateOrderNoAsync();
 
@@ -150,12 +160,13 @@ namespace Inventory.Application.Services
             // Tạo StockDocument liên kết
             var stockDoc = new StockDocument
             {
-                DocumentNo = $"SD/SO/{order.Id:D5}",
+                DocumentNo = $"SD/{order.Id:D5}",
                 DocumentType = "sale_order",
                 ReferenceType = "sale_order",
                 ReferenceId = order.Id,
                 Origin = $"Sale Order {orderNo}",
                 FromLocationId = dto.LocationId,
+                ToLocationId = dto.ToLocationId,
                 Status = StockPending,
                 CreatedAt = now
             };
@@ -166,11 +177,16 @@ namespace Inventory.Application.Services
             var createdOrder = await GetOrderWithItemsOrThrow(order.Id);
             foreach (var item in createdOrder.SaleOrderItems)
             {
+                var product = await _unitOfWork.Product.GetByIdAsync(item.ProductId);
+                var selectedLot = await SelectLotForTransaction(item.ProductId, dto.LocationId ?? 0);
                 var transaction = new StockTransaction
                 {
                     DocumentId = stockDoc.Id,
                     ProductId = item.ProductId,
+                    UomId = product?.BaseUomId,
                     FromLocationId = dto.LocationId,
+                    ToLocationId = dto.ToLocationId,
+                    LotId = selectedLot?.Id,
                     PlannedQty = item.OrderedQty,
                     ActualQty = 0,
                     ReservedQty = 0,
@@ -183,7 +199,7 @@ namespace Inventory.Application.Services
             }
             await _unitOfWork.SaveChangesAsync();
 
-            return MapDetail(createdOrder, stockDoc.Id);
+            return MapDetail(createdOrder, stockDoc);
         }
 
         // ===== UPDATE HEADER =====
@@ -208,24 +224,48 @@ namespace Inventory.Application.Services
                 order.CustomerId = dto.CustomerId.Value;
             }
 
-            var stockDoc = await FindLinkedStockDocument(id);
-            if (dto.LocationId.HasValue && stockDoc != null)
+            if (dto.ToLocationId.HasValue && dto.ToLocationId.Value > 0)
             {
-                // Validate LocationId phải thuộc kho cùng manager
-                var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId.Value);
-                if (location == null) throw new NotFoundException("Location not found.");
-                if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
-                    throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
+                var toCustomer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.ToLocationId.Value);
+                if (toCustomer == null) throw new NotFoundException("To location customer not found.");
+            }
+            else if (dto.ToLocationId.HasValue)
+            {
+                throw new BadRequestException("ToLocationId is required.");
+            }
 
+            var stockDoc = await FindLinkedStockDocument(id);
+            if (stockDoc != null)
+            {
                 var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
                 if (docDetail != null)
                 {
-                    docDetail.FromLocationId = dto.LocationId;
-                    foreach (var t in docDetail.StockTransactions)
+                    if (dto.LocationId.HasValue)
                     {
-                        t.FromLocationId = dto.LocationId;
-                        await _unitOfWork.StockTransaction.UpdateAsync(t);
+                        // Validate LocationId phải thuộc kho cùng manager
+                        var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId.Value);
+                        if (location == null) throw new NotFoundException("Location not found.");
+                        if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
+                            throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
+
+                        docDetail.FromLocationId = dto.LocationId;
+                        foreach (var t in docDetail.StockTransactions)
+                        {
+                            t.FromLocationId = dto.LocationId;
+                            await _unitOfWork.StockTransaction.UpdateAsync(t);
+                        }
                     }
+
+                    if (dto.ToLocationId.HasValue)
+                    {
+                        docDetail.ToLocationId = dto.ToLocationId;
+                        foreach (var t in docDetail.StockTransactions)
+                        {
+                            t.ToLocationId = dto.ToLocationId;
+                            await _unitOfWork.StockTransaction.UpdateAsync(t);
+                        }
+                    }
+
                     await _unitOfWork.StockDocument.UpdateAsync(docDetail);
                 }
             }
@@ -234,7 +274,7 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(updated, stockDoc?.Id);
+            return MapDetail(updated, stockDoc);
         }
 
         // ===== DELETE =====
@@ -294,11 +334,14 @@ namespace Inventory.Application.Services
             var stockDoc = await FindLinkedStockDocument(orderId);
             if (stockDoc != null)
             {
+                var selectedLot = await SelectLotForTransaction(dto.ProductId, stockDoc.FromLocationId ?? 0);
                 var transaction = new StockTransaction
                 {
                     DocumentId = stockDoc.Id,
                     ProductId = dto.ProductId,
                     FromLocationId = stockDoc.FromLocationId,
+                    ToLocationId = stockDoc.ToLocationId,
+                    LotId = selectedLot?.Id,
                     PlannedQty = dto.OrderedQty,
                     ActualQty = 0,
                     ReservedQty = 0,
@@ -313,7 +356,25 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            return MapDetail(updated, stockDoc);
+        }
+
+        private async Task<ProductLot?> SelectLotForTransaction(int productId, int fromLocationId)
+        {
+            if (fromLocationId <= 0) return null;
+
+            var inventories = await _unitOfWork.CurrentInventory.GetAvailableByProductLocationAsync(
+                productId, fromLocationId);
+
+            if (!inventories.Any()) return null;
+
+            var selectedInventory = inventories
+                .OrderBy(x => x.Lot?.ExpirationDate ?? DateTime.MaxValue)
+                .ThenBy(x => x.LotId)
+                .ThenByDescending(x => (x.Quantity ?? 0) - (x.ReservedQuantity ?? 0))
+                .FirstOrDefault();
+
+            return selectedInventory?.Lot;
         }
 
         public async Task<SaleOrderDetailDto> UpdateItemAsync(int orderId, int itemId, SaleOrderItemUpsertDto dto)
@@ -324,6 +385,10 @@ namespace Inventory.Application.Services
             var item = await _unitOfWork.SaleOrderItem.GetByIdAsync(itemId);
             if (item == null || item.SaleOrderId != orderId)
                 throw new NotFoundException("Sale order item not found.");
+
+            var existingItems = await _unitOfWork.SaleOrderItem.GetBySaleOrderIdAsync(orderId);
+            if (existingItems.Any(i => i.Id != itemId && i.ProductId == dto.ProductId))
+                throw new BadRequestException($"Product {dto.ProductId} already exists in sale order.");
 
             await ValidateProduct(dto.ProductId);
             if (dto.OrderedQty <= 0) throw new BadRequestException("OrderedQty must be greater than 0.");
@@ -340,8 +405,11 @@ namespace Inventory.Application.Services
                         .FirstOrDefault(t => t.ProductId == item.ProductId);
                     if (matchingTx != null)
                     {
+                        var selectedLot = await SelectLotForTransaction(dto.ProductId, docDetail.FromLocationId ?? 0);
                         matchingTx.ProductId = dto.ProductId;
                         matchingTx.PlannedQty = dto.OrderedQty;
+                        matchingTx.ToLocationId = docDetail.ToLocationId;
+                        matchingTx.LotId = selectedLot?.Id;
                         await _unitOfWork.StockTransaction.UpdateAsync(matchingTx);
                     }
                 }
@@ -357,7 +425,7 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            return MapDetail(updated, stockDoc);
         }
 
         public async Task<SaleOrderDetailDto> DeleteItemAsync(int orderId, int itemId)
@@ -388,7 +456,7 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            return MapDetail(updated, stockDoc);
         }
 
         // ===== STATUS WORKFLOW =====
@@ -410,8 +478,15 @@ namespace Inventory.Application.Services
             if (docDetail == null)
                 throw new BadRequestException("Stock document details not found.");
 
+            if (!docDetail.FromLocationId.HasValue)
+                throw new BadRequestException("From location is required before checking availability.");
+
+            if (!docDetail.ToLocationId.HasValue)
+                throw new BadRequestException("To location is required before checking availability.");
+
             // Check inventory availability
             bool isEnoughStock = true;
+            var now = DateTime.UtcNow;
             foreach (var item in order.SaleOrderItems)
             {
                 var fromLocationId = docDetail.FromLocationId;
@@ -421,9 +496,9 @@ namespace Inventory.Application.Services
                     break;
                 }
 
-                var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, fromLocationId.Value, null);
-                var available = (inventory?.Quantity ?? 0) - (inventory?.ReservedQuantity ?? 0);
+                var inventories = await _unitOfWork.CurrentInventory.GetAvailableByProductLocationAsync(
+                    item.ProductId, fromLocationId.Value);
+                var available = inventories.Sum(x => (x.Quantity ?? 0) - (x.ReservedQuantity ?? 0));
 
                 if (available < item.OrderedQty)
                 {
@@ -439,21 +514,82 @@ namespace Inventory.Application.Services
             }
             else
             {
-                // Enough stock -> go to ready
+                // Enough stock -> go to ready + reserve inventory (split by lot)
+                foreach (var item in order.SaleOrderItems)
+                {
+                    var inventories = await GetOrderedInventoriesForLotSplit(
+                        item.ProductId, docDetail.FromLocationId!.Value);
+
+                    var remaining = item.OrderedQty;
+                    foreach (var inventory in inventories)
+                    {
+                        if (remaining <= 0) break;
+
+                        var available = (inventory.Quantity ?? 0) - (inventory.ReservedQuantity ?? 0);
+                        var take = Math.Min(available, remaining);
+                        if (take <= 0) continue;
+
+                        inventory.ReservedQuantity = (inventory.ReservedQuantity ?? 0) + take;
+                        await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+                        remaining -= take;
+                    }
+
+                    if (remaining > 0)
+                        throw new BadRequestException($"Insufficient stock for product {item.ProductId} while reserving.");
+                }
+
                 order.Status = Ready;
+                order.ConfirmedAt = now;
             }
 
             await _unitOfWork.SaleOrder.UpdateAsync(order);
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc.Id);
+            return MapDetail(result, stockDoc);
+        }
+
+        private async Task<List<CurrentInventory>> GetOrderedInventoriesForLotSplit(int productId, int fromLocationId)
+        {
+            var inventories = await _unitOfWork.CurrentInventory.GetAvailableByProductLocationAsync(
+                productId, fromLocationId);
+
+            return inventories
+                .OrderBy(x => x.Lot?.ExpirationDate ?? DateTime.MaxValue)
+                .ThenBy(x => x.LotId)
+                .ThenByDescending(x => (x.Quantity ?? 0) - (x.ReservedQuantity ?? 0))
+                .ToList();
+        }
+
+        private async Task<List<CurrentInventory>> GetOrderedReservedInventories(int productId, int fromLocationId)
+        {
+            var inventories = await _unitOfWork.CurrentInventory.GetReservedByProductLocationAsync(
+                productId, fromLocationId);
+
+            return inventories
+                .OrderBy(x => x.Lot?.ExpirationDate ?? DateTime.MaxValue)
+                .ThenBy(x => x.LotId)
+                .ThenByDescending(x => x.ReservedQuantity ?? 0)
+                .ToList();
+        }
+
+        private async Task<List<CurrentInventory>> GetOrderedInventoriesForCompletion(int productId, int fromLocationId)
+        {
+            var inventories = await _unitOfWork.CurrentInventory.GetAllByProductLocationAsync(
+                productId, fromLocationId);
+
+            return inventories
+                .OrderBy(x => x.Lot?.ExpirationDate ?? DateTime.MaxValue)
+                .ThenBy(x => x.LotId)
+                .ThenByDescending(x => x.Quantity ?? 0)
+                .ToList();
         }
 
         public async Task<SaleOrderDetailDto> MarkDoneAsync(int id)
         {
             var order = await GetOrderWithItemsOrThrow(id);
-            EnsureDraftOrReady(order.Status);
+            if (order.Status != Ready)
+                throw new BadRequestException("Sale order must be ready before completing.");
 
             if (!order.SaleOrderItems.Any())
                 throw new BadRequestException("Sale order must have at least one item.");
@@ -466,6 +602,12 @@ namespace Inventory.Application.Services
             if (docDetail == null)
                 throw new BadRequestException("Stock document details not found.");
 
+            if (!docDetail.FromLocationId.HasValue)
+                throw new BadRequestException("From location is required before completing.");
+
+            if (!docDetail.ToLocationId.HasValue)
+                throw new BadRequestException("To location is required before completing.");
+
             // Check available inventory trước khi trừ kho
             foreach (var item in order.SaleOrderItems)
             {
@@ -473,28 +615,59 @@ namespace Inventory.Application.Services
                 if (!fromLocationId.HasValue)
                     throw new BadRequestException("Stock document has no from location set. Cannot check inventory.");
 
-                var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, fromLocationId.Value, null);
-                var available = (inventory?.Quantity ?? 0) - (inventory?.ReservedQuantity ?? 0);
+                var inventories = await _unitOfWork.CurrentInventory.GetAllByProductLocationAsync(
+                    item.ProductId, fromLocationId.Value);
+                var totalQty = inventories.Sum(x => x.Quantity ?? 0);
 
-                if (available < item.OrderedQty)
-                    throw new BadRequestException($"Insufficient stock for product {item.ProductId}. Required {item.OrderedQty}, available {available}.");
+                if (totalQty < item.OrderedQty)
+                    throw new BadRequestException($"Insufficient stock for product {item.ProductId}. Required {item.OrderedQty}, available {totalQty}.");
             }
 
             var now = DateTime.UtcNow;
 
-            // Trừ kho thực tế
+            // Trừ tồn kho dự trữ khi chuyển sang done (nếu đã reserve trước đó)
             foreach (var item in order.SaleOrderItems)
             {
                 var fromLocationId = docDetail.FromLocationId!.Value;
-                var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, fromLocationId, null);
+                var inventories = await GetOrderedReservedInventories(item.ProductId, fromLocationId);
 
-                if (inventory == null)
-                    throw new NotFoundException($"Inventory not found for product {item.ProductId}.");
+                var remaining = item.OrderedQty;
+                foreach (var inventory in inventories)
+                {
+                    if (remaining <= 0) break;
 
-                inventory.Quantity = (inventory.Quantity ?? 0) - item.OrderedQty;
-                await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+                    var reserved = inventory.ReservedQuantity ?? 0;
+                    var take = Math.Min(reserved, remaining);
+                    if (take <= 0) continue;
+
+                    inventory.ReservedQuantity = reserved - take;
+                    await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+                    remaining -= take;
+                }
+            }
+
+            // Trừ kho thực tế theo nhiều lot (FEFO/FIFO)
+            foreach (var item in order.SaleOrderItems)
+            {
+                var fromLocationId = docDetail.FromLocationId!.Value;
+                var inventories = await GetOrderedInventoriesForCompletion(item.ProductId, fromLocationId);
+
+                var remaining = item.OrderedQty;
+                foreach (var inventory in inventories)
+                {
+                    if (remaining <= 0) break;
+
+                    var qty = inventory.Quantity ?? 0;
+                    var take = Math.Min(qty, remaining);
+                    if (take <= 0) continue;
+
+                    inventory.Quantity = qty - take;
+                    await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+                    remaining -= take;
+                }
+
+                if (remaining > 0)
+                    throw new BadRequestException($"Insufficient stock for product {item.ProductId} while completing.");
 
                 item.ShippedQty = item.OrderedQty;
                 await _unitOfWork.SaleOrderItem.UpdateAsync(item);
@@ -520,20 +693,21 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc.Id);
+            return MapDetail(result, stockDoc);
         }
 
         // ===== CANCEL (pending → cancelled) =====
 
         public async Task<SaleOrderDetailDto> CancelAsync(int id)
         {
-            var order = await GetOrderOrThrow(id);
+            var order = await GetOrderWithItemsOrThrow(id);
             if (order.Status == Done)
                 throw new BadRequestException("Completed sale order cannot be cancelled.");
             if (order.Status == Cancelled)
                 throw new BadRequestException("Sale order is already cancelled.");
 
             order.Status = Cancelled;
+            order.CompletedAt = DateTime.UtcNow;
             await _unitOfWork.SaleOrder.UpdateAsync(order);
 
             var stockDoc = await FindLinkedStockDocument(id);
@@ -542,10 +716,36 @@ namespace Inventory.Application.Services
                 var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
                 if (docDetail != null)
                 {
+                    if (docDetail.FromLocationId.HasValue)
+                    {
+                        foreach (var item in order.SaleOrderItems)
+                        {
+                            var inventories = await GetOrderedReservedInventories(
+                                item.ProductId, docDetail.FromLocationId.Value);
+
+                            var remaining = item.OrderedQty;
+                            foreach (var inventory in inventories)
+                            {
+                                if (remaining <= 0) break;
+
+                                var reserved = inventory.ReservedQuantity ?? 0;
+                                var take = Math.Min(reserved, remaining);
+                                if (take <= 0) continue;
+
+                                inventory.ReservedQuantity = reserved - take;
+                                await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+                                remaining -= take;
+                            }
+                        }
+                    }
+
+                    var now = DateTime.UtcNow;
                     docDetail.Status = Cancelled;
+                    docDetail.CompletedAt = now;
                     foreach (var t in docDetail.StockTransactions)
                     {
                         t.Status = Cancelled;
+                        t.CompletedAt = now;
                         await _unitOfWork.StockTransaction.UpdateAsync(t);
                     }
                     await _unitOfWork.StockDocument.UpdateAsync(docDetail);
@@ -555,7 +755,7 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc?.Id);
+            return MapDetail(result, stockDoc);
         }
 
         // ===== PRIVATE HELPERS =====
@@ -629,7 +829,7 @@ namespace Inventory.Application.Services
 
         // ===== MAPPING =====
 
-        private static SaleOrderListItemDto MapListItem(SaleOrder o)
+        private static SaleOrderListItemDto MapListItem(SaleOrder o, StockDocument? stockDoc)
         {
             return new SaleOrderListItemDto
             {
@@ -637,6 +837,8 @@ namespace Inventory.Application.Services
                 OrderNo = o.OrderNo,
                 CustomerId = o.CustomerId,
                 CustomerName = o.Customer?.CustomerName,
+                FromLocationId = stockDoc?.FromLocationId,
+                ToLocationId = stockDoc?.ToLocationId,
                 Status = o.Status,
                 TotalAmount = o.TotalAmount,
                 CreatedAt = o.CreatedAt,
@@ -645,7 +847,7 @@ namespace Inventory.Application.Services
             };
         }
 
-        private static SaleOrderDetailDto MapDetail(SaleOrder o, int? stockDocumentId)
+        private static SaleOrderDetailDto MapDetail(SaleOrder o, StockDocument? stockDoc)
         {
             return new SaleOrderDetailDto
             {
@@ -653,12 +855,14 @@ namespace Inventory.Application.Services
                 OrderNo = o.OrderNo,
                 CustomerId = o.CustomerId,
                 CustomerName = o.Customer?.CustomerName,
+                FromLocationId = stockDoc?.FromLocationId,
+                ToLocationId = stockDoc?.ToLocationId,
                 Status = o.Status,
                 TotalAmount = o.TotalAmount,
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt,
-                StockDocumentId = stockDocumentId,
+                StockDocumentId = stockDoc?.Id,
                 Items = o.SaleOrderItems
                     .OrderBy(x => x.Id)
                     .Select(i => new SaleOrderItemDto
