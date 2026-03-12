@@ -6,6 +6,7 @@ namespace Inventory.Presentation.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class StockTransactionsController : ControllerBase
 {
     private readonly IStockTransactionService _stockTransactionService;
