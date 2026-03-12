@@ -10,6 +10,7 @@ namespace Inventory.Application.DTOs
     {
         public int ProductId { get; set; }
         public int LotId { get; set; }
+        public string? LotName { get; set; }
         public decimal Quantity { get; set; }
         public decimal RealQuantity { get; set; }
         public DateTime ExpirationDate { get; set; }

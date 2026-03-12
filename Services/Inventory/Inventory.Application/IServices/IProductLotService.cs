@@ -6,7 +6,7 @@ namespace Inventory.Application.IServices
     {
 
         Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId);
-
+        Task<ProductLot?> GetByIdAsync(int id);
 
         Task<ProductLot> CreateProductLot(ProductLot productLot);
            

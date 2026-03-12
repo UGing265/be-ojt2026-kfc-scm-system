@@ -11,6 +11,8 @@ namespace Inventory.Application.DTOs
         public int SupplierId { get; set; }
         public DateTime PlannedDate { get; set; }
         public string PoNo { get; set; }
+        public int? ToLocationId { get; set; }
+
         public List<CreateDraftPurchaseOrderItemDto> Items { get; set; }
     }
 }

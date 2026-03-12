@@ -32,5 +32,9 @@ namespace Inventory.Infrastructure.Repositories
             await _context.ProductLots.AddAsync(productLot);
             return productLot;
         }
+        public async Task<ProductLot?> GetByIdAsync(int id)
+        {
+            return await _context.ProductLots.FindAsync(id);
+        }
     }
 }

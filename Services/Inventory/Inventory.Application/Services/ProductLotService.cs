@@ -30,6 +30,11 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
             return productLot;
         }
+        public async Task<ProductLot?> GetByIdAsync(int id)
+        {
+            if (id <= 0) throw new ArgumentException("Invalid lot id");
+            return await _unitOfWork.ProductLot.GetByIdAsync(id);
+        }
     }
 
 }

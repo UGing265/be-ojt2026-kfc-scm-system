@@ -16,6 +16,7 @@ namespace Inventory.Application.Services
         private readonly ICurrentInventoryService _currentInventoryService;
         private readonly IProductService _productService;
         private readonly ISupplierService _supplierService;
+        private readonly IProductLotService _lotService;
 
         public PurchaseOrderOrchestrate(
             IPurchaseOrderService purchaseOrderService,
@@ -24,7 +25,8 @@ namespace Inventory.Application.Services
             IStockTransactionService stockTransactionService,
             ICurrentInventoryService currentInventoryService,
             IProductService productService,
-            ISupplierService supplierService)
+            ISupplierService supplierService,
+            IProductLotService lotService)
         {
             _purchaseOrderService = purchaseOrderService;
             _stockDocumentService = stockDocumentService;
@@ -33,10 +35,14 @@ namespace Inventory.Application.Services
             _currentInventoryService = currentInventoryService;
             _productService = productService;
             _supplierService = supplierService;
+            _lotService = lotService;
         }
 
         public async Task<int> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input)
         {
+            if (input.ToLocationId == null || input.ToLocationId == 0)
+                throw new ArgumentException("ToLocationId is required and cannot be null or zero");
+
             var existingDoc = await _stockDocumentService.GetStockDocumentByPoNo(input.PoNo);
             PurchaseOrder po;
             StockDocument doc;
@@ -64,7 +70,8 @@ namespace Inventory.Application.Services
                     Status = PurchaseOrderStatus.Draft.ToString(),
                     CreatedAt = DateTime.UtcNow,
                     ConfirmedAt = null,
-                    CompletedAt = null
+                    CompletedAt = null,
+                    ToLocationId = input.ToLocationId
                 });
 
                 var countPo = (await _stockDocumentService.GetAllAsync()).Count();
@@ -77,7 +84,7 @@ namespace Inventory.Application.Services
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
                     FromLocationId = supplier.Id,
-                    ToLocationId = 1,
+                    ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Draft.ToString(),
                     CreatedAt = null,
                     CompletedAt = null
@@ -86,6 +93,24 @@ namespace Inventory.Application.Services
 
             foreach (var item in input.Items)
             {
+                var lot = await _lotService.GetByIdAsync(item.LotId);
+                if (lot == null)
+                {
+                    if (string.IsNullOrWhiteSpace(item.LotName))
+                        throw new ArgumentException($"Lot {item.LotId} not found and LotName is required to create new lot");
+
+                    if (item.ExpirationDate == default)
+                        throw new ArgumentException("ExpirationDate is required when creating new lot");
+
+                    lot = await _lotService.CreateProductLot(new ProductLot
+                    {
+                        LotNumber = item.LotName,
+                        ExpirationDate = item.ExpirationDate,
+                    });
+
+                    item.LotId = lot.Id;
+                }
+
                 var product = await _productService.GetByIdAsync(item.ProductId);
                 if (product == null) throw new ArgumentException($"Product {item.ProductId} not found");
 
@@ -110,7 +135,7 @@ namespace Inventory.Application.Services
                     });
                 }
 
-                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductId(item.ProductId, item.LotId);
+                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(item.ProductId, item.LotId,(int) input.ToLocationId);
                 var reservedQty = inventory?.ReservedQuantity ?? 0;
 
                 await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
@@ -122,7 +147,7 @@ namespace Inventory.Application.Services
                     ActualQty = null,
                     UomId = product.BaseUomId,
                     FromLocationId = input.SupplierId,
-                    ToLocationId = 1,
+                    ToLocationId = input.ToLocationId,
                     ReservedQty = reservedQty,
                     TransactionType = StockTransactionType.Receipt.ToString(),
                     Status = StockTransactionStatus.Draft.ToString(),
@@ -135,7 +160,10 @@ namespace Inventory.Application.Services
             return po.Id;
         }
          public async Task<int> ConfirmPurchaseOrderAsync(CreateConfirmPurchaseOrderInputDto input)
-        {
+             {
+            if (input.ToLocationId == null || input.ToLocationId == 0)
+                throw new ArgumentException("ToLocationId is required and cannot be null or zero");
+
             var existingDoc = await _stockDocumentService.GetStockDocumentByPoNo(input.PoNo);
             PurchaseOrder po;
             StockDocument doc;
@@ -146,12 +174,14 @@ namespace Inventory.Application.Services
                 doc = existingDoc;
 
                 po.SupplierId = input.SupplierId;
+                po.ToLocationId = input.ToLocationId;
                 po.Status = PurchaseOrderStatus.Confirmed.ToString();
                 po.ConfirmedAt = DateTime.UtcNow;
                 await _purchaseOrderService.UpdatePurchaseOrder(po);
 
                 doc.FromLocationId = input.SupplierId;
                 doc.Status = StockDocumentStatus.Confirmed.ToString();
+                doc.ToLocationId = input.ToLocationId;
                 doc.CreatedAt = DateTime.UtcNow;
                 await _stockDocumentService.UpdateStockDocument(doc);
             }
@@ -171,6 +201,7 @@ namespace Inventory.Application.Services
                 {
                     SupplierId = supplier.Id,
                     Status = PurchaseOrderStatus.Confirmed.ToString(),
+                    ToLocationId = input.ToLocationId,
                     CreatedAt = DateTime.UtcNow,
                     ConfirmedAt = DateTime.UtcNow,
                     CompletedAt = null
@@ -186,7 +217,7 @@ namespace Inventory.Application.Services
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
                     FromLocationId = supplier.Id,
-                    ToLocationId = 1,
+                    ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Confirmed.ToString(),
                     CreatedAt = DateTime.UtcNow,
                     CompletedAt = null
@@ -195,6 +226,25 @@ namespace Inventory.Application.Services
 
             foreach (var item in input.Items)
             {
+                var lot = await _lotService.GetByIdAsync(item.LotId);
+                if (lot == null)
+                {
+                    if (string.IsNullOrWhiteSpace(item.LotName))
+                        throw new ArgumentException($"Lot {item.LotId} not found and LotName is required to create new lot");
+
+                    if (item.ExpirationDate == default)
+                        throw new ArgumentException("ExpirationDate is required when creating new lot");
+
+                    lot = await _lotService.CreateProductLot(new ProductLot
+                    {
+                        LotNumber = item.LotName,
+                        ExpirationDate = item.ExpirationDate,
+                    });
+
+                    item.LotId = lot.Id;
+                }
+
+
                 var product = await _productService.GetByIdAsync(item.ProductId);
                 if (product == null) throw new ArgumentException($"Product {item.ProductId} not found");
 
@@ -220,7 +270,7 @@ namespace Inventory.Application.Services
                     });
                 }
 
-                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductId(item.ProductId, item.LotId);
+                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(item.ProductId, item.LotId,(int) input.ToLocationId);
                 var reservedQty = inventory?.ReservedQuantity ?? 0;
 
                 await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
@@ -232,7 +282,7 @@ namespace Inventory.Application.Services
                     ActualQty = item.RealQuantity,
                     UomId = product.BaseUomId,
                     FromLocationId = input.SupplierId,
-                    ToLocationId = 1,
+                    ToLocationId = input.ToLocationId,
                     ReservedQty = reservedQty,
                     TransactionType = StockTransactionType.Receipt.ToString(),
                     Status = StockTransactionStatus.Confirmed.ToString(),
@@ -266,7 +316,9 @@ namespace Inventory.Application.Services
                 tran.CompletedAt = DateTime.UtcNow;
                 await _stockTransactionService.UpdateStockTransaction(tran);
 
-                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductId((int)tran.ProductId, (int)tran.LotId);
+                var inventory = await _currentInventoryService
+                .GetCurrentInventoryByLotIdAndProductIdAndLocationId((int)tran.ProductId, (int)tran.LotId, (int)tran.ToLocationId);
+
                 if (inventory == null)
                 {
                     await _currentInventoryService.CreateCurrentInventory(new CurrentInventory
@@ -274,7 +326,7 @@ namespace Inventory.Application.Services
                         ProductId = tran.ProductId,
                         LotId = tran.LotId,
                         Quantity = tran.ActualQty ?? 0,
-                        LocationId = tran.ToLocationId,
+                        LocationId = tran.ToLocationId, 
                         ReservedQuantity = 0,
                     });
                 }
@@ -283,6 +335,7 @@ namespace Inventory.Application.Services
                     inventory.Quantity += tran.ActualQty ?? 0;
                     await _currentInventoryService.UpdateCurrentInventory(inventory);
                 }
+
             }
 
             return po.Id;
