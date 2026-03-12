@@ -9,6 +9,7 @@ namespace Inventory.Presentation.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize]
 [SwaggerTag("Manage Transfer Orders")]
 public class TransferOrdersController : ControllerBase
 {
