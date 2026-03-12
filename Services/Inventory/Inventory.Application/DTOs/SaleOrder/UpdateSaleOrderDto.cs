@@ -4,4 +4,5 @@ public class UpdateSaleOrderDto
 {
     public int? CustomerId { get; set; }
     public int? LocationId { get; set; }
+    public int? ToLocationId { get; set; }
 }
