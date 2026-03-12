@@ -3,11 +3,13 @@ using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
     [Produces("application/json")]
     [SwaggerTag("API quản lý chứng từ kho (Stock Documents)")]
     public class StockDocumentsController : ControllerBase
