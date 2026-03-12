@@ -62,6 +62,22 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.StockTransactions.FindAsync(id);
         }
 
+        public async Task<StockTransaction> CreateStockTransactionPurchase(StockTransaction transaction)
+        {
+            await _context.StockTransactions.AddAsync(transaction);
+            return transaction;
+        }
+        public async Task<List<StockTransaction>> GetByDocumentId(int documentId)
+        {
+            return await _context.StockTransactions
+                .Where(x => x.DocumentId == documentId)
+                .ToListAsync();
+        }
 
+        public async Task UpdateStockTransaction(StockTransaction transaction)
+        {
+            _context.StockTransactions.Update(transaction);
+            await Task.CompletedTask;
+        }
     }
 }

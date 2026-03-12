@@ -24,4 +24,6 @@ public class UomRepository : IUomRepository
     {
         return await _context.Uoms.FirstOrDefaultAsync(u => u.Id == id);
     }
+
+
 }

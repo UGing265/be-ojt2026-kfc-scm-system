@@ -116,8 +116,16 @@ namespace Inventory.Infrastructure.Repositories
 
             await _context.PurchaseOrders.AddAsync(newOrder);
         }
-
-
+        public async Task<PurchaseOrder> CreatePurchaseOrder(PurchaseOrder order)
+        {
+            await _context.PurchaseOrders.AddAsync(order);
+            return order;
+        }
+        public async Task UpdatePurchaseOrder(PurchaseOrder po)
+        {
+            _context.PurchaseOrders.Update(po);
+            await Task.CompletedTask;
+        }
 
     }
 }

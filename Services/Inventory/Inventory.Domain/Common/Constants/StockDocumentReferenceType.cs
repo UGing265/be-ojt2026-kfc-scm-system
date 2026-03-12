@@ -8,6 +8,7 @@ namespace Inventory.Domain.Common.Constants
 {
     public enum StockDocumentReferenceType
     {
-        InventoryAdjustment
+        PurchaseOrder,
+        InventoryAdjustment,
     }
 }

@@ -127,5 +127,24 @@ namespace Inventory.Application.Services
             await _unitOfWork.PurchaseOrder.UpdateStatusAsync(id, status);
             await _unitOfWork.SaveChangesAsync();
         }
+
+
+
+        public async Task<PurchaseOrder> CreatePurchaseOrder(PurchaseOrder order)
+        {
+            if (order == null) throw new ArgumentNullException(nameof(order));
+            if (order.SupplierId <= 0) throw new ArgumentException("Invalid SupplierId");
+
+            await _unitOfWork.PurchaseOrder.CreatePurchaseOrder(order);
+            await _unitOfWork.SaveChangesAsync();
+            return order;
+        }
+        public async Task UpdatePurchaseOrder(PurchaseOrder po)
+        {
+            if (po == null) throw new ArgumentNullException(nameof(po));
+
+            await _unitOfWork.PurchaseOrder.UpdatePurchaseOrder(po);
+            await _unitOfWork.SaveChangesAsync();
+        }
     }
 }

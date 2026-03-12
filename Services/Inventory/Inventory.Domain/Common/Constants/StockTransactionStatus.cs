@@ -9,6 +9,8 @@ namespace Inventory.Application.DTOs
     public enum StockTransactionStatus
     {
         Pending,
-        Completed
+        Completed,
+        Draft,
+        Confirmed
     }
 }

@@ -8,6 +8,8 @@ namespace Inventory.Application.DTOs
 {
     public enum StockTransactionType
     {
-        Adjustment
+        Adjustment,
+        Receipt,
+        PurchaseOrder
     }
 }

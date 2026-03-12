@@ -9,6 +9,8 @@ namespace Inventory.Domain.Common.Constants
     public enum StockDocumentStatus
     {
         Pending,
-        Completed
+        Completed,
+        Draft,
+        Confirmed
     }
 }

@@ -8,5 +8,8 @@ namespace Inventory.Application.IRepositories
         Task<CurrentInventory?> GetCurrentInventoryById(int id);
         Task UpdateQuantityCurrentInventory(int id, decimal quantity);
         Task<IEnumerable<CurrentInventory>> GetByLocationAsync(int locationId);
+        Task<CurrentInventory?> GetCurrentInventoryByLotIdAndProductId(int productId, int lotId);
+        Task<CurrentInventory> CreateCurrentInventory(CurrentInventory currentInventory);
+        Task UpdateCurrentInventory(CurrentInventory inventory);
     }
 }

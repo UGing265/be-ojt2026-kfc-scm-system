@@ -43,6 +43,31 @@ namespace Inventory.Application.Services
 
             return doc;
         }
+        public async Task<StockDocument?> GetStockDocumentByPoNo(string poNo)
+        {
+            if (string.IsNullOrWhiteSpace(poNo)) throw new ArgumentException("PoNo cannot be empty");
+            return await _unitOfWork.StockDocument.GetStockDocumentByPoNo(poNo);
+        }
 
+        public async Task<StockDocument> CreateStockDocumentPurchase(StockDocument stockDocument)
+        {
+            if (stockDocument == null) throw new ArgumentNullException(nameof(stockDocument));
+            if (string.IsNullOrWhiteSpace(stockDocument.DocumentNo)) throw new ArgumentException("DocumentNo cannot be empty");
+
+            await _unitOfWork.StockDocument.CreateStockDocumentPurchase(stockDocument);
+            await _unitOfWork.SaveChangesAsync();
+            return stockDocument;
+        }
+        public async Task<List<StockDocument>> GetAllAsync()
+        {
+            return await _unitOfWork.StockDocument.GetAllAsync();
+        }
+        public async Task UpdateStockDocument(StockDocument doc)
+        {
+            if (doc == null) throw new ArgumentNullException(nameof(doc));
+
+            await _unitOfWork.StockDocument.UpdateStockDocument(doc);
+            await _unitOfWork.SaveChangesAsync();
+        }
     }
 }

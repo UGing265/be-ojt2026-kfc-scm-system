@@ -18,7 +18,7 @@ namespace Inventory.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<StockDocument>> GetAllAsync()
+        public async Task<List<StockDocument>> GetAllAsync()
         {
             return await _context.StockDocuments.ToListAsync();
         }
@@ -63,7 +63,22 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.StockDocuments.FindAsync(id);
         }
 
+        public async Task<StockDocument?> GetStockDocumentByPoNo(string poNo)
+        {
+            return await _context.StockDocuments.FirstOrDefaultAsync(x => x.DocumentNo == poNo);
 
+        }
+
+        public async Task<StockDocument> CreateStockDocumentPurchase(StockDocument stockDocument)
+        {
+            await _context.StockDocuments.AddAsync(stockDocument);
+            return stockDocument;
+        }
+        public async Task UpdateStockDocument(StockDocument doc)
+        {
+            _context.StockDocuments.Update(doc);
+            await Task.CompletedTask;
+        }
 
     }
 }

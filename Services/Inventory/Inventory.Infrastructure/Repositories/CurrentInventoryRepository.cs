@@ -43,7 +43,22 @@ namespace Inventory.Infrastructure.Repositories
                                  .Where(ci => ci.LocationId == locationId)
                                  .ToListAsync();
         }
+        public async Task<CurrentInventory?> GetCurrentInventoryByLotIdAndProductId(int productId, int lotId)
+        {
+             var currentInventory = await _context.CurrentInventories
+                .FirstOrDefaultAsync(ci => ci.ProductId == productId && ci.LotId == lotId);
+            return currentInventory;
+        }
 
-
+        public async Task<CurrentInventory> CreateCurrentInventory(CurrentInventory currentInventory)
+        {
+            await _context.CurrentInventories.AddAsync(currentInventory);
+            return currentInventory;
+        }
+        public async Task UpdateCurrentInventory(CurrentInventory inventory)
+        {
+            _context.CurrentInventories.Update(inventory);
+            await Task.CompletedTask;
+        }
     }
 }

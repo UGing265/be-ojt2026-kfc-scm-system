@@ -41,5 +41,30 @@ namespace Inventory.Application.Services
 
         }
 
+
+        public async Task<CurrentInventory?> GetCurrentInventoryByLotIdAndProductId(int productId, int lotId)
+        {
+            if (productId <= 0) throw new ArgumentException("Invalid product id");
+            if (lotId <= 0) throw new ArgumentException("Invalid lot id");
+
+            return await _unitOfWork.CurrentInventory.GetCurrentInventoryByLotIdAndProductId(productId, lotId);
+        }
+
+        public async Task<CurrentInventory> CreateCurrentInventory(CurrentInventory currentInventory)
+        {
+            if (currentInventory == null) throw new ArgumentNullException(nameof(currentInventory));
+            if (currentInventory.ProductId == null || currentInventory.ProductId <= 0) throw new ArgumentException("Invalid product id");
+
+            await _unitOfWork.CurrentInventory.CreateCurrentInventory(currentInventory);
+            await _unitOfWork.SaveChangesAsync();
+            return currentInventory;
+
+        }
+        public async Task UpdateCurrentInventory(CurrentInventory inventory)
+        {
+            await _unitOfWork.CurrentInventory.UpdateCurrentInventory(inventory);
+            await _unitOfWork.SaveChangesAsync();
+        }
     }
 }
+

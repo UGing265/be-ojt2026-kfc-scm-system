@@ -21,4 +21,11 @@ public interface IPurchaseOrderItemRepository
     Task UpdateOrderedQty(int id, decimal orderedQty);
     Task UpdateReceivedQty(int id, decimal receivedQty);
     Task UpdateUnitPrice(int id, decimal unitPrice);
+
+
+
+    Task<PurchaseOrderItem> CreatePurchaseOrderItem(PurchaseOrderItem dto);
+    Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductId(int purchaseOrderId, int productId);
+   Task UpdatePurchaseOrderItem(PurchaseOrderItem item);
+   
 }

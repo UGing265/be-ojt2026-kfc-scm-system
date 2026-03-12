@@ -72,7 +72,26 @@ namespace Inventory.Application.Services
 
             return transaction;
         }
+        public async Task<StockTransaction> CreateStockTransactionPurchase(StockTransaction transaction)
+        {
+            if (transaction == null) throw new ArgumentNullException(nameof(transaction));
+            if (transaction.ProductId == null || transaction.ProductId <= 0) throw new ArgumentException("Invalid ProductId");
+            if (transaction.DocumentId <= 0) throw new ArgumentException("Invalid DocumentId");
 
+            await _unitOfWork.StockTransaction.CreateStockTransactionPurchase(transaction);
+            await _unitOfWork.SaveChangesAsync();
+            return transaction;
+        }
+        public async Task<List<StockTransaction>> GetByDocumentId(int documentId)
+        {
+            return await _unitOfWork.StockTransaction.GetByDocumentId(documentId);
+        }
+
+        public async Task UpdateStockTransaction(StockTransaction transaction)
+        {
+            await _unitOfWork.StockTransaction.UpdateStockTransaction(transaction);
+            await _unitOfWork.SaveChangesAsync();
+        }
 
     }
 }
