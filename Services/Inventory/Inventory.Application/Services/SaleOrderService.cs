@@ -87,6 +87,8 @@ namespace Inventory.Application.Services
         {
             if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
             if (dto.CustomerId <= 0) throw new BadRequestException("CustomerId is required.");
+            if (!dto.LocationId.HasValue || dto.LocationId.Value <= 0)
+                throw new BadRequestException("FromLocationId is required.");
 
             var now = DateTime.UtcNow;
             if (dto.PlannedDate == default || dto.PlannedDate.Date < now.Date)
@@ -110,16 +112,27 @@ namespace Inventory.Application.Services
                     throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
             }
 
-            if (!dto.ToLocationId.HasValue || dto.ToLocationId.Value <= 0)
-                throw new BadRequestException("ToLocationId is required.");
+            if (dto.ToLocationId.Value != dto.CustomerId)
+                throw new BadRequestException("ToLocationId must match CustomerId.");
 
             var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.CustomerId);
             if (customer == null) throw new NotFoundException("Customer not found.");
 
             var toCustomer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.ToLocationId.Value);
-            if (toCustomer == null) throw new NotFoundException("To location customer not found.");
+            if (toCustomer == null) throw new NotFoundException("Customer not found.");
 
             var orderNo = await GenerateOrderNoAsync();
+
+            var productIds = new HashSet<int>();
+            foreach (var itemDto in dto.Items)
+            {
+                if (!productIds.Add(itemDto.ProductId))
+                    throw new BadRequestException($"Product {itemDto.ProductId} already exists in sale order.");
+
+                await ValidateProduct(itemDto.ProductId);
+                if (itemDto.OrderedQty <= 0) throw new BadRequestException("OrderedQty must be greater than 0.");
+                if (itemDto.UnitPrice < 0) throw new BadRequestException("UnitPrice must not be negative.");
+            }
 
             var order = new SaleOrder
             {
@@ -136,10 +149,6 @@ namespace Inventory.Application.Services
             decimal totalAmount = 0;
             foreach (var itemDto in dto.Items)
             {
-                await ValidateProduct(itemDto.ProductId);
-                if (itemDto.OrderedQty <= 0) throw new BadRequestException("OrderedQty must be greater than 0.");
-                if (itemDto.UnitPrice < 0) throw new BadRequestException("UnitPrice must not be negative.");
-
                 var subtotal = itemDto.OrderedQty * itemDto.UnitPrice;
                 var item = new SaleOrderItem
                 {
@@ -207,7 +216,7 @@ namespace Inventory.Application.Services
         public async Task<SaleOrderDetailDto> UpdateAsync(int managerId, int id, UpdateSaleOrderDto dto)
         {
             var order = await GetOrderOrThrow(id);
-            EnsureDraftOrReady(order.Status);
+            EnsureDraft(order.Status);
 
             if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
 
@@ -222,17 +231,29 @@ namespace Inventory.Application.Services
                 var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.CustomerId.Value);
                 if (customer == null) throw new NotFoundException("Customer not found.");
                 order.CustomerId = dto.CustomerId.Value;
+
+                if (!dto.ToLocationId.HasValue)
+                    dto.ToLocationId = dto.CustomerId.Value;
             }
 
             if (dto.ToLocationId.HasValue && dto.ToLocationId.Value > 0)
             {
                 var toCustomer = await _unitOfWork.Customer.GetCustomerByIdAsync(dto.ToLocationId.Value);
-                if (toCustomer == null) throw new NotFoundException("To location customer not found.");
+                if (toCustomer == null) throw new NotFoundException("Customer not found.");
+
+                if (!dto.CustomerId.HasValue)
+                    dto.CustomerId = dto.ToLocationId.Value;
+
+                order.CustomerId = dto.ToLocationId.Value;
             }
             else if (dto.ToLocationId.HasValue)
             {
                 throw new BadRequestException("ToLocationId is required.");
             }
+
+            if (dto.CustomerId.HasValue && dto.ToLocationId.HasValue
+                && dto.CustomerId.Value != dto.ToLocationId.Value)
+                throw new BadRequestException("ToLocationId must match CustomerId.");
 
             var stockDoc = await FindLinkedStockDocument(id);
             if (stockDoc != null)
@@ -282,7 +303,7 @@ namespace Inventory.Application.Services
         public async Task DeleteAsync(int id)
         {
             var order = await GetOrderWithItemsOrThrow(id);
-            EnsureDraftOrReady(order.Status);
+            EnsureDraft(order.Status);
 
             // Xóa StockTransactions + StockDocument liên kết
             var stockDoc = await FindLinkedStockDocument(id);
@@ -309,7 +330,7 @@ namespace Inventory.Application.Services
         public async Task<SaleOrderDetailDto> AddItemAsync(int orderId, SaleOrderItemUpsertDto dto)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsureDraftOrReady(order.Status);
+            EnsureDraft(order.Status);
             await ValidateProduct(dto.ProductId);
             if (dto.OrderedQty <= 0) throw new BadRequestException("OrderedQty must be greater than 0.");
             if (dto.UnitPrice < 0) throw new BadRequestException("UnitPrice must not be negative.");
@@ -380,7 +401,7 @@ namespace Inventory.Application.Services
         public async Task<SaleOrderDetailDto> UpdateItemAsync(int orderId, int itemId, SaleOrderItemUpsertDto dto)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsureDraftOrReady(order.Status);
+            EnsureDraft(order.Status);
 
             var item = await _unitOfWork.SaleOrderItem.GetByIdAsync(itemId);
             if (item == null || item.SaleOrderId != orderId)
@@ -431,7 +452,7 @@ namespace Inventory.Application.Services
         public async Task<SaleOrderDetailDto> DeleteItemAsync(int orderId, int itemId)
         {
             var order = await GetOrderOrThrow(orderId);
-            EnsureDraftOrReady(order.Status);
+            EnsureDraft(order.Status);
 
             var item = await _unitOfWork.SaleOrderItem.GetByIdAsync(itemId);
             if (item == null || item.SaleOrderId != orderId)
@@ -807,10 +828,10 @@ namespace Inventory.Application.Services
             if (product == null) throw new NotFoundException($"Product {productId} not found.");
         }
 
-        private static void EnsureDraftOrReady(string? status)
+        private static void EnsureDraft(string? status)
         {
-            if (status != Draft && status != Ready)
-                throw new BadRequestException("Operation only allowed when sale order is in draft or ready status.");
+            if (status != Draft)
+                throw new BadRequestException("Operation only allowed when sale order is in draft status.");
         }
 
         private async Task RecalculateTotal(int orderId)
