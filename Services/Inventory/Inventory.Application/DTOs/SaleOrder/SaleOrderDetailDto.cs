@@ -6,6 +6,8 @@ public class SaleOrderDetailDto
     public string? OrderNo { get; set; }
     public int CustomerId { get; set; }
     public string? CustomerName { get; set; }
+    public int? FromLocationId { get; set; }
+    public int? ToLocationId { get; set; }
     public string? Status { get; set; }
     public decimal? TotalAmount { get; set; }
     public DateTime? CreatedAt { get; set; }
