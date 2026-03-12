@@ -68,22 +68,6 @@ public class UomService : IUomService
         return uom == null ? null : MapToDto(uom);
     }
 
-    public async Task<IEnumerable<UomDto>> GetByCategoryAsync(string category)
-    {
-        if (string.IsNullOrWhiteSpace(category))
-            throw new BadRequestException("Category is required.");
-
-        if (!Enum.TryParse<UomCategory>(category.Trim(), ignoreCase: true, out var parsedCategory))
-        {
-            var validValues = string.Join(", ", Enum.GetNames<UomCategory>());
-            throw new BadRequestException($"Invalid category '{category}'. Valid values: {validValues}");
-        }
-
-        var categoryStr = parsedCategory.ToString();
-        var uoms = await _unitOfWork.Uom.GetByCategoryAsync(categoryStr);
-        return uoms.Select(MapToDto);
-    }
-
     public async Task<PagedResultDto<UomDto>> GetByCategoryPaginatedAsync(string category, int page, int pageSize)
     {
         if (string.IsNullOrWhiteSpace(category))
