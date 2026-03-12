@@ -20,7 +20,7 @@ namespace Inventory.Application.Services
             _unitOfWork = unitOfWork;
         }
 
-        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(string? status, string? documentType, int page = 1, int pageSize = 5)
+        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(int managerId, string? status, string? documentType, int page = 1, int pageSize = 5)
         {
             if (page <= 0)
                 throw new BadRequestException("page must be greater than 0.");
@@ -28,10 +28,11 @@ namespace Inventory.Application.Services
             if (pageSize <= 0)
                 throw new BadRequestException("pageSize must be greater than 0.");
 
-            var selectedStatuses = ParseStatuses(status);
+            var locationIds = await GetManagerLocationIdsAsync(managerId);
             var normalizedDocumentType = NormalizeDocumentType(documentType);
+            var selectedStatuses = ParseStatuses(status);
 
-            var docs = await _unitOfWork.StockDocument.GetDeliveriesAsync(status: null, documentType: normalizedDocumentType);
+            var docs = await _unitOfWork.StockDocument.GetByLocationIdsAsync(locationIds, status: null, documentType: normalizedDocumentType);
 
             if (selectedStatuses.Any())
             {
@@ -61,45 +62,54 @@ namespace Inventory.Application.Services
             };
         }
 
-        public async Task<StockDocumentDetailDto> GetStockDocumentByIdAsync(int id)
+        public async Task<StockDocumentDetailDto> GetStockDocumentByIdAsync(int managerId, int id)
         {
             var doc = await GetDocumentWithDetailsOrThrow(id);
+
+            // Verify manager has access to this document
+            var locationIds = await GetManagerLocationIdsAsync(managerId);
+            var locationIdSet = locationIds.ToHashSet();
+
+            var hasAccess = (doc.FromLocationId.HasValue && locationIdSet.Contains(doc.FromLocationId.Value))
+                         || (doc.ToLocationId.HasValue && locationIdSet.Contains(doc.ToLocationId.Value));
+
+            if (!hasAccess)
+                throw new ForbiddenException("You do not have permission to view this stock document.");
+
             return MapDetail(doc);
         }
 
-        public async Task<StockDocumentStatusCountDto> GetStatusCountAsync(string? documentType)
+        public async Task<StockDocumentStatusCountDto> GetStatusCountAsync(int managerId, string? documentType)
         {
+            var locationIds = await GetManagerLocationIdsAsync(managerId);
+            var normalizedDocumentType = NormalizeDocumentType(documentType);
+
             return new StockDocumentStatusCountDto
             {
-                Pending = await _unitOfWork.StockDocument.CountByStatusAsync(Pending, documentType),
-                Done = await _unitOfWork.StockDocument.CountByStatusAsync(Done, documentType),
-                Cancelled = await _unitOfWork.StockDocument.CountByStatusAsync(Cancelled, documentType)
+                Pending = await _unitOfWork.StockDocument.CountByStatusAndLocationIdsAsync(Pending, locationIds, normalizedDocumentType),
+                Done = await _unitOfWork.StockDocument.CountByStatusAndLocationIdsAsync(Done, locationIds, normalizedDocumentType),
+                Cancelled = await _unitOfWork.StockDocument.CountByStatusAndLocationIdsAsync(Cancelled, locationIds, normalizedDocumentType)
             };
         }
 
-        public async Task<StockDocumentDetailDto> UpdateLocationAsync(int id, UpdateStockDocumentLocationDto dto)
+        // ===== PRIVATE HELPERS =====
+
+        private async Task<List<int>> GetManagerLocationIdsAsync(int managerId)
         {
-            var doc = await GetDocumentWithDetailsOrThrow(id);
+            if (managerId <= 0)
+                throw new BadRequestException("ManagerId is required from context.");
 
-            // Chỉ cho sửa kho khi đang pending
-            if (doc.Status != null && !doc.Status.Equals(Pending, StringComparison.OrdinalIgnoreCase))
-                throw new BadRequestException("Only pending stock documents can be updated.");
+            var warehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            if (!warehouses.Any())
+                throw new BadRequestException("No warehouses found for this manager.");
 
-            doc.FromLocationId = dto.FromLocationId;
-            doc.ToLocationId = dto.ToLocationId;
+            var warehouseIds = warehouses.Select(w => w.Id).ToHashSet();
 
-            foreach (var t in doc.StockTransactions)
-            {
-                t.FromLocationId = dto.FromLocationId;
-                t.ToLocationId = dto.ToLocationId;
-                await _unitOfWork.StockTransaction.UpdateAsync(t);
-            }
-
-            await _unitOfWork.StockDocument.UpdateAsync(doc);
-            await _unitOfWork.SaveChangesAsync();
-
-            var updatedDoc = await GetDocumentWithDetailsOrThrow(id);
-            return MapDetail(updatedDoc);
+            var allLocations = await _unitOfWork.Location.GetAllAsync();
+            return allLocations
+                .Where(l => l.WarehouseId.HasValue && warehouseIds.Contains(l.WarehouseId.Value))
+                .Select(l => l.Id)
+                .ToList();
         }
 
         private static HashSet<string> ParseStatuses(string? status)
@@ -127,8 +137,8 @@ namespace Inventory.Application.Services
                 return null;
 
             var normalized = documentType.Trim().ToLowerInvariant();
-            if (normalized != "delivery" && normalized != "transfer")
-                throw new BadRequestException("documentType must be 'delivery' or 'transfer'.");
+            if (normalized != "sale_order" && normalized != "transfer_order")
+                throw new BadRequestException("documentType must be 'sale_order' or 'transfer_order'.");
 
             return normalized;
         }
@@ -137,7 +147,7 @@ namespace Inventory.Application.Services
         {
             if (id <= 0) throw new BadRequestException("Id is invalid.");
             var doc = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(id);
-            if (doc == null) throw new NotFoundException("Delivery order not found.");
+            if (doc == null) throw new NotFoundException("Stock document not found.");
             return doc;
         }
 
