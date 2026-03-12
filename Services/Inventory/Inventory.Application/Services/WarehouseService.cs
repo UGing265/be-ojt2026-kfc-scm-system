@@ -105,17 +105,17 @@ namespace Inventory.Application.Services
 
         public async Task<WarehouseDto> CreateAsync(CreateWarehouseDto dto)
         {
-            dto.WarehouseCode = dto.WarehouseCode.Trim();
-            dto.Name = dto.Name.Trim();
+            var code = dto.WarehouseCode?.Trim();
+            var name = dto.Name?.Trim();
 
-            if (string.IsNullOrWhiteSpace(dto.WarehouseCode) || dto.WarehouseCode.Length > 15)
+            if (string.IsNullOrWhiteSpace(code) || code.Length > 15)
             {
                 throw new BadRequestException("WarehouseCode cannot be empty and must not exceed 15 characters.");
             }
 
-            if (dto.Name.Length > 255)
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 255)
             {
-                throw new BadRequestException("Warehouse name cannot exceed 255 characters.");
+                throw new BadRequestException("Warehouse name is required and cannot exceed 255 characters.");
             }
 
             if (dto.Address != null && dto.Address.Length > 500)
@@ -141,24 +141,24 @@ namespace Inventory.Application.Services
             var allWarehouses = await _unitOfWork.Warehouse.GetAllAsync();
             var nameExists = allWarehouses.Any(w =>
                 w.Name != null &&
-                dto.Name != null &&
-                w.Name.ToLower() == dto.Name.ToLower());
+                name != null &&
+                w.Name.ToLower() == name.ToLower());
             if (nameExists)
             {
                 throw new ConflictException(
-                    $"Conflict: A warehouse with the name '{dto.Name}' already exists.");
+                    $"Conflict: A warehouse with the name '{name}' already exists.");
             }
 
-            var existing = await _unitOfWork.Warehouse.GetByCodeAsync(dto.WarehouseCode);
+            var existing = await _unitOfWork.Warehouse.GetByCodeAsync(code);
             if (existing != null)
             {
-                throw new ConflictException($"Conflict: A warehouse with the code '{dto.WarehouseCode}' already exists.");
+                throw new ConflictException($"Conflict: A warehouse with the code '{code}' already exists.");
             }
 
             var warehouse = new Warehouse
             {
-                WarehouseCode = dto.WarehouseCode,
-                Name = dto.Name,
+                WarehouseCode = code,
+                Name = name,
                 Address = dto.Address,
                 Phone = dto.Phone,
                 Email = dto.Email,

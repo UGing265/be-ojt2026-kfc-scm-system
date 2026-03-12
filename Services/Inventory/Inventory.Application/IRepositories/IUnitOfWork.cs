@@ -1,4 +1,4 @@
-﻿using Inventory.Application.IRepositories;
+using Inventory.Application.IRepositories;
 
 namespace Inventory.Application.IRepositories
 {
@@ -14,6 +14,7 @@ namespace Inventory.Application.IRepositories
         IProductLotRepository ProductLot { get; }
         IPurchaseOrderRepository PurchaseOrder { get; }
         IPurchaseOrderItemRepository PurchaseOrderItem { get; }
+        IScrapOrderRepository ScrapOrder { get; }
         IReorderingRuleRepository ReorderingRule { get; }
         ISaleOrderRepository SaleOrder { get; }
         ISaleOrderItemRepository SaleOrderItem { get; }

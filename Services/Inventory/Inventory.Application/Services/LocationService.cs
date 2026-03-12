@@ -60,6 +60,11 @@ namespace Inventory.Application.Services
                     throw new NotFoundException($"The parent location with ID {dto.ParentId.Value} was not found.");
                 }
 
+                if (parent.IsActive != true)
+                {
+                    throw new BadRequestException("Cannot use an inactive location as parent. Please activate the parent location first.");
+                }
+
                 if (parent.WarehouseId != dto.WarehouseId)
                 {
                     throw new BadRequestException("Parent location must belong to the same warehouse.");
