@@ -19,6 +19,19 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.StockTransactions.ToListAsync();
         }
 
+        public async Task<IEnumerable<StockTransaction>> GetByDocumentIdAsync(int documentId)
+        {
+            return await _context.StockTransactions
+                .Include(x => x.Product)
+                .Include(x => x.Uom)
+                .Include(x => x.FromLocation)
+                .Include(x => x.ToLocation)
+                .Include(x => x.Lot)
+                .Where(x => x.DocumentId == documentId)
+                .OrderBy(x => x.Id)
+                .ToListAsync();
+        }
+
         public async Task<StockTransaction?> GetByIdAsync(int id)
         {
             return await _context.StockTransactions.FirstOrDefaultAsync(x => x.Id == id);
