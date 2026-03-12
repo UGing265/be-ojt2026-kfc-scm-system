@@ -12,5 +12,9 @@ public class UpdateSaleOrderDtoValidator : AbstractValidator<UpdateSaleOrderDto>
         RuleFor(x => x.CustomerId)
             .Must(v => !v.HasValue || v.Value > 0)
             .WithMessage(ValidationRules.CustomerIdRequired);
+
+        RuleFor(x => x.ToLocationId)
+            .Must(v => !v.HasValue || v.Value > 0)
+            .WithMessage(ValidationRules.ToLocationRequired);
     }
 }
