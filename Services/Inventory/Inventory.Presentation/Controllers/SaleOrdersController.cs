@@ -9,6 +9,7 @@ namespace Inventory.Presentation.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize]
 [SwaggerTag("Manage Sale Orders")]
 public class SaleOrdersController : ControllerBase
 {
@@ -62,10 +63,10 @@ public class SaleOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateSaleOrder([FromBody] CreateSaleOrderDto dto)
     {
-        var managerIdStr = User.FindFirst("manager_id")?.Value;
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
         if (!int.TryParse(managerIdStr, out var managerId))
         {
-            return Unauthorized(new { message = "Invalid or missing manager_id claim in token." });
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
         }
 
         await _saleOrderService.CreateAsync(managerId, dto);
@@ -80,10 +81,10 @@ public class SaleOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateSaleOrderHeader(int id, [FromBody] UpdateSaleOrderDto dto)
     {
-        var managerIdStr = User.FindFirst("manager_id")?.Value;
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
         if (!int.TryParse(managerIdStr, out var managerId))
         {
-            return Unauthorized(new { message = "Invalid or missing manager_id claim in token." });
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
         }
 
         await _saleOrderService.UpdateAsync(managerId, id, dto);
