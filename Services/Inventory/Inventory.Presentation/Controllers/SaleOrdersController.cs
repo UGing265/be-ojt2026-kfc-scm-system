@@ -57,7 +57,7 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpPost]
-    [SwaggerOperation("Create a new sale order.", "Requires authentication. Status will be 'pending'.")]
+    [SwaggerOperation("Create a new sale order.", "Requires authentication. Status will be 'draft'. Duplicate productId not allowed.")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -74,7 +74,7 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [SwaggerOperation("Update the header of a sale order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Update the header of a sale order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -92,7 +92,7 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [SwaggerOperation("Delete a sale order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Delete a sale order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -106,7 +106,7 @@ public class SaleOrdersController : ControllerBase
     // ===== ITEMS =====
 
     [HttpPost("{id}/items")]
-    [SwaggerOperation("Add an item to a sale order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Add an item to a sale order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -118,7 +118,7 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpPut("{id}/items/{itemId}")]
-    [SwaggerOperation("Update an item in a sale order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Update an item in a sale order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -130,7 +130,7 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpDelete("{id}/items/{itemId}")]
-    [SwaggerOperation("Delete an item from a sale order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Delete an item from a sale order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -156,7 +156,7 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpPost("{id}/complete")]
-    [SwaggerOperation("Complete the sale order (pending -> done).", "Requires authentication. Will check inventory and deduct stock.")]
+    [SwaggerOperation("Complete the sale order (ready → done).", "Requires authentication. Only allowed when status is 'ready'. Will deduct stock from source location.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -168,7 +168,7 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpPost("{id}/cancel")]
-    [SwaggerOperation("Cancel the sale order (pending -> cancelled).", "Requires authentication. No stock will be deducted.")]
+    [SwaggerOperation("Cancel the sale order (draft/waiting/ready → cancelled).", "Requires authentication. Cannot cancel if already done. Releases reserved stock if applicable.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]

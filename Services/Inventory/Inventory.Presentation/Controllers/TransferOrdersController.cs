@@ -57,16 +57,16 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpPost]
-    [SwaggerOperation("Create a new transfer order.", "Requires authentication. Status will be 'pending'.")]
+    [SwaggerOperation("Create a new transfer order.", "Requires authentication. Status will be 'draft'. Duplicate productId not allowed.")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateTransferOrder([FromBody] CreateTransferOrderDto dto)
     {
-        var managerIdStr = User.FindFirst("manager_id")?.Value;
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
         if (!int.TryParse(managerIdStr, out var managerId))
         {
-            return Unauthorized(new { message = "Invalid or missing manager_id claim in token." });
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
         }
 
         await _transferOrderService.CreateAsync(managerId, dto);
@@ -74,17 +74,17 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [SwaggerOperation("Update the header of a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Update the header of a transfer order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> UpdateTransferOrderHeader(int id, [FromBody] UpdateTransferOrderDto dto)
     {
-        var managerIdStr = User.FindFirst("manager_id")?.Value;
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
         if (!int.TryParse(managerIdStr, out var managerId))
         {
-            return Unauthorized(new { message = "Invalid or missing manager_id claim in token." });
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
         }
 
         await _transferOrderService.UpdateAsync(managerId, id, dto);
@@ -92,7 +92,7 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [SwaggerOperation("Delete a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Delete a transfer order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -106,7 +106,7 @@ public class TransferOrdersController : ControllerBase
     // ===== ITEMS =====
 
     [HttpPost("{id}/items")]
-    [SwaggerOperation("Add an item to a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Add an item to a transfer order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -118,7 +118,7 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpPut("{id}/items/{itemId}")]
-    [SwaggerOperation("Update an item in a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Update an item in a transfer order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -130,7 +130,7 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpDelete("{id}/items/{itemId}")]
-    [SwaggerOperation("Delete an item from a transfer order.", "Requires authentication. Only allowed when status is 'pending'.")]
+    [SwaggerOperation("Delete an item from a transfer order.", "Requires authentication. Only allowed when status is 'draft'.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -156,7 +156,7 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpPost("{id}/complete")]
-    [SwaggerOperation("Complete the transfer order (pending -> done).", "Requires authentication. Will check inventory, deduct from source and add to destination.")]
+    [SwaggerOperation("Complete the transfer order (ready → done).", "Requires authentication. Only allowed when status is 'ready'. Will deduct stock from source and add to destination.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -168,7 +168,7 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpPost("{id}/cancel")]
-    [SwaggerOperation("Cancel the transfer order (pending -> cancelled).", "Requires authentication. No stock will be impacted.")]
+    [SwaggerOperation("Cancel the transfer order (draft/waiting/ready → cancelled).", "Requires authentication. Cannot cancel if already done. Releases reserved stock if applicable.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
