@@ -102,5 +102,42 @@ namespace Inventory.Infrastructure.Repositories
 
             return await query.CountAsync();
         }
+
+        public async Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null)
+        {
+            var locationIdSet = locationIds.ToHashSet();
+
+            var query = _context.StockDocuments
+                .Include(x => x.FromLocation)
+                .Include(x => x.ToLocation)
+                .Where(x => (x.FromLocationId.HasValue && locationIdSet.Contains(x.FromLocationId.Value))
+                         || (x.ToLocationId.HasValue && locationIdSet.Contains(x.ToLocationId.Value)));
+
+            if (!string.IsNullOrWhiteSpace(status))
+                query = query.Where(x => x.Status == status);
+
+            if (!string.IsNullOrWhiteSpace(documentType))
+                query = query.Where(x => x.DocumentType == documentType);
+
+            return await query
+                .OrderByDescending(x => x.CreatedAt)
+                .ThenByDescending(x => x.Id)
+                .ToListAsync();
+        }
+
+        public async Task<int> CountByStatusAndLocationIdsAsync(string status, IEnumerable<int> locationIds, string? documentType = null)
+        {
+            var locationIdSet = locationIds.ToHashSet();
+
+            var query = _context.StockDocuments
+                .Where(x => x.Status == status)
+                .Where(x => (x.FromLocationId.HasValue && locationIdSet.Contains(x.FromLocationId.Value))
+                         || (x.ToLocationId.HasValue && locationIdSet.Contains(x.ToLocationId.Value)));
+
+            if (!string.IsNullOrWhiteSpace(documentType))
+                query = query.Where(x => x.DocumentType == documentType);
+
+            return await query.CountAsync();
+        }
     }
 }
