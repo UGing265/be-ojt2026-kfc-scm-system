@@ -12,8 +12,6 @@ public interface IUomService
 
     Task<UomDto?> GetByIdAsync(int id);
 
-    Task<IEnumerable<UomDto>> GetByCategoryAsync(string category);
-
     Task<PagedResultDto<UomDto>> GetByCategoryPaginatedAsync(string category, int page, int pageSize);
 
     Task<UomDto> CreateBaseUnitAsync(CreateBaseUomDto dto);

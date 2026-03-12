@@ -21,6 +21,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IProductLotRepository, ProductLotRepository>();
         services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
         services.AddScoped<IPurchaseOrderItemRepository, PurchaseOrderItemRepository>();
+        services.AddScoped<IScrapOrderRepository, ScrapOrderRepository>();
         services.AddScoped<IReorderingRuleRepository, ReorderingRuleRepository>();
         services.AddScoped<ISaleOrderRepository, SaleOrderRepository>();
         services.AddScoped<ISaleOrderItemRepository, SaleOrderItemRepository>();
@@ -44,6 +45,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IProductLotService, ProductLotService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddScoped<IPurchaseOrderItemService, PurchaseOrderItemService>();
+        services.AddScoped<IScrapOrderService, ScrapOrderService>();
         services.AddScoped<IReorderingRuleService, ReorderingRuleService>();
         services.AddScoped<ISaleOrderService, SaleOrderService>();
         services.AddScoped<ISaleOrderItemService, SaleOrderItemService>();

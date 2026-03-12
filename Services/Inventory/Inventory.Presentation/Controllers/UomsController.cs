@@ -7,6 +7,7 @@ namespace Inventory.Presentation.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class UomsController : ControllerBase
 {
     private readonly IUomService _uomService;
@@ -21,6 +22,13 @@ public class UomsController : ControllerBase
         [FromQuery] string? category = null, [FromQuery] bool? isBaseUnit = null, [FromQuery] string? search = null)
     {
         var result = await _uomService.GetPaginatedAsync(page, pageSize, category, isBaseUnit, search);
+        return Ok(result);
+    }
+
+    [HttpGet("all")]
+    public async Task<IActionResult> GetAllNoPaging()
+    {
+        var result = await _uomService.GetAllAsync();
         return Ok(result);
     }
 
