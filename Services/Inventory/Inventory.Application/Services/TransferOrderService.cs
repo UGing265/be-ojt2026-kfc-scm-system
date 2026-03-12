@@ -144,7 +144,7 @@ namespace Inventory.Application.Services
             // Tạo StockDocument liên kết
             var stockDoc = new StockDocument
             {
-                DocumentNo = $"SD/TR/{order.Id:D5}",
+                DocumentNo = $"SD/{order.Id:D5}",
                 DocumentType = "transfer_order",
                 ReferenceType = "transfer_order",
                 ReferenceId = order.Id,
@@ -161,15 +161,19 @@ namespace Inventory.Application.Services
             var createdOrder = await GetOrderWithItemsOrThrow(order.Id);
             foreach (var item in createdOrder.TransferOrderItems)
             {
+                var product = await _unitOfWork.Product.GetByIdAsync(item.ProductId);
+                var selectedLot = await SelectLotForTransaction(item.ProductId, dto.FromLocationId);
                 var transaction = new StockTransaction
                 {
                     DocumentId = stockDoc.Id,
                     ProductId = item.ProductId,
+                    UomId = product?.BaseUomId,
                     PlannedQty = item.RequestedQty,
                     ActualQty = 0,
                     ReservedQty = 0,
                     FromLocationId = dto.FromLocationId,
                     ToLocationId = dto.ToLocationId,
+                    LotId = selectedLot?.Id,
                     TransactionType = "transfer_order",
                     Status = StockPending,
                     CreatedAt = now,
@@ -217,6 +221,9 @@ namespace Inventory.Application.Services
 
             if (order.FromLocationId == order.ToLocationId)
                 throw new BadRequestException("FromLocation and ToLocation must be different.");
+
+            if (order.ToLocationId <= 0)
+                throw new BadRequestException("ToLocationId is required.");
 
             await _unitOfWork.TransferOrder.UpdateAsync(order);
 
@@ -288,6 +295,7 @@ namespace Inventory.Application.Services
             var stockDoc = await FindLinkedStockDocument(orderId);
             if (stockDoc != null)
             {
+                var selectedLot = await SelectLotForTransaction(dto.ProductId, order.FromLocationId);
                 var transaction = new StockTransaction
                 {
                     DocumentId = stockDoc.Id,
@@ -297,6 +305,7 @@ namespace Inventory.Application.Services
                     ReservedQty = 0,
                     FromLocationId = order.FromLocationId,
                     ToLocationId = order.ToLocationId,
+                    LotId = selectedLot?.Id,
                     TransactionType = "transfer_order",
                     Status = stockDoc.Status,
                     CreatedAt = DateTime.UtcNow
@@ -319,6 +328,10 @@ namespace Inventory.Application.Services
             if (item == null || item.TransferOrderId != orderId)
                 throw new NotFoundException("Transfer order item not found.");
 
+            var existingItems = await _unitOfWork.TransferOrderItem.GetByTransferOrderIdAsync(orderId);
+            if (existingItems.Any(i => i.Id != itemId && i.ProductId == dto.ProductId))
+                throw new BadRequestException($"Product {dto.ProductId} already exists in transfer order.");
+
             await ValidateProduct(dto.ProductId);
             if (dto.RequestedQty <= 0) throw new BadRequestException("RequestedQty must be greater than 0.");
 
@@ -333,8 +346,10 @@ namespace Inventory.Application.Services
                         .FirstOrDefault(t => t.ProductId == item.ProductId);
                     if (matchingTx != null)
                     {
+                        var selectedLot = await SelectLotForTransaction(dto.ProductId, order.FromLocationId);
                         matchingTx.ProductId = dto.ProductId;
                         matchingTx.PlannedQty = dto.RequestedQty;
+                        matchingTx.LotId = selectedLot?.Id;
                         await _unitOfWork.StockTransaction.UpdateAsync(matchingTx);
                     }
                 }
@@ -400,11 +415,11 @@ namespace Inventory.Application.Services
             foreach (var item in order.TransferOrderItems)
             {
                 var qty = item.RequestedQty ?? 0;
-                var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, order.FromLocationId, null);
-                var available = (inventory?.Quantity ?? 0) - (inventory?.ReservedQuantity ?? 0);
+                var inventories = await _unitOfWork.CurrentInventory.GetAvailableByProductLocationAsync(
+                    item.ProductId, order.FromLocationId);
+                var totalQty = inventories.Sum(x => x.Quantity ?? 0);
 
-                if (available < qty)
+                if (totalQty < qty)
                 {
                     isEnoughStock = false;
                     break;
@@ -418,8 +433,32 @@ namespace Inventory.Application.Services
             }
             else
             {
-                // Enough stock -> go to ready
+                // Enough stock -> go to ready + reserve inventory (split by lot)
+                foreach (var item in order.TransferOrderItems)
+                {
+                    var inventories = await GetOrderedInventoriesForLotSplit(
+                        item.ProductId, order.FromLocationId);
+
+                    var remaining = item.RequestedQty ?? 0;
+                    foreach (var inventory in inventories)
+                    {
+                        if (remaining <= 0) break;
+
+                        var available = (inventory.Quantity ?? 0) - (inventory.ReservedQuantity ?? 0);
+                        var take = Math.Min(available, remaining);
+                        if (take <= 0) continue;
+
+                        inventory.ReservedQuantity = (inventory.ReservedQuantity ?? 0) + take;
+                        await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+                        remaining -= take;
+                    }
+
+                    if (remaining > 0)
+                        throw new BadRequestException($"Insufficient stock for product {item.ProductId} while reserving.");
+                }
+
                 order.Status = Ready;
+                order.ConfirmedAt = DateTime.UtcNow;
             }
 
             await _unitOfWork.TransferOrder.UpdateAsync(order);
@@ -429,10 +468,29 @@ namespace Inventory.Application.Services
             return MapDetail(result, stockDoc.Id);
         }
 
+        private async Task<ProductLot?> SelectLotForTransaction(int productId, int fromLocationId)
+        {
+            if (fromLocationId <= 0) return null;
+
+            var inventories = await _unitOfWork.CurrentInventory.GetAvailableByProductLocationAsync(
+                productId, fromLocationId);
+
+            if (!inventories.Any()) return null;
+
+            var selectedInventory = inventories
+                .OrderBy(x => x.Lot?.ExpirationDate ?? DateTime.MaxValue)
+                .ThenBy(x => x.LotId)
+                .ThenByDescending(x => (x.Quantity ?? 0) - (x.ReservedQuantity ?? 0))
+                .FirstOrDefault();
+
+            return selectedInventory?.Lot;
+        }
+
         public async Task<TransferOrderDetailDto> MarkDoneAsync(int id)
         {
             var order = await GetOrderWithItemsOrThrow(id);
-            EnsureDraftOrReady(order.Status);
+            if (order.Status != Ready)
+                throw new BadRequestException("Transfer order must be ready before completing.");
 
             if (!order.TransferOrderItems.Any())
                 throw new BadRequestException("Transfer order must have at least one item.");
@@ -445,13 +503,16 @@ namespace Inventory.Application.Services
             if (docDetail == null)
                 throw new BadRequestException("Stock document details not found.");
 
+            if (!docDetail.FromLocationId.HasValue || !docDetail.ToLocationId.HasValue)
+                throw new BadRequestException("From and to locations are required before completing.");
+
             // Check available inventory at From Location
             foreach (var item in order.TransferOrderItems)
             {
                 var qty = item.RequestedQty ?? 0;
-                var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, order.FromLocationId, null);
-                var available = (inventory?.Quantity ?? 0) - (inventory?.ReservedQuantity ?? 0);
+                var inventories = await _unitOfWork.CurrentInventory.GetAvailableByProductLocationAsync(
+                    item.ProductId, order.FromLocationId);
+                var available = inventories.Sum(x => (x.Quantity ?? 0) - (x.ReservedQuantity ?? 0));
 
                 if (available < qty)
                     throw new BadRequestException($"Insufficient stock for product {item.ProductId}. Required {qty}, available {available}.");
@@ -459,20 +520,43 @@ namespace Inventory.Application.Services
 
             var now = DateTime.UtcNow;
 
+            // Trừ tồn kho dự trữ khi chuyển sang done (nếu đã reserve trước đó)
+            foreach (var item in order.TransferOrderItems)
+            {
+                var fromInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
+                    item.ProductId, order.FromLocationId, null);
+                if (fromInventory != null)
+                {
+                    fromInventory.ReservedQuantity = (fromInventory.ReservedQuantity ?? 0) - (item.RequestedQty ?? 0);
+                    if (fromInventory.ReservedQuantity < 0) fromInventory.ReservedQuantity = 0;
+                    await _unitOfWork.CurrentInventory.UpdateAsync(fromInventory);
+                }
+            }
+
             // Trừ kho From, cộng kho To
             foreach (var item in order.TransferOrderItems)
             {
                 var qty = item.RequestedQty ?? 0;
+                var inventories = await GetOrderedInventoriesForLotSplit(item.ProductId, order.FromLocationId);
 
-                // Trừ kho nguồn
-                var fromInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, order.FromLocationId, null);
-                if (fromInventory == null)
-                    throw new NotFoundException($"Inventory not found for product {item.ProductId} at from location.");
-                fromInventory.Quantity = (fromInventory.Quantity ?? 0) - qty;
-                await _unitOfWork.CurrentInventory.UpdateAsync(fromInventory);
+                var remaining = qty;
+                foreach (var fromInventory in inventories)
+                {
+                    if (remaining <= 0) break;
 
-                // Cộng kho đích
+                    var available = (fromInventory.Quantity ?? 0) - (fromInventory.ReservedQuantity ?? 0);
+                    var take = Math.Min(available, remaining);
+                    if (take <= 0) continue;
+
+                    fromInventory.Quantity = (fromInventory.Quantity ?? 0) - take;
+                    await _unitOfWork.CurrentInventory.UpdateAsync(fromInventory);
+                    remaining -= take;
+                }
+
+                if (remaining > 0)
+                    throw new BadRequestException($"Insufficient stock for product {item.ProductId} while completing.");
+
+                // Cộng kho đích (tổng theo sản phẩm, không theo lot)
                 var toInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
                     item.ProductId, order.ToLocationId, null);
                 if (toInventory == null)
@@ -521,6 +605,30 @@ namespace Inventory.Application.Services
             return MapDetail(result, stockDoc.Id);
         }
 
+        private async Task<List<CurrentInventory>> GetOrderedInventoriesForLotSplit(int productId, int fromLocationId)
+        {
+            var inventories = await _unitOfWork.CurrentInventory.GetAvailableByProductLocationAsync(
+                productId, fromLocationId);
+
+            return inventories
+                .OrderBy(x => x.Lot?.ExpirationDate ?? DateTime.MaxValue)
+                .ThenBy(x => x.LotId)
+                .ThenByDescending(x => (x.Quantity ?? 0) - (x.ReservedQuantity ?? 0))
+                .ToList();
+        }
+
+        private async Task<List<CurrentInventory>> GetOrderedReservedInventories(int productId, int fromLocationId)
+        {
+            var inventories = await _unitOfWork.CurrentInventory.GetReservedByProductLocationAsync(
+                productId, fromLocationId);
+
+            return inventories
+                .OrderBy(x => x.Lot?.ExpirationDate ?? DateTime.MaxValue)
+                .ThenBy(x => x.LotId)
+                .ThenByDescending(x => x.ReservedQuantity ?? 0)
+                .ToList();
+        }
+
         // ===== CANCEL (pending → cancelled) =====
 
         public async Task<TransferOrderDetailDto> CancelAsync(int id)
@@ -540,10 +648,36 @@ namespace Inventory.Application.Services
                 var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
                 if (docDetail != null)
                 {
+                    if (docDetail.FromLocationId.HasValue)
+                    {
+                        foreach (var item in order.TransferOrderItems)
+                        {
+                            var inventories = await GetOrderedReservedInventories(
+                                item.ProductId, docDetail.FromLocationId.Value);
+
+                            var remaining = item.RequestedQty ?? 0;
+                            foreach (var inventory in inventories)
+                            {
+                                if (remaining <= 0) break;
+
+                                var reserved = inventory.ReservedQuantity ?? 0;
+                                var take = Math.Min(reserved, remaining);
+                                if (take <= 0) continue;
+
+                                inventory.ReservedQuantity = reserved - take;
+                                await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+                                remaining -= take;
+                            }
+                        }
+                    }
+
+                    var now = DateTime.UtcNow;
                     docDetail.Status = Cancelled;
+                    docDetail.CompletedAt = now;
                     foreach (var t in docDetail.StockTransactions)
                     {
                         t.Status = Cancelled;
+                        t.CompletedAt = now;
                         await _unitOfWork.StockTransaction.UpdateAsync(t);
                     }
                     await _unitOfWork.StockDocument.UpdateAsync(docDetail);
