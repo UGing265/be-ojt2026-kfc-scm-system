@@ -4,6 +4,6 @@ namespace Inventory.Application.IServices
 {
     public interface IStockTransactionService
     {
-        Task<IEnumerable<StockTransactionDto>> GetAllAsync();
+        Task<IEnumerable<StockTransactionDto>> GetByDocumentIdAsync(int managerId, int documentId);
     }
 }
