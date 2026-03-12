@@ -355,11 +355,15 @@ namespace Inventory.Application.Services
             var stockDoc = await FindLinkedStockDocument(orderId);
             if (stockDoc != null)
             {
+                var product = await _unitOfWork.Product.GetByIdAsync(dto.ProductId);
                 var selectedLot = await SelectLotForTransaction(dto.ProductId, stockDoc.FromLocationId ?? 0);
+                var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
+                var existingTx = docDetail?.StockTransactions.FirstOrDefault();
                 var transaction = new StockTransaction
                 {
                     DocumentId = stockDoc.Id,
                     ProductId = dto.ProductId,
+                    UomId = product?.BaseUomId,
                     FromLocationId = stockDoc.FromLocationId,
                     ToLocationId = stockDoc.ToLocationId,
                     LotId = selectedLot?.Id,
@@ -368,7 +372,8 @@ namespace Inventory.Application.Services
                     ReservedQty = 0,
                     TransactionType = "sale_order",
                     Status = stockDoc.Status,
-                    CreatedAt = DateTime.UtcNow
+                    CreatedAt = DateTime.UtcNow,
+                    PlannedDate = existingTx?.PlannedDate ?? DateTime.UtcNow.Date
                 };
                 await _unitOfWork.StockTransaction.AddAsync(transaction);
             }
@@ -426,8 +431,10 @@ namespace Inventory.Application.Services
                         .FirstOrDefault(t => t.ProductId == item.ProductId);
                     if (matchingTx != null)
                     {
+                        var product = await _unitOfWork.Product.GetByIdAsync(dto.ProductId);
                         var selectedLot = await SelectLotForTransaction(dto.ProductId, docDetail.FromLocationId ?? 0);
                         matchingTx.ProductId = dto.ProductId;
+                        matchingTx.UomId = product?.BaseUomId;
                         matchingTx.PlannedQty = dto.OrderedQty;
                         matchingTx.ToLocationId = docDetail.ToLocationId;
                         matchingTx.LotId = selectedLot?.Id;
