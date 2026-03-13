@@ -11,6 +11,7 @@ namespace Inventory.Domain.Common.Constants
         Pending,
         Confirmed,
         Completed,
-        PartiallyReceived
+        PartiallyReceived,
+        Draft
     }
 }

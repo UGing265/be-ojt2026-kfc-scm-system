@@ -28,7 +28,7 @@ namespace Inventory.Infrastructure.Repositories
                 .ToListAsync();
         }
 
-        public async Task<(IEnumerable<Location> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null)
+        public async Task<(IEnumerable<Location> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null, bool? isParent = null, int? parentId = null, int? managerId = null)
         {
             var query = _context.Locations.AsQueryable();
             if (warehouseId.HasValue)
@@ -36,9 +36,29 @@ namespace Inventory.Infrastructure.Repositories
                 query = query.Where(l => l.WarehouseId == warehouseId.Value);
             }
 
+            if (managerId.HasValue)
+            {
+                var warehouseIdsByManager = _context.Warehouses
+                    .Where(w => w.ManagerId == managerId.Value)
+                    .Select(w => w.Id);
+                query = query.Where(l => l.WarehouseId != null && warehouseIdsByManager.Contains(l.WarehouseId.Value));
+            }
+
             if (isActive.HasValue)
             {
                 query = query.Where(l => l.IsActive == isActive.Value);
+            }
+
+            if (isParent.HasValue)
+            {
+                query = isParent.Value
+                    ? query.Where(l => l.ParentId == null)
+                    : query.Where(l => l.ParentId != null);
+            }
+
+            if (parentId.HasValue)
+            {
+                query = query.Where(l => l.ParentId == parentId.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(search))

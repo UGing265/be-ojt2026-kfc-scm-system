@@ -1,8 +1,7 @@
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 
 namespace Inventory.Infrastructure.Repositories
 {
@@ -15,9 +14,40 @@ namespace Inventory.Infrastructure.Repositories
             _context = context;
         }
 
-        public Task<IEnumerable<SaleOrderItem>> GetAllAsync()
+        public async Task<IEnumerable<SaleOrderItem>> GetAllAsync()
         {
-            throw new System.NotImplementedException();
+            return await _context.SaleOrderItems
+                .Include(x => x.Product)
+                .ToListAsync();
+        }
+
+        public async Task<IEnumerable<SaleOrderItem>> GetBySaleOrderIdAsync(int saleOrderId)
+        {
+            return await _context.SaleOrderItems
+                .Where(x => x.SaleOrderId == saleOrderId)
+                .ToListAsync();
+        }
+
+        public async Task<SaleOrderItem?> GetByIdAsync(int id)
+        {
+            return await _context.SaleOrderItems.FirstOrDefaultAsync(x => x.Id == id);
+        }
+
+        public async Task AddAsync(SaleOrderItem item)
+        {
+            await _context.SaleOrderItems.AddAsync(item);
+        }
+
+        public Task UpdateAsync(SaleOrderItem item)
+        {
+            _context.SaleOrderItems.Update(item);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAsync(SaleOrderItem item)
+        {
+            _context.SaleOrderItems.Remove(item);
+            return Task.CompletedTask;
         }
     }
 }

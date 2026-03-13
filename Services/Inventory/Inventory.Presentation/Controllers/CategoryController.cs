@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace Inventory.Presentation.Controllers
 {
     [ApiController]
-    [Route("api/categories")] 
+    [Route("api/categories")]
     [Authorize]
     public class CategoryController : ControllerBase
     {
@@ -31,7 +31,7 @@ namespace Inventory.Presentation.Controllers
             return Ok(result);
         }
 
-        [HttpGet("{id:int}/tree")] 
+        [HttpGet("{id:int}/tree")]
         public async Task<IActionResult> GetSubTree(int id)
         {
             var result = await _categoryService.GetSubTreeAsync(id);
@@ -63,7 +63,7 @@ namespace Inventory.Presentation.Controllers
         public async Task<IActionResult> UpdateName(int id, [FromBody] string name)
         {
             await _categoryService.UpdateNameAsync(id, name);
-            return NoContent(); 
+            return NoContent();
         }
 
         [HttpPatch("{id:int}/status")]

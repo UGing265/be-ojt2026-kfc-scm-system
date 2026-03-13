@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IRepositories;
@@ -17,4 +17,8 @@ public interface IPurchaseOrderRepository
     Task UpdateStatusAsync(int id, string status);
 
     Task AddAsync(CreatePurchaseOrderDto order);
+
+
+    Task<PurchaseOrder> CreatePurchaseOrder(PurchaseOrder order);
+    Task UpdatePurchaseOrder(PurchaseOrder po);
 }

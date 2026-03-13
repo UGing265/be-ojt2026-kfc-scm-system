@@ -1,8 +1,13 @@
 using Inventory.Domain.Entities;
 
-namespace Inventory.Application.IRepositories;
-
-public interface IInventoryAdjustmentRepository
+namespace Inventory.Application.IRepositories
 {
-    Task<IEnumerable<InventoryAdjustment>> GetAllAsync();
+    public interface IInventoryAdjustmentRepository
+    {
+        Task<IEnumerable<InventoryAdjustment>> GetAllAsync();
+        Task<InventoryAdjustment?> GetInventoryAdjustmentById(int id);
+        Task<InventoryAdjustment> AddInventoryAdjustment();
+        Task CompletedInventoryAdjustmentStatus(int id);
+        Task<IEnumerable<InventoryAdjustment>> GetAdjustmentsByLocationAsync(int locationId);
+    }
 }

@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
@@ -151,6 +151,23 @@ namespace Inventory.Infrastructure.Repositories
             purchaseOrderItem.Subtotal = purchaseOrderItem.OrderedQty * purchaseOrderItem.UnitPrice;
             _context.PurchaseOrderItems.Update(purchaseOrderItem);
         }
+        public async Task<PurchaseOrderItem> CreatePurchaseOrderItem(PurchaseOrderItem dto)
+        {          
+            await _context.PurchaseOrderItems.AddAsync(dto);
+            return dto;
+        }
 
+
+        public async Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductId(int purchaseOrderId, int productId)
+        {
+            return await _context.PurchaseOrderItems
+                .FirstOrDefaultAsync(x => x.PurchaseOrderId == purchaseOrderId && x.ProductId == productId);
+        }
+
+        public async Task UpdatePurchaseOrderItem(PurchaseOrderItem item)
+        {
+            _context.PurchaseOrderItems.Update(item);
+            await Task.CompletedTask;
+        }
     }
 }
