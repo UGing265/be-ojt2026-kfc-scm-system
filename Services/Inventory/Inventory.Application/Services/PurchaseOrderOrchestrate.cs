@@ -102,13 +102,14 @@ namespace Inventory.Application.Services
                     if (item.ExpirationDate == default)
                         throw new ArgumentException("ExpirationDate is required when creating new lot");
 
-                    lot = await _lotService.CreateProductLot(new ProductLot
+                    var newLot = await _lotService.CreateProductLot(new ProductLot
                     {
+                        ProductId = item.ProductId,
                         LotNumber = item.LotName,
                         ExpirationDate = item.ExpirationDate,
                     });
 
-                    item.LotId = lot.Id;
+                    item.LotId = newLot.Id;
                 }
 
                 var product = await _productService.GetByIdAsync(item.ProductId);
@@ -235,13 +236,14 @@ namespace Inventory.Application.Services
                     if (item.ExpirationDate == default)
                         throw new ArgumentException("ExpirationDate is required when creating new lot");
 
-                    lot = await _lotService.CreateProductLot(new ProductLot
+                    var newLot = await _lotService.CreateProductLot(new ProductLot
                     {
+                        ProductId = item.ProductId,
                         LotNumber = item.LotName,
                         ExpirationDate = item.ExpirationDate,
                     });
 
-                    item.LotId = lot.Id;
+                    item.LotId = newLot.Id;
                 }
 
 
