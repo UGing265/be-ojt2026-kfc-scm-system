@@ -13,7 +13,7 @@ namespace Authentication.Presentation.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[AllowAnonymous]
+[Authorize]
 public class AuthController : ControllerBase
 {
     private readonly IAuthenticationService _authService;
@@ -31,7 +31,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
-
+    [AllowAnonymous]
     [SwaggerOperation(Summary = "Login to the system")]
     [SwaggerResponse(200, "JWT Token returned successfully")]
     [SwaggerResponse(400, "Invalid request payload", typeof(ErrorResponse))]
@@ -88,7 +88,7 @@ public class AuthController : ControllerBase
             var phone = User.FindFirst("Phone")?.Value;
             var managerId = User.FindFirst("ManagerId")?.Value;
 
-            return Ok(new 
+            return Ok(new
             {
                 Id = userId,
                 Username = username,
@@ -137,6 +137,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("forgot-password")]
+    [AllowAnonymous]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
     {
         var validation = new ForgotPasswordValidation();
@@ -159,6 +160,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("reset-password/otp")]
+    [AllowAnonymous]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         var validation = new ResetPasswordValidation();
@@ -181,6 +183,8 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
+    [SwaggerOperation(Summary = "user register {required real email}")]
+    [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
         var validation = new RegisterValidation();
@@ -197,6 +201,63 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during registration attempt for {EmailOrUsername}", request.Email);
+            return StatusCode(500, new ErrorResponse { Message = ex.Message });
+        }
+    }
+
+
+    [HttpPost("send-verification-email")]
+    [AllowAnonymous]
+    [SwaggerOperation(Summary = "Resend email verification code")]
+    [SwaggerResponse(200, "Verification email sent")]
+    [SwaggerResponse(400, "Invalid request", typeof(ErrorResponse))]
+    public async Task<IActionResult> SendVerificationEmail([FromBody] SendVerificationEmailRequest request)
+    {
+        var validation = new SendVerificationEmailValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        try
+        {
+            await _authService.SendEmailVerificationAsync(request.Email);
+            return Ok(new { message = "Verification email sent. Please check your inbox." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending verification email to {Email}", request.Email);
+            return StatusCode(500, new ErrorResponse { Message = ex.Message });
+        }
+    }
+
+    [HttpPost("verify-email")]
+    [AllowAnonymous]
+    [SwaggerOperation(Summary = "Verify email address")]
+    [SwaggerResponse(200, "Email verified successfully", typeof(VerifyEmailResponse))]
+    [SwaggerResponse(400, "Invalid verification code", typeof(ErrorResponse))]
+    public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request)
+    {
+        var validation = new VerifyEmailValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        try
+        {
+            var result = await _authService.VerifyEmailAsync(request);
+            if (!result.Valid)
+            {
+                return BadRequest(new ErrorResponse { Message = result.Message });
+            }
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during email verification");
             return StatusCode(500, new ErrorResponse { Message = ex.Message });
         }
     }

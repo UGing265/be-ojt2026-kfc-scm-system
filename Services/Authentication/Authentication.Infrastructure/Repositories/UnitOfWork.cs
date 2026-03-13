@@ -22,6 +22,7 @@ namespace Authentication.Infrastructure.Repositories
         public IRoleRepository RoleRepository => new RoleRepository(_context);
 
         public IEmailRepository EmailRepository => new EmailRepository(_context);
+        public IEmailVerificationRepository EmailVerificationRepository => new EmailVerificationRepository(_context);
 
         public async Task<int> SaveChangesAsync()
         {
