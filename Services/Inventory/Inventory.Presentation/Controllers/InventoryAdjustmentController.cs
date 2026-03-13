@@ -1,4 +1,5 @@
 ﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;

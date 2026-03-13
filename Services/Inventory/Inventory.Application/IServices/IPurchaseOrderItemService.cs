@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IServices;
