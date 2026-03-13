@@ -11,4 +11,4 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<HasPermission
         throw new NotImplementedException();
     }
 }
-    
+

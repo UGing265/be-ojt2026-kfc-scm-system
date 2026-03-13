@@ -1,16 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+namespace Inventory.Domain.Common.Constants;
 
-namespace Inventory.Domain.Common.Constants
+public enum StockDocumentStatus
 {
-    public enum StockDocumentStatus
-    {
-        Pending,
-        Completed,
-        Draft,
-        Confirmed
-    }
+    Pending,
+    Done,
+    Cancelled,
+    Completed,
+    Draft,
+    Confirmed
 }

@@ -5,6 +5,12 @@ namespace Inventory.Application.IServices
 {
     public interface IStockDocumentService
     {
+        // Delivery/Transfer methods (HEAD)
+        Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(int managerId, string? status, string? documentType, int page = 1, int pageSize = 5);
+        Task<StockDocumentDetailDto> GetStockDocumentByIdAsync(int managerId, int id);
+        Task<StockDocumentStatusCountDto> GetStatusCountAsync(int managerId, string? documentType);
+
+        // Adjustment/Purchase methods (origin/dev)
         Task<StockDocument> CreateStockDocument(CreateStockDocumentDto dto);
         Task CompleteStockDocument(int id, string origin);
         Task<StockDocument> GetStockDocumentById(int id);

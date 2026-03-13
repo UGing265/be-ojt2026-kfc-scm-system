@@ -1,5 +1,6 @@
 using FluentValidation;
 using Inventory.Application.DTOs;
+using Inventory.Application.Validations;
 
 namespace Inventory.Application.Validations.Product;
 
@@ -8,28 +9,28 @@ public class CreateProductDtoValidator : AbstractValidator<CreateProductDto>
     public CreateProductDtoValidator()
     {
         RuleFor(x => x.Name)
-            .NotEmpty().WithMessage(ProductValidationRules.NameRequired)
-            .MaximumLength(ProductValidationRules.MaxTextLength).WithMessage(ProductValidationRules.NameMaxLength);
+            .NotEmpty().WithMessage(ValidationRules.NameRequired)
+            .MaximumLength(ValidationRules.MaxTextLength).WithMessage(ValidationRules.NameMaxLength);
 
         RuleFor(x => x.Code)
-            .NotEmpty().WithMessage(ProductValidationRules.CodeRequired)
-            .MaximumLength(ProductValidationRules.MaxTextLength).WithMessage(ProductValidationRules.CodeMaxLength);
+            .NotEmpty().WithMessage(ValidationRules.CodeRequired)
+            .MaximumLength(ValidationRules.MaxTextLength).WithMessage(ValidationRules.CodeMaxLength);
 
         RuleFor(x => x.ProductType)
-            .MaximumLength(ProductValidationRules.MaxTextLength)
+            .MaximumLength(ValidationRules.MaxTextLength)
             .When(x => !string.IsNullOrWhiteSpace(x.ProductType))
-            .WithMessage(ProductValidationRules.ProductTypeMaxLength);
+            .WithMessage(ValidationRules.ProductTypeMaxLength);
 
         RuleFor(x => x.BaseUomId)
-            .GreaterThan(0).WithMessage(ProductValidationRules.BaseUomInvalid);
+            .GreaterThan(0).WithMessage(ValidationRules.BaseUomInvalid);
 
         RuleFor(x => x.PurchaseUomId)
             .Must(v => !v.HasValue || v.Value > 0)
-            .WithMessage(ProductValidationRules.PurchaseUomInvalid);
+            .WithMessage(ValidationRules.PurchaseUomInvalid);
 
         RuleFor(x => x.CategoryId)
             .Must(v => !v.HasValue || v.Value > 0)
-            .WithMessage(ProductValidationRules.CategoryInvalid);
+            .WithMessage(ValidationRules.CategoryInvalid);
 
         RuleFor(x => x.SalePrice)
             .MoneyRule();

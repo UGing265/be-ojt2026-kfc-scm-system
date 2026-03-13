@@ -2,6 +2,7 @@ using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
+using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.Services;
@@ -132,7 +133,7 @@ public class ProductService : IProductService
             CategoryId = dto.CategoryId,
             SalePrice = dto.SalePrice,
             StockPrice = dto.StockPrice,
-            IsActive = true,
+            IsActive = ToIsActive(ProductStatus.Active),
             CreatedAt = DateTime.UtcNow
         };
 
@@ -211,10 +212,10 @@ public class ProductService : IProductService
         if (product == null)
             throw new NotFoundException($"Product with ID {id} was not found.");
 
-        if (product.IsActive == false)
+        if (product.IsActive == ToIsActive(ProductStatus.Archived))
             throw new BadRequestException($"Product with ID {id} is already archived.");
 
-        product.IsActive = false;
+        product.IsActive = ToIsActive(ProductStatus.Archived);
         product.UpdatedAt = DateTime.UtcNow;
 
         _unitOfWork.Product.Update(product);
@@ -227,10 +228,10 @@ public class ProductService : IProductService
         if (product == null)
             throw new NotFoundException($"Product with ID {id} was not found.");
 
-        if (product.IsActive == true)
+        if (product.IsActive == ToIsActive(ProductStatus.Active))
             throw new BadRequestException($"Product with ID {id} is already active.");
 
-        product.IsActive = true;
+        product.IsActive = ToIsActive(ProductStatus.Active);
         product.UpdatedAt = DateTime.UtcNow;
 
         _unitOfWork.Product.Update(product);
@@ -320,5 +321,10 @@ public class ProductService : IProductService
             CreatedAt = p.CreatedAt,
             UpdatedAt = p.UpdatedAt
         };
+    }
+
+    private static bool ToIsActive(ProductStatus status)
+    {
+        return status == ProductStatus.Active;
     }
 }

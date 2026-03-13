@@ -90,4 +90,9 @@ public class CustomerRepository : ICustomerRepository
         _context.Customers.Update(request);
          return await Task.FromResult(request);
     }
+
+    public async Task<Customer?> GetByIdAsync(int id)
+    {
+        return await _context.Customers.FirstOrDefaultAsync(x => x.Id == id);
+    }
 }
