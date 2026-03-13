@@ -21,12 +21,17 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.Warehouses.ToListAsync();
         }
 
-        public async Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null, string? search = null)
+        public async Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null, string? search = null, int? managerId = null)
         {
             var query = _context.Warehouses.AsQueryable();
             if (isActive.HasValue)
             {
                 query = query.Where(w => w.IsActive == isActive.Value);
+            }
+
+            if (managerId.HasValue)
+            {
+                query = query.Where(w => w.ManagerId == managerId.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -56,6 +61,13 @@ namespace Inventory.Infrastructure.Repositories
         {
             return await _context.Warehouses
                 .FirstOrDefaultAsync(w => w.WarehouseCode.ToLower() == warehouseCode.ToLower());
+        }
+
+        public async Task<IEnumerable<Warehouse>> GetByManagerIdAsync(int managerId)
+        {
+            return await _context.Warehouses
+                .Where(w => w.ManagerId == managerId)
+                .ToListAsync();
         }
 
         public Task UpdateAsync(Warehouse warehouse)

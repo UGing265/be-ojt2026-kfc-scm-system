@@ -18,6 +18,9 @@ namespace Authentication.Application.DTOs.Login
         public string? Phone { get; set; }
 
         public string? Role { get; set; }
+
         public int? ManagerId { get; set; }
+
+        public bool? IsActiveMail { get; set; }
     }
 }

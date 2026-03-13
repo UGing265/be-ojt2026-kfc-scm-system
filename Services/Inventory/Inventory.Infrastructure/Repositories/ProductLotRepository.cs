@@ -1,23 +1,100 @@
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 
-namespace Inventory.Infrastructure.Repositories
+namespace Inventory.Infrastructure.Repositories;
+
+public class ProductLotRepository : IProductLotRepository
 {
-    public class ProductLotRepository : IProductLotRepository
+    private readonly InventoryDbContext _context;
+
+    public ProductLotRepository(InventoryDbContext context)
     {
-        private readonly InventoryDbContext _context;
+        _context = context;
+    }
 
-        public ProductLotRepository(InventoryDbContext context)
+    public async Task<IEnumerable<ProductLot>> GetAllAsync()
+    {
+        return await _context.ProductLots
+            .Include(pl => pl.Product)
+            .OrderBy(pl => pl.Id)
+            .ToListAsync();
+    }
+
+    public async Task<(IEnumerable<ProductLot> Items, int TotalCount)> GetPaginatedAsync(
+        int pageIndex,
+        int pageSize,
+        string? lotNumber = null,
+        DateTime? expirationDateFrom = null,
+        DateTime? expirationDateTo = null)
+    {
+        var query = _context.ProductLots
+            .Include(pl => pl.Product)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(lotNumber))
         {
-            _context = context;
+            var term = lotNumber.Trim().ToLower();
+            query = query.Where(pl => pl.LotNumber != null && pl.LotNumber.ToLower().Contains(term));
         }
 
-        public Task<IEnumerable<ProductLot>> GetAllAsync()
-        {
-            throw new System.NotImplementedException();
-        }
+        if (expirationDateFrom.HasValue)
+            query = query.Where(pl => pl.ExpirationDate >= expirationDateFrom.Value);
+
+        if (expirationDateTo.HasValue)
+            query = query.Where(pl => pl.ExpirationDate <= expirationDateTo.Value);
+
+        var totalCount = await query.CountAsync();
+        var items = await query
+            .OrderBy(pl => pl.Id)
+            .Skip((pageIndex - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return (items, totalCount);
+    }
+
+    public async Task<ProductLot?> GetByIdAsync(int id)
+    {
+        return await _context.ProductLots
+            .Include(pl => pl.Product)
+            .FirstOrDefaultAsync(pl => pl.Id == id);
+    }
+
+    public async Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId)
+    {
+        return await _context.ProductLots
+            .FirstOrDefaultAsync(pl => pl.ProductId == productId && pl.Id == lotId);
+    }
+
+    public async Task<ProductLot> CreateProductLot(ProductLot productLot)
+    {
+        await _context.ProductLots.AddAsync(productLot);
+        return productLot;
+    }
+
+    public Task UpdateAsync(ProductLot productLot)
+    {
+        _context.ProductLots.Update(productLot);
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(ProductLot productLot)
+    {
+        _context.ProductLots.Remove(productLot);
+        return Task.CompletedTask;
+    }
+
+    public async Task<bool> IsLotReferencedAsync(int lotId)
+    {
+        var inCurrentInventory = await _context.CurrentInventories.AnyAsync(c => c.LotId == lotId);
+        if (inCurrentInventory) return true;
+        var inScrapOrderItems = await _context.ScrapOrderItems.AnyAsync(s => s.LotId == lotId);
+        if (inScrapOrderItems) return true;
+        var inAdjustmentItems = await _context.InventoryAdjustmentItems.AnyAsync(a => a.LotId == lotId);
+        if (inAdjustmentItems) return true;
+        var inStockTransactions = await _context.StockTransactions.AnyAsync(t => t.LotId == lotId);
+        return inStockTransactions;
     }
 }

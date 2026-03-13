@@ -6,11 +6,13 @@ public interface IWarehouseRepository
 {
     Task<IEnumerable<Warehouse>> GetAllAsync();
 
-    Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null, string? search = null);
+    Task<(IEnumerable<Warehouse> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, bool? isActive = null, string? search = null, int? managerId = null);
 
     Task<Warehouse?> GetByIdAsync(int id);
 
     Task<Warehouse?> GetByCodeAsync(string warehouseCode);
+
+    Task<IEnumerable<Warehouse>> GetByManagerIdAsync(int managerId);
 
     Task UpdateAsync(Warehouse warehouse);
 

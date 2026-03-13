@@ -100,5 +100,12 @@ namespace Authentication.Infrastructure.Repositories
                 .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
+
+        public async Task<User?> CheckIfEmailRealAsync(bool email)
+        {
+            return await _context.Users
+                .Where(u => u.isActiveMail == true)
+                .FirstOrDefaultAsync();
+        }
     }
 }

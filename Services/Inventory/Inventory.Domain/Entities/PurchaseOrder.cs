@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
@@ -17,8 +17,13 @@ public partial class PurchaseOrder
     public DateTime? ConfirmedAt { get; set; }
 
     public DateTime? CompletedAt { get; set; }
+
+    public int? ToLocationId { get; set; }
+
     [JsonIgnore]
     public virtual ICollection<PurchaseOrderItem> PurchaseOrderItems { get; set; } = new List<PurchaseOrderItem>();
 
     public virtual Supplier Supplier { get; set; } = null!;
+
+    public virtual Location? ToLocation { get; set; }
 }

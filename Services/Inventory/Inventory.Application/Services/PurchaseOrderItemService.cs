@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
@@ -129,6 +129,35 @@ namespace Inventory.Application.Services
             if (unitPrice < 0) throw new ArgumentException("UnitPrice cannot be negative.");
 
             await _unitOfWork.PurchaseOrderItem.UpdateUnitPrice(id, unitPrice);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+
+        //
+
+        public async Task<PurchaseOrderItem> CreatePurchaseOrderItem(PurchaseOrderItem dto)
+        {
+            if (dto == null) throw new ArgumentNullException(nameof(dto));
+            if (dto.PurchaseOrderId == null || dto.PurchaseOrderId <= 0) throw new ArgumentException("Invalid PurchaseOrderId");
+            if (dto.ProductId == null || dto.ProductId <= 0) throw new ArgumentException("Invalid ProductId");
+
+            await _unitOfWork.PurchaseOrderItem.CreatePurchaseOrderItem(dto);
+            await _unitOfWork.SaveChangesAsync();
+            return dto;
+        }
+        public async Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductId(int purchaseOrderId, int productId)
+        {
+            if (purchaseOrderId <= 0) throw new ArgumentException("Invalid purchase order id");
+            if (productId <= 0) throw new ArgumentException("Invalid product id");
+
+            return await _unitOfWork.PurchaseOrderItem.GetByPurchaseOrderIdAndProductId(purchaseOrderId, productId);
+        }
+
+        public async Task UpdatePurchaseOrderItem(PurchaseOrderItem item)
+        {
+            if (item == null) throw new ArgumentNullException(nameof(item));
+
+            await _unitOfWork.PurchaseOrderItem.UpdatePurchaseOrderItem(item);
             await _unitOfWork.SaveChangesAsync();
         }
     }

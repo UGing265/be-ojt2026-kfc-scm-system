@@ -25,8 +25,10 @@ public class WarehouseConfiguration : IEntityTypeConfiguration<Warehouse>
         entity.Property(e => e.Email)
             .HasMaxLength(255)
             .HasColumnName("email");
-        entity.Property(e => e.IsActive).HasColumnName("is_active");
-        entity.Property(e => e.ManagerId).HasColumnName("manager_id");
+        entity.Property(e => e.IsActive)
+            .HasColumnName("is_active");
+        entity.Property(e => e.ManagerId)
+            .HasColumnName("manager_id");
         entity.Property(e => e.Name)
             .HasMaxLength(255)
             .HasColumnName("name");

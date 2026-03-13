@@ -12,7 +12,8 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
 
         entity.ToTable("customers");
 
-        entity.Property(e => e.Id).HasColumnName("id");
+        entity.Property(e => e.Id)
+            .HasColumnName("id");
         entity.Property(e => e.CustomerName)
             .IsRequired()
             .HasMaxLength(255)
@@ -29,7 +30,9 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         entity.Property(e => e.IsActive)
             .HasDefaultValue(true)
             .HasColumnName("is_active");
-        entity.Property(e => e.CreatedAt).HasColumnName("created_at");
-        entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+        entity.Property(e => e.CreatedAt)
+            .HasColumnName("created_at");
+        entity.Property(e => e.UpdatedAt)
+            .HasColumnName("updated_at");
     }
 }

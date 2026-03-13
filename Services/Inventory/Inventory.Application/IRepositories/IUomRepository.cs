@@ -12,8 +12,6 @@ public interface IUomRepository
 
     Task<Uom?> GetBaseUnitByCategoryAsync(string category);
 
-    Task<IEnumerable<Uom>> GetByCategoryAsync(string category);
-
     Task<(IEnumerable<Uom> Items, int TotalCount)> GetPaginatedByCategoryAsync(string category, int page, int pageSize);
 
     Task AddAsync(Uom uom);

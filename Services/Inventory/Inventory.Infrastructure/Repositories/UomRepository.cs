@@ -60,15 +60,6 @@ public class UomRepository : IUomRepository
             .FirstOrDefaultAsync(u => u.Category == category && u.IsBaseUnit == true);
     }
 
-    public async Task<IEnumerable<Uom>> GetByCategoryAsync(string category)
-    {
-        return await _context.Uoms
-            .Where(u => u.Category == category)
-            .OrderBy(u => u.IsBaseUnit == true ? 0 : 1)
-            .ThenBy(u => u.Id)
-            .ToListAsync();
-    }
-
     public async Task<(IEnumerable<Uom> Items, int TotalCount)> GetPaginatedByCategoryAsync(string category, int page, int pageSize)
     {
         var query = _context.Uoms

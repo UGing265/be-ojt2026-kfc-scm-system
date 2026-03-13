@@ -20,10 +20,16 @@ public class PurchaseOrderConfiguration : IEntityTypeConfiguration<PurchaseOrder
             .HasMaxLength(255)
             .HasColumnName("status");
         entity.Property(e => e.SupplierId).HasColumnName("supplier_id");
+        entity.Property(e => e.ToLocationId).HasColumnName("to_location_id");
 
         entity.HasOne(d => d.Supplier).WithMany(p => p.PurchaseOrders)
             .HasForeignKey(d => d.SupplierId)
             .OnDelete(DeleteBehavior.ClientSetNull)
             .HasConstraintName("FK__purchase___suppl__7F2BE32F");
+
+        entity.HasOne(d => d.ToLocation).WithMany()
+            .HasForeignKey(d => d.ToLocationId)
+            .OnDelete(DeleteBehavior.ClientSetNull)
+            .HasConstraintName("FK_purchase_orders_to_location");
     }
 }

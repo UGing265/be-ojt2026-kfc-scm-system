@@ -14,5 +14,7 @@ namespace Authentication.Application.IServices
         Task<VerifyOtpResponse> VerifyOtpAsync(VerifyOtpRequest request);
         Task ResetPasswordAsync(ResetPasswordRequest request);
         Task<RegisterResponse> RegisterAsync(RegisterRequest request);
+        Task SendEmailVerificationAsync(string email);
+        Task<VerifyEmailResponse> VerifyEmailAsync(VerifyEmailRequest request);
     }
 }

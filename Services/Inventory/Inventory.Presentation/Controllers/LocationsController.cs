@@ -2,7 +2,6 @@ using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.Presentation.Controllers;
 
@@ -22,14 +21,26 @@ public class LocationsController : ControllerBase
     public async Task<IActionResult> Create([FromBody] CreateLocationDto dto)
     {
         var location = await _locationService.CreateAsync(dto);
-        return StatusCode(201, location);
+        return StatusCode(201, new
+        {
+            message = "Location created successfully.",
+            location
+        });
     }
 
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
-        [FromQuery] int? warehouseId = null, [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
+        [FromQuery] int? warehouseId = null, [FromQuery] bool? isActive = null, [FromQuery] string? search = null,
+        [FromQuery] bool? isParent = null, [FromQuery] int? parentId = null, [FromQuery] int? managerId = null)
     {
-        var result = await _locationService.GetPaginatedAsync(page, pageSize, warehouseId, isActive, search);
+        var result = await _locationService.GetPaginatedAsync(page, pageSize, warehouseId, isActive, search, isParent, parentId, managerId);
+        return Ok(result);
+    }
+
+    [HttpGet("all")]
+    public async Task<IActionResult> GetAllNoPaging()
+    {
+        var result = await _locationService.GetAllAsync();
         return Ok(result);
     }
 
