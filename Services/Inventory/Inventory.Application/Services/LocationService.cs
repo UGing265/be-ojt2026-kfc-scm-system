@@ -60,6 +60,11 @@ namespace Inventory.Application.Services
                     throw new NotFoundException($"The parent location with ID {dto.ParentId.Value} was not found.");
                 }
 
+                if (parent.IsActive != true)
+                {
+                    throw new BadRequestException("Cannot use an inactive location as parent. Please activate the parent location first.");
+                }
+
                 if (parent.WarehouseId != dto.WarehouseId)
                 {
                     throw new BadRequestException("Parent location must belong to the same warehouse.");
@@ -98,22 +103,6 @@ namespace Inventory.Application.Services
             };
         }
 
-        public async Task CreateDefaultLocations(Warehouse warehouse)
-        {
-            var code = warehouse.WarehouseCode?.Trim() ?? string.Empty;
-
-            var defaultLocations = new[]
-            {
-                new Location { Name = $"{code}/Stock",   Type = "Stock",   IsActive = true, Warehouse = warehouse },
-                new Location { Name = $"{code}/Input",   Type = "Input",   IsActive = true, Warehouse = warehouse },
-                new Location { Name = $"{code}/Output",  Type = "Output",  IsActive = true, Warehouse = warehouse },
-                new Location { Name = $"{code}/Packing", Type = "Packing", IsActive = true, Warehouse = warehouse }
-            };
-
-            await _unitOfWork.Location.AddRangeAsync(defaultLocations);
-            await _unitOfWork.SaveChangesAsync();
-        }
-
         public async Task<IEnumerable<LocationDto>> GetAllAsync()
         {
             var locations = await _unitOfWork.Location.GetAllAsync();
@@ -148,12 +137,16 @@ namespace Inventory.Application.Services
             });
         }
 
-        public async Task<PagedResultDto<LocationDto>> GetPaginatedAsync(int page, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null)
+        public async Task<PagedResultDto<LocationDto>> GetPaginatedAsync(int page, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null, bool? isParent = null, int? parentId = null, int? managerId = null)
         {
             if (page < 1)
                 throw new BadRequestException("Page must be greater than 0.");
             if (pageSize < 1 || pageSize > 100)
                 throw new BadRequestException("PageSize must be between 1 and 100.");
+            if (parentId.HasValue && parentId.Value < 1)
+                throw new BadRequestException("ParentId must be greater than 0 when provided.");
+            if (managerId.HasValue && managerId.Value < 1)
+                throw new BadRequestException("ManagerId must be greater than 0 when provided.");
 
             if (warehouseId.HasValue)
             {
@@ -164,7 +157,7 @@ namespace Inventory.Application.Services
                 }
             }
 
-            var (items, totalCount) = await _unitOfWork.Location.GetPaginatedAsync(page, pageSize, warehouseId, isActive, search);
+            var (items, totalCount) = await _unitOfWork.Location.GetPaginatedAsync(page, pageSize, warehouseId, isActive, search, isParent, parentId, managerId);
             var data = items.Select(l => new LocationDto
             {
                 Id = l.Id,
@@ -187,38 +180,6 @@ namespace Inventory.Application.Services
                 HasNext = page < totalPages,
                 HasPrevious = page > 1 && totalCount > 0
             };
-        }
-
-        public async Task<IEnumerable<LocationDto>> GetActivesAsync()
-        {
-            var locations = await _unitOfWork.Location.GetAllAsync();
-            var filtered = locations.Where(l => l.IsActive == true);
-
-            return filtered.Select(l => new LocationDto
-            {
-                Id = l.Id,
-                Name = l.Name,
-                Type = l.Type,
-                ParentId = l.ParentId,
-                WarehouseId = l.WarehouseId,
-                IsActive = l.IsActive ?? false
-            });
-        }
-
-        public async Task<IEnumerable<LocationDto>> GetInactivesAsync()
-        {
-            var locations = await _unitOfWork.Location.GetAllAsync();
-            var filtered = locations.Where(l => l.IsActive != true);
-
-            return filtered.Select(l => new LocationDto
-            {
-                Id = l.Id,
-                Name = l.Name,
-                Type = l.Type,
-                ParentId = l.ParentId,
-                WarehouseId = l.WarehouseId,
-                IsActive = l.IsActive ?? false
-            });
         }
 
         public async Task<LocationDto?> GetByIdAsync(int id)

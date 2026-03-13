@@ -4,5 +4,8 @@ public enum StockDocumentStatus
 {
     Pending,
     Done,
-    Cancelled
+    Cancelled,
+    Completed,
+    Draft,
+    Confirmed
 }

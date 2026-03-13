@@ -17,5 +17,8 @@ namespace Inventory.Application.IServices
 
         Task UpdateSupplierAsync(int id, int supplierId);
         Task UpdateStatusAsync(int id, string status);
+
+        Task<PurchaseOrder> CreatePurchaseOrder(PurchaseOrder order);
+        Task UpdatePurchaseOrder(PurchaseOrder po);
     }
 }

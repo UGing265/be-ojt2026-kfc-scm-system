@@ -2,7 +2,6 @@ using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.Presentation.Controllers;
 
@@ -20,9 +19,16 @@ public class WarehousesController : ControllerBase
 
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
-        [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
+        [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? managerId = null)
     {
-        var result = await _warehouseService.GetPaginatedAsync(page, pageSize, isActive, search);
+        var result = await _warehouseService.GetPaginatedAsync(page, pageSize, isActive, search, managerId);
+        return Ok(result);
+    }
+
+    [HttpGet("all")]
+    public async Task<IActionResult> GetAllNoPaging()
+    {
+        var result = await _warehouseService.GetAllAsync();
         return Ok(result);
     }
 
@@ -38,35 +44,14 @@ public class WarehousesController : ControllerBase
         return Ok(warehouse);
     }
 
-    [HttpPost("create-only")]
-    public async Task<IActionResult> CreateWithoutDefaultLocations([FromBody] CreateWarehouseDto dto)
-    {
-        var warehouse = await _warehouseService.CreateWithoutDefaultLocationsAsync(dto);
-        return StatusCode(201, new
-        {
-            message = "Warehouse created successfully without default locations.",
-            warehouse
-        });
-    }
-
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateWarehouseDto dto)
     {
-        await _warehouseService.CreateAsync(dto);
-        var code = dto.WarehouseCode?.Trim() ?? string.Empty;
-        var createdLocations = new[]
-        {
-            $"{code}/Stock",
-            $"{code}/Input",
-            $"{code}/Output",
-            $"{code}/Packing"
-        };
-
+        var warehouse = await _warehouseService.CreateAsync(dto);
         return StatusCode(201, new
         {
-            message = "Warehouse created successfully with default locations.",
-            warehouse = dto,
-            defaultLocations = createdLocations
+            message = "Warehouse created successfully.",
+            warehouse
         });
     }
 

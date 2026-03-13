@@ -19,5 +19,16 @@ namespace Inventory.Infrastructure.Repositories
         {
             throw new System.NotImplementedException();
         }
+
+        public async Task<Supplier?> GetSupplierById(int id)
+        {
+            return await _context.Suppliers.FindAsync(id);
+        }
+
+        public async Task<Supplier> CreateSupplier(Supplier supplier)
+        {
+            await _context.Suppliers.AddAsync(supplier);
+            return supplier;
+        }
     }
 }

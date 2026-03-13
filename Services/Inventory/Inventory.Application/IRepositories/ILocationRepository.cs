@@ -8,7 +8,7 @@ public interface ILocationRepository
 
     Task<IEnumerable<Location>> GetByWarehouseIdAsync(int warehouseId);
 
-    Task<(IEnumerable<Location> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null);
+    Task<(IEnumerable<Location> Items, int TotalCount)> GetPaginatedAsync(int pageIndex, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null, bool? isParent = null, int? parentId = null, int? managerId = null);
 
     Task<Location?> GetByIdAsync(int id);
 

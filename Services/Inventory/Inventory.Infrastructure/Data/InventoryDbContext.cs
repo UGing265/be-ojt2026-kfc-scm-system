@@ -36,6 +36,10 @@ public class InventoryDbContext : DbContext
 
     public virtual DbSet<ReorderingRule> ReorderingRules { get; set; }
 
+    public virtual DbSet<ScrapOrder> ScrapOrders { get; set; }
+
+    public virtual DbSet<ScrapOrderItem> ScrapOrderItems { get; set; }
+
     public virtual DbSet<SaleOrder> SaleOrders { get; set; }
 
     public virtual DbSet<SaleOrderItem> SaleOrderItems { get; set; }

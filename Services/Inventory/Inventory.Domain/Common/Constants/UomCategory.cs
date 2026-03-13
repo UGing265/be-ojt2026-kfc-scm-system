@@ -8,5 +8,7 @@ public enum UomCategory
 {
     Count,
     Weight,
-    Volume
+    Volume,
+    Length,
+    Area
 }
