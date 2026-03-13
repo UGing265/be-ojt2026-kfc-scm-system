@@ -1,8 +1,8 @@
-﻿using Inventory.Application.DTOs;
-using Inventory.Application.IServices;
+﻿using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Inventory.Application.DTOs.PurchaseOrder;
 
 namespace Inventory.Presentation.Controllers
 {

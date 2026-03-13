@@ -1,4 +1,5 @@
 using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
@@ -71,7 +72,7 @@ namespace Inventory.Application.Services
                     CreatedAt = DateTime.UtcNow,
                     ConfirmedAt = null,
                     CompletedAt = null,
-                    ToLocationId = input.ToLocationId
+                    ToLocationId = input.ToLocationId   
                 });
 
                 var countPo = (await _stockDocumentService.GetAllAsync()).Count();

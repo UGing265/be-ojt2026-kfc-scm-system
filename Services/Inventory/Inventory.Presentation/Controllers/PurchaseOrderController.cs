@@ -1,15 +1,15 @@
-﻿using Inventory.Application.DTOs;
-using Inventory.Application.IServices;
+﻿using Inventory.Application.IServices;
 using Inventory.Application.Services;
 using Inventory.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Inventory.Application.DTOs.PurchaseOrder;
 
 namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    //[Authorize]
     public class PurchaseOrdersController : ControllerBase
     {
         private readonly IPurchaseOrderService _purchaseOrderService;

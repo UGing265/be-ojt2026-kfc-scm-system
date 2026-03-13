@@ -6,7 +6,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
-namespace Inventory.Application.DTOs
+namespace Inventory.Application.DTOs.PurchaseOrder
 {
     public class CreatePurchaseOrderItemDto
     {

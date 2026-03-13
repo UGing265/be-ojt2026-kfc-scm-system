@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs;
+﻿using Inventory.Application.DTOs.PurchaseOrder;
 using System;
 using System.Collections.Generic;
 using System.Linq;
