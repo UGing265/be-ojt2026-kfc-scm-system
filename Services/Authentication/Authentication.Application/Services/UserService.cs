@@ -1,15 +1,10 @@
-using Authentication.Application.DTOs.User;
 using Authentication.Application.DTOs.Common;
+using Authentication.Application.DTOs.User;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
-using Authentication.Application.Validations.User;
+using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
 using Microsoft.Extensions.Logging;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace Authentication.Application.Services
 {
@@ -33,20 +28,13 @@ namespace Authentication.Application.Services
         }
         public async Task<CreateUserResponse> CreateUserAsync(CreateUserRequest request)
         {
-            var validation = new CreateUserValidation();
-            var validationResult = validation.Validate(request);
-            if (!validationResult.IsValid)
-            {
-                var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-                throw new ArgumentException($"Validation failed: {errors}");
-            }
             // Check if email already exists
             var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
             if (existingEmail != null)
             {
                 throw new InvalidOperationException($"Email/Username already exists");
             }
-            
+
             // Check if username already exists
             var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
             if (existingUsername != null)
@@ -54,16 +42,22 @@ namespace Authentication.Application.Services
                 throw new InvalidOperationException($"Email/Username already exists");
             }
 
-            var user =new User
+            var roleName = RegisterRole.Guest.ToString();
+            var roleId = _unitOfWork.RoleRepository.GetRoleByNameAsync(roleName);
+
+            var status = UserStatus.Active.ToString();
+
+            var user = new User
             {
                 Username = request.Username,
                 Email = request.Email,
                 PasswordHash = _passwordHasher.HashPassword(request.Password),
                 Fullname = request.Fullname,
                 Phone = request.Phone,
-                RoleId =  8,
-                Status = "Active",
-                CreatedAt = DateTime.UtcNow
+                RoleId = roleId.Id,
+                Status = status,
+                CreatedAt = DateTime.UtcNow,
+                ManagerId = null
             };
 
             //save using repository
@@ -87,23 +81,13 @@ namespace Authentication.Application.Services
         }
         public async Task<UpdateUserResponse> UpdateUserAsync(UpdateUserRequest request, int id)
         {
-            var validation = new UpdateUserValidation();
-            var validationResult = validation.Validate(request);
-            if (!validationResult.IsValid)
-            {
-                var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-                throw new ArgumentException($"Validation failed: {errors}");
-            }
-
-
             var user = await _userrepository.GetUserByIdAsync(id);
-            if(user == null)
+            if (user == null)
             {
                 throw new Exception("User not found");
             }
 
             //update user properties
-            user.Email = request.Email;
             user.Fullname = request.Fullname;
             user.Phone = request.Phone;
 
@@ -116,7 +100,8 @@ namespace Authentication.Application.Services
                 Email = user.Email,
                 Fullname = user.Fullname,
                 Phone = user.Phone,
-                Role = user.Role.Name
+                Role = user.Role.Name,
+                ManagerId = user.ManagerId
             };
 
         }
@@ -132,7 +117,8 @@ namespace Authentication.Application.Services
                 Fullname = user.Fullname,
                 Phone = user.Phone,
                 Role = user.Role.Name,
-                Status = user.Status
+                Status = user.Status ?? "Unknown",
+                ManagerId = user.ManagerId
             }).ToList();
 
             return new PagedResponse<GetAllUsersResponse>
@@ -148,7 +134,7 @@ namespace Authentication.Application.Services
         {
             var user = await _userrepository.GetUserByIdAsync(id);
 
-            if(user == null)
+            if (user == null)
             {
                 throw new Exception("User not found");
             }
@@ -161,8 +147,9 @@ namespace Authentication.Application.Services
                 Fullname = user.Fullname,
                 Phone = user.Phone,
                 Role = user.Role.Name,
-                Status = user.Status,
-                CreatedAt = user.CreatedAt
+                Status = user.Status ?? "Unknown",
+                CreatedAt = user.CreatedAt,
+                managerId = user.ManagerId
             };
         }
 
@@ -170,7 +157,7 @@ namespace Authentication.Application.Services
         {
             var result = await _userrepository.ReactivateUserAsync(id);
 
-            if(result)
+            if (result)
             {
                 await _unitOfWork.SaveChangesAsync();
             }
@@ -181,7 +168,7 @@ namespace Authentication.Application.Services
         public async Task<bool> SoftDeleteUserAsync(int id)
         {
             var result = await _userrepository.SoftDeleteUserAsync(id);
-            if(result)
+            if (result)
             {
                 await _unitOfWork.SaveChangesAsync();
             }
@@ -190,13 +177,6 @@ namespace Authentication.Application.Services
 
         public async Task<User> UpdateUserPasswordAsync(UpdateUserPasswordRequest user, int id)
         {
-            var validation = new UpdateUserPasswordValidation();
-            var validationResult = validation.Validate(user);
-            if (!validationResult.IsValid)
-            {
-                var errors = string.Join(", ", validationResult.Errors.Select(e => e.ErrorMessage));
-                throw new ArgumentException($"Validation failed: {errors}");
-            }
             var existingUser = await _userrepository.GetUserByIdAsync(id);
             if (existingUser == null)
             {
@@ -219,5 +199,103 @@ namespace Authentication.Application.Services
 
         }
 
+        public async Task<User> UpdateUserForAdminAsync(UpdateUserForAdminRequest request, int id)
+        {
+            var user = await _userrepository.GetUserByIdAsync(id);
+            if (user == null)
+            {
+                throw new Exception("User not found");
+            }
+
+            //update user properties
+            user.RoleId = request.RoleId;
+
+            await _userrepository.UpdateUserAsync(user);
+            await _unitOfWork.SaveChangesAsync();
+
+            return user;
+        }
+
+        public async Task AssignManagerIdAsync(int staffId, int managerId)
+        {
+            if(staffId == managerId)
+            {
+                throw new Exception("A user cannot be their own manager.");
+            }
+
+            var staff = await _userrepository.GetUserByIdAsync(staffId);
+            if(staff == null)
+            {
+                throw new Exception("Staff user not found.");
+            }
+
+            var manager = await _userrepository.GetUserByIdAsync(managerId);
+            if (manager == null)
+            {
+                throw new Exception("Manager user not found");
+            }
+
+            //map Role.name -> registerrole
+            if(!Enum.TryParse<RegisterRole>(manager.Role.Name, out var managerRole))
+            {
+                throw new Exception($"Unknown role '{manager.Role.Name}' for manager.");
+            }
+
+            //the user with the right role that allow to use this func
+            var allowRole = new[]
+            {
+                RegisterRole.WareHouse_Manager,
+                RegisterRole.Administrator
+            };
+
+            if(!allowRole.Contains(managerRole))
+            {
+                throw new Exception("Selected user does not have permission to manage staff.");
+
+            }
+
+            staff.ManagerId = managerId;
+
+            await _userrepository.UpdateUserAsync(staff);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
+        public async Task UnAssignManagerAsync(int staffId, int requestUserId, string requestUserName)
+        {
+            var staff = await _userrepository.GetUserByIdAsync(staffId);
+            if (staff == null)
+            {
+                throw new Exception("Staff user not found.");
+            }
+
+            if (staff.ManagerId == null)
+            {
+                throw new InvalidOperationException("This staff does not have a manager assigned.");
+            }
+
+            if (!Enum.TryParse<RegisterRole>(requestUserName, out var requestRole))
+            {
+                throw new Exception($"Unknown role '{requestUserName}'.");
+            }
+
+            var isAdmin = requestRole == RegisterRole.Administrator;
+            var isManager = requestRole == RegisterRole.WareHouse_Manager;
+
+            if (!isAdmin && !isManager)
+            {
+                throw new InvalidOperationException("You do not have permission to unassign managers.");
+            }
+
+            if (isManager && staff.ManagerId != requestUserId)
+            {
+                throw new InvalidOperationException("You can only unassign staff that you manage.");
+            }
+
+            staff.ManagerId = null;
+
+            await _userrepository.UpdateUserAsync(staff);
+            await _unitOfWork.SaveChangesAsync();
+
+        }
     }
 }

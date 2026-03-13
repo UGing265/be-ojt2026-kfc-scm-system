@@ -1,20 +1,18 @@
+using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
-using BuildingBlocks.Exceptions;
 
 namespace Inventory.Application.Services
 {
     public class WarehouseService : IWarehouseService
     {
         private readonly IUnitOfWork _unitOfWork;
-        private readonly ILocationService _locationService;
 
-        public WarehouseService(IUnitOfWork unitOfWork, ILocationService locationService)
+        public WarehouseService(IUnitOfWork unitOfWork)
         {
             _unitOfWork = unitOfWork;
-            _locationService = locationService;
         }
 
         public async Task<IEnumerable<WarehouseDto>> GetAllAsync()
@@ -28,7 +26,7 @@ namespace Inventory.Application.Services
                 Address = w.Address,
                 Phone = w.Phone,
                 Email = w.Email,
-                ManagerName = w.ManagerName,
+                ManagerId = w.ManagerId,
                 WarehouseType = w.WarehouseType,
                 AreaSqm = w.AreaSqm,
                 IsActive = w.IsActive ?? false,
@@ -38,12 +36,17 @@ namespace Inventory.Application.Services
             });
         }
 
-        public async Task<IEnumerable<WarehouseDto>> GetActivesAsync()
+        public async Task<PagedResultDto<WarehouseDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? managerId = null)
         {
-            var warehouses = await _unitOfWork.Warehouse.GetAllAsync();
-            var filtered = warehouses.Where(w => w.IsActive == true);
+            if (page < 1)
+                throw new BadRequestException("Page must be greater than 0.");
+            if (pageSize < 1 || pageSize > 100)
+                throw new BadRequestException("PageSize must be between 1 and 100.");
+            if (managerId.HasValue && managerId.Value < 1)
+                throw new BadRequestException("ManagerId must be greater than 0 when provided.");
 
-            return filtered.Select(w => new WarehouseDto
+            var (items, totalCount) = await _unitOfWork.Warehouse.GetPaginatedAsync(page, pageSize, isActive, search, managerId);
+            var data = items.Select(w => new WarehouseDto
             {
                 Id = w.Id,
                 WarehouseCode = w.WarehouseCode,
@@ -51,37 +54,27 @@ namespace Inventory.Application.Services
                 Address = w.Address,
                 Phone = w.Phone,
                 Email = w.Email,
-                ManagerName = w.ManagerName,
+                ManagerId = w.ManagerId,
                 WarehouseType = w.WarehouseType,
                 AreaSqm = w.AreaSqm,
                 IsActive = w.IsActive ?? false,
                 Notes = w.Notes,
                 CreatedAt = w.CreatedAt,
                 UpdatedAt = w.UpdatedAt
-            });
-        }
+            }).ToList();
 
-        public async Task<IEnumerable<WarehouseDto>> GetInactivesAsync()
-        {
-            var warehouses = await _unitOfWork.Warehouse.GetAllAsync();
-            var filtered = warehouses.Where(w => w.IsActive != true);
+            var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
 
-            return filtered.Select(w => new WarehouseDto
+            return new PagedResultDto<WarehouseDto>
             {
-                Id = w.Id,
-                WarehouseCode = w.WarehouseCode,
-                Name = w.Name,
-                Address = w.Address,
-                Phone = w.Phone,
-                Email = w.Email,
-                ManagerName = w.ManagerName,
-                WarehouseType = w.WarehouseType,
-                AreaSqm = w.AreaSqm,
-                IsActive = w.IsActive ?? false,
-                Notes = w.Notes,
-                CreatedAt = w.CreatedAt,
-                UpdatedAt = w.UpdatedAt
-            });
+                Items = data,
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalCount,
+                TotalPages = totalPages,
+                HasNext = page < totalPages,
+                HasPrevious = page > 1 && totalCount > 0
+            };
         }
 
         public async Task<WarehouseDto?> GetByIdAsync(int id)
@@ -100,7 +93,7 @@ namespace Inventory.Application.Services
                 Address = warehouse.Address,
                 Phone = warehouse.Phone,
                 Email = warehouse.Email,
-                ManagerName = warehouse.ManagerName,
+                ManagerId = warehouse.ManagerId,
                 WarehouseType = warehouse.WarehouseType,
                 AreaSqm = warehouse.AreaSqm,
                 IsActive = warehouse.IsActive ?? false,
@@ -110,19 +103,19 @@ namespace Inventory.Application.Services
             };
         }
 
-        public async Task CreateAsync(CreateWarehouseDto dto)
+        public async Task<WarehouseDto> CreateAsync(CreateWarehouseDto dto)
         {
-            dto.WarehouseCode = dto.WarehouseCode.Trim();
-            dto.Name = dto.Name.Trim();
+            var code = dto.WarehouseCode?.Trim();
+            var name = dto.Name?.Trim();
 
-            if (string.IsNullOrWhiteSpace(dto.WarehouseCode) || dto.WarehouseCode.Length > 15)
+            if (string.IsNullOrWhiteSpace(code) || code.Length > 15)
             {
                 throw new BadRequestException("WarehouseCode cannot be empty and must not exceed 15 characters.");
             }
 
-            if (dto.Name.Length > 255)
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 255)
             {
-                throw new BadRequestException("Warehouse name cannot exceed 255 characters.");
+                throw new BadRequestException("Warehouse name is required and cannot exceed 255 characters.");
             }
 
             if (dto.Address != null && dto.Address.Length > 500)
@@ -140,11 +133,6 @@ namespace Inventory.Application.Services
                 throw new BadRequestException("Warehouse email cannot exceed 255 characters.");
             }
 
-            if (dto.ManagerName != null && dto.ManagerName.Length > 255)
-            {
-                throw new BadRequestException("Warehouse manager name cannot exceed 255 characters.");
-            }
-
             if (dto.WarehouseType != null && dto.WarehouseType.Length > 100)
             {
                 throw new BadRequestException("Warehouse type cannot exceed 100 characters.");
@@ -153,28 +141,28 @@ namespace Inventory.Application.Services
             var allWarehouses = await _unitOfWork.Warehouse.GetAllAsync();
             var nameExists = allWarehouses.Any(w =>
                 w.Name != null &&
-                dto.Name != null &&
-                w.Name.ToLower() == dto.Name.ToLower());
+                name != null &&
+                w.Name.ToLower() == name.ToLower());
             if (nameExists)
             {
                 throw new ConflictException(
-                    $"Conflict: A warehouse with the name '{dto.Name}' already exists.");
+                    $"Conflict: A warehouse with the name '{name}' already exists.");
             }
 
-            var existing = await _unitOfWork.Warehouse.GetByCodeAsync(dto.WarehouseCode);
+            var existing = await _unitOfWork.Warehouse.GetByCodeAsync(code);
             if (existing != null)
             {
-                throw new ConflictException($"Conflict: A warehouse with the code '{dto.WarehouseCode}' already exists.");
+                throw new ConflictException($"Conflict: A warehouse with the code '{code}' already exists.");
             }
 
             var warehouse = new Warehouse
             {
-                WarehouseCode = dto.WarehouseCode,
-                Name = dto.Name,
+                WarehouseCode = code,
+                Name = name,
                 Address = dto.Address,
                 Phone = dto.Phone,
                 Email = dto.Email,
-                ManagerName = dto.ManagerName,
+                ManagerId = dto.ManagerId,
                 WarehouseType = dto.WarehouseType,
                 AreaSqm = dto.AreaSqm,
                 IsActive = true,
@@ -183,7 +171,24 @@ namespace Inventory.Application.Services
             };
 
             await _unitOfWork.Warehouse.AddAsync(warehouse);
-            await _locationService.CreateDefaultLocations(warehouse);
+            await _unitOfWork.SaveChangesAsync();
+
+            return new WarehouseDto
+            {
+                Id = warehouse.Id,
+                WarehouseCode = warehouse.WarehouseCode,
+                Name = warehouse.Name,
+                Address = warehouse.Address,
+                Phone = warehouse.Phone,
+                Email = warehouse.Email,
+                ManagerId = warehouse.ManagerId,
+                WarehouseType = warehouse.WarehouseType,
+                AreaSqm = warehouse.AreaSqm,
+                IsActive = warehouse.IsActive ?? true,
+                Notes = warehouse.Notes,
+                CreatedAt = warehouse.CreatedAt,
+                UpdatedAt = warehouse.UpdatedAt
+            };
         }
 
         public async Task<WarehouseDto> UpdateAsync(int id, CreateWarehouseDto dto)
@@ -273,16 +278,6 @@ namespace Inventory.Application.Services
                 warehouse.Email = dto.Email;
             }
 
-            if (dto.ManagerName != null)
-            {
-                if (dto.ManagerName.Length > 255)
-                {
-                    throw new BadRequestException("Warehouse manager name cannot exceed 255 characters.");
-                }
-
-                warehouse.ManagerName = dto.ManagerName;
-            }
-
             if (dto.WarehouseType != null)
             {
                 if (dto.WarehouseType.Length > 100)
@@ -303,6 +298,20 @@ namespace Inventory.Application.Services
                 warehouse.Notes = dto.Notes;
             }
 
+            if (dto.IsActive.HasValue)
+            {
+                if (dto.IsActive.Value == false)
+                {
+                    var locations = await _unitOfWork.Location.GetAllAsync();
+                    var hasActiveLocation = locations.Any(l => l.WarehouseId == id && l.IsActive == true);
+                    if (hasActiveLocation)
+                    {
+                        throw new BadRequestException("Cannot deactivate this warehouse because it still has active locations. Please deactivate all locations of this warehouse first.");
+                    }
+                }
+                warehouse.IsActive = dto.IsActive.Value;
+            }
+
             warehouse.UpdatedAt = DateTime.UtcNow;
 
             await _unitOfWork.Warehouse.UpdateAsync(warehouse);
@@ -316,7 +325,7 @@ namespace Inventory.Application.Services
                 Address = warehouse.Address,
                 Phone = warehouse.Phone,
                 Email = warehouse.Email,
-                ManagerName = warehouse.ManagerName,
+                ManagerId = warehouse.ManagerId,
                 WarehouseType = warehouse.WarehouseType,
                 AreaSqm = warehouse.AreaSqm,
                 IsActive = warehouse.IsActive ?? false,

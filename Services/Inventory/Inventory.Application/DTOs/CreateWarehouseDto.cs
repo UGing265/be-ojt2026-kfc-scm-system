@@ -14,12 +14,14 @@ namespace Inventory.Application.DTOs
 
         public string? Email { get; set; }
 
-        public string? ManagerName { get; set; }
+        public int? ManagerId { get; set; }
 
         public string? WarehouseType { get; set; }
 
         public decimal? AreaSqm { get; set; }
 
         public string? Notes { get; set; }
+
+        public bool? IsActive { get; set; }
     }
 }

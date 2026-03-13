@@ -13,4 +13,5 @@ public class CreateUserRequest
     public string Fullname { get; set; } = string.Empty;
 
     public string Phone { get; set; } = string.Empty;
+    public int RoleId { get; set; }
 }

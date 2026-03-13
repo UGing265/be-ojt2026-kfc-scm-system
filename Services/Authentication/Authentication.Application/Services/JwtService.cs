@@ -37,9 +37,10 @@ public class JwtService : IJwtService
             new Claim(ClaimTypes.Email, user.Email),
             new Claim(ClaimTypes.Role, user.Role?.Name ?? "Unknown"),
             new Claim("Fullname", user.Fullname ?? ""),
-            new Claim("Phone", user.Phone ?? "")
+            new Claim("Phone", user.Phone ?? ""),
+            new Claim("ManagerId", user.ManagerId?.ToString() ?? "null")
         };
-
+         
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(claims),

@@ -4,11 +4,17 @@ using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Inventory.Presentation.Extensions;
 using BuildingBlocks.Web.Middlewares;
+using FluentValidation;
+using FluentValidation.AspNetCore;
+using Inventory.Application.DTOs;
+using Inventory.Application.Validations.Product;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 builder.Services.AddControllers();
+builder.Services.AddFluentValidationAutoValidation();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateProductDtoValidator>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithBearer();
 builder.Services.AddJwtAuthenticationFromEnv(config);

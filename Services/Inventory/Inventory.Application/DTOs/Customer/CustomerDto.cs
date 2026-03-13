@@ -1,9 +1,8 @@
-namespace Inventory.Application.DTOs;
+namespace Inventory.Application.DTOs.Customer;
 
 public class CustomerDto
 {
     public int Id { get; set; }
-    public string CustomerCode { get; set; } = null!;
     public string CustomerName { get; set; } = null!;
     public string? Phone { get; set; }
     public string? Email { get; set; }

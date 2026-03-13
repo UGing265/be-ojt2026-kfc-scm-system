@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Authentication.Domain.Entities;
@@ -17,11 +17,15 @@ public partial class User
 
     public string? Status { get; set; }
 
+    public int? ManagerId { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public string? Fullname { get; set; }
 
     public string? Phone { get; set; }
+
+    public bool? isActiveMail { get; set; }
 
     public virtual Role Role { get; set; } = null!;
 }

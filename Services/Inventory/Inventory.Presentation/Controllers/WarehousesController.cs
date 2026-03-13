@@ -1,11 +1,13 @@
 using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Inventory.Presentation.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class WarehousesController : ControllerBase
 {
     private readonly IWarehouseService _warehouseService;
@@ -16,24 +18,18 @@ public class WarehousesController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? managerId = null)
     {
-        var warehouses = await _warehouseService.GetAllAsync();
-        return Ok(warehouses);
+        var result = await _warehouseService.GetPaginatedAsync(page, pageSize, isActive, search, managerId);
+        return Ok(result);
     }
 
-    [HttpGet("active")]
-    public async Task<IActionResult> GetActives()
+    [HttpGet("all")]
+    public async Task<IActionResult> GetAllNoPaging()
     {
-        var warehouses = await _warehouseService.GetActivesAsync();
-        return Ok(warehouses);
-    }
-
-    [HttpGet("inactive")]
-    public async Task<IActionResult> GetInactives()
-    {
-        var warehouses = await _warehouseService.GetInactivesAsync();
-        return Ok(warehouses);
+        var result = await _warehouseService.GetAllAsync();
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]
@@ -51,21 +47,11 @@ public class WarehousesController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateWarehouseDto dto)
     {
-        await _warehouseService.CreateAsync(dto);
-        var code = dto.WarehouseCode?.Trim() ?? string.Empty;
-        var createdLocations = new[]
-        {
-            $"{code}/Stock",
-            $"{code}/Input",
-            $"{code}/Output",
-            $"{code}/Packing"
-        };
-
+        var warehouse = await _warehouseService.CreateAsync(dto);
         return StatusCode(201, new
         {
-            message = "Warehouse created successfully with default locations.",
-            warehouse = dto,
-            defaultLocations = createdLocations
+            message = "Warehouse created successfully.",
+            warehouse
         });
     }
 

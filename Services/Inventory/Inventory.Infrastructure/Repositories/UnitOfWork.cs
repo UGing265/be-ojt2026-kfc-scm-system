@@ -25,6 +25,7 @@ namespace Inventory.Infrastructure.Repositories
         public IProductLotRepository ProductLot { get; }
         public IPurchaseOrderRepository PurchaseOrder { get; }
         public IPurchaseOrderItemRepository PurchaseOrderItem { get; }
+        public IScrapOrderRepository ScrapOrder { get; }
         public IReorderingRuleRepository ReorderingRule { get; }
         public ISaleOrderRepository SaleOrder { get; }
         public ISaleOrderItemRepository SaleOrderItem { get; }
@@ -49,6 +50,7 @@ namespace Inventory.Infrastructure.Repositories
             IProductLotRepository productLot,
             IPurchaseOrderRepository purchaseOrder,
             IPurchaseOrderItemRepository purchaseOrderItem,
+            IScrapOrderRepository scrapOrder,
             IReorderingRuleRepository reorderingRule,
             ISaleOrderRepository saleOrder,
             ISaleOrderItemRepository saleOrderItem,
@@ -71,6 +73,7 @@ namespace Inventory.Infrastructure.Repositories
             ProductLot = productLot;
             PurchaseOrder = purchaseOrder;
             PurchaseOrderItem = purchaseOrderItem;
+            ScrapOrder = scrapOrder;
             ReorderingRule = reorderingRule;
             SaleOrder = saleOrder;
             SaleOrderItem = saleOrderItem;

@@ -7,9 +7,7 @@ public interface IWarehouseService
 {
     Task<IEnumerable<WarehouseDto>> GetAllAsync();
 
-    Task<IEnumerable<WarehouseDto>> GetActivesAsync();
-
-    Task<IEnumerable<WarehouseDto>> GetInactivesAsync();
+    Task<PagedResultDto<WarehouseDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? managerId = null);
 
     Task<WarehouseDto?> GetByIdAsync(int id);
 
@@ -19,7 +17,7 @@ public interface IWarehouseService
 
     Task ActivateAsync(int id);
 
-    Task CreateAsync(CreateWarehouseDto dto);
+    Task<WarehouseDto> CreateAsync(CreateWarehouseDto dto);
 
     Task DeleteAsync(int id);
 }
