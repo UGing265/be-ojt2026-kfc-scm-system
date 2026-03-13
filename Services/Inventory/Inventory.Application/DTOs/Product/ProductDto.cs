@@ -7,7 +7,9 @@ public class ProductDto
     public string Code { get; set; } = string.Empty;
     public string? ProductType { get; set; }
     public int BaseUomId { get; set; }
+    public string? BaseUomName { get; set; }
     public int? PurchaseUomId { get; set; }
+    public string? PurchaseUomName { get; set; }
     public int? CategoryId { get; set; }
     public decimal? SalePrice { get; set; }
     public decimal? StockPrice { get; set; }
