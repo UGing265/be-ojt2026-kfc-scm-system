@@ -5,6 +5,7 @@ using Authentication.Application.IServices;
 using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
 using Microsoft.Extensions.Logging;
+using System.Security.Cryptography;
 
 namespace Authentication.Application.Services
 {
@@ -14,18 +15,21 @@ namespace Authentication.Application.Services
         private readonly IPasswordHasher _passwordHasher;
         private readonly IUnitOfWork _unitOfWork;
         private readonly ILogger<UserService> _logger;
-
+        private readonly IMailService _mailService;
         public UserService(
             IUserRepository userRepository,
             IPasswordHasher passwordHasher,
             IUnitOfWork unitOfWork,
+            IMailService mailService,
             ILogger<UserService> logger)
         {
             _userrepository = userRepository;
             _passwordHasher = passwordHasher;
             _unitOfWork = unitOfWork;
             _logger = logger;
+            _mailService = mailService;
         }
+
         public async Task<CreateUserResponse> CreateUserAsync(CreateUserRequest request)
         {
             // Check if email already exists
@@ -42,11 +46,6 @@ namespace Authentication.Application.Services
                 throw new InvalidOperationException($"Email/Username already exists");
             }
 
-            var roleName = RegisterRole.Guest.ToString();
-            var roleId = _unitOfWork.RoleRepository.GetRoleByNameAsync(roleName);
-
-            var status = UserStatus.Active.ToString();
-
             var user = new User
             {
                 Username = request.Username,
@@ -54,9 +53,10 @@ namespace Authentication.Application.Services
                 PasswordHash = _passwordHasher.HashPassword(request.Password),
                 Fullname = request.Fullname,
                 Phone = request.Phone,
-                RoleId = roleId.Id,
-                Status = status,
+                RoleId = request.RoleId,
+                Status = UserStatus.Active.ToString(),
                 CreatedAt = DateTime.UtcNow,
+                isActiveMail = true,
                 ManagerId = null
             };
 
@@ -77,8 +77,59 @@ namespace Authentication.Application.Services
                 Phone = user.Phone,
                 Role = role.Name ?? "unknown"
             };
-
         }
+            //change to this when push irl
+
+        //public async Task<CreateUserResponse> CreateUserAsync(CreateUserRequest request)
+        //{
+        //    // Check if email already exists
+        //    var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
+        //    if (existingEmail != null)
+        //    {
+        //        throw new InvalidOperationException($"Email/Username already exists");
+        //    }
+
+        //    // Check if username already exists
+        //    var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
+        //    if (existingUsername != null)
+        //    {
+        //        throw new InvalidOperationException($"Email/Username already exists");
+        //    }
+
+        //    var user = new User
+        //    {
+        //        Username = request.Username,
+        //        Email = request.Email,
+        //        PasswordHash = _passwordHasher.HashPassword(request.Password),
+        //        Fullname = request.Fullname,
+        //        Phone = request.Phone,
+        //        RoleId = request.RoleId,
+        //        Status = UserStatus.Pending.ToString(),
+        //        CreatedAt = DateTime.UtcNow,
+        //        isActiveMail = false,
+        //        ManagerId = null
+        //    };
+
+        //    //save using repository
+        //    await _userrepository.CreateUserAsync(user);
+        //    await _unitOfWork.SaveChangesAsync();
+        //    await SendEmailVerificationAsync(request.Email);
+
+        //    //get role name since "user.Role.Name" doesnt work
+        //    var roleRepository = _unitOfWork.RoleRepository;
+        //    var role = await roleRepository.GetRoleByIdAsync(user.RoleId);
+
+        //    return new CreateUserResponse
+        //    {
+        //        Id = user.Id,
+        //        Username = user.Username,
+        //        Email = user.Email,
+        //        Fullname = user.Fullname,
+        //        Phone = user.Phone,
+        //        Role = role.Name ?? "unknown"
+        //    };
+
+        //}
         public async Task<UpdateUserResponse> UpdateUserAsync(UpdateUserRequest request, int id)
         {
             var user = await _userrepository.GetUserByIdAsync(id);
@@ -118,6 +169,7 @@ namespace Authentication.Application.Services
                 Phone = user.Phone,
                 Role = user.Role.Name,
                 Status = user.Status ?? "Unknown",
+                isActiveEmail = user.isActiveMail,
                 ManagerId = user.ManagerId
             }).ToList();
 
@@ -244,7 +296,7 @@ namespace Authentication.Application.Services
             //the user with the right role that allow to use this func
             var allowRole = new[]
             {
-                RegisterRole.WareHouse_Manager,
+                RegisterRole.Manager,
                 RegisterRole.Administrator
             };
 
@@ -279,7 +331,7 @@ namespace Authentication.Application.Services
             }
 
             var isAdmin = requestRole == RegisterRole.Administrator;
-            var isManager = requestRole == RegisterRole.WareHouse_Manager;
+            var isManager = requestRole == RegisterRole.Manager;
 
             if (!isAdmin && !isManager)
             {
@@ -296,6 +348,42 @@ namespace Authentication.Application.Services
             await _userrepository.UpdateUserAsync(staff);
             await _unitOfWork.SaveChangesAsync();
 
+        }
+
+
+
+        //misc
+        private async Task SendEmailVerificationAsync(string email)
+        {
+            var user = await _userrepository.GetUserByEmailAsync(email);
+            if (user == null)
+                throw new Exception("Email not found");
+
+            if (user.isActiveMail == true)
+                throw new Exception("Email is already verified");
+
+            string otp = GenerateOtp(); // You need to add this method
+            var utcNow = DateTime.UtcNow;
+            var token = new EmailVerificationToken
+            {
+                UserId = user.Id,
+                OtpCode = otp,
+                CreatedAt = utcNow,
+                ExpirationTime = utcNow.AddMinutes(5),
+            };
+
+            await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
+
+            string systemUrl = "http://localhost:5001/verify-email";
+            await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);
+        }
+        private string GenerateOtp()
+        {
+            using var rng = RandomNumberGenerator.Create();
+            var bytes = new byte[4];
+            rng.GetBytes(bytes);
+            int code = BitConverter.ToInt32(bytes, 0);
+            return Math.Abs(code % 1000000).ToString("D6");
         }
     }
 }

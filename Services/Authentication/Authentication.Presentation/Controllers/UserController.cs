@@ -53,7 +53,7 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPost]
-        [SwaggerOperation(Summary = "Create a new user account")]
+        [SwaggerOperation(Summary = "Create a new user account for Administrator (use getall-role so choose roleid. {Currently this is a create setup for testing so no verify email gonna be sended.} ")]
         [SwaggerResponse(201, "User created successfully")]
         [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
         [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
