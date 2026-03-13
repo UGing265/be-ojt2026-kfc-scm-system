@@ -73,7 +73,6 @@ namespace Authentication.Application.Services
 
 
         }
-
         public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
         {
             // Check if email already exists
@@ -96,7 +95,6 @@ namespace Authentication.Application.Services
             {
                 throw new InvalidOperationException($"Role '{roleName}' not found.");
             }
-            var status = UserStatus.Active.ToString();
 
             var user = new User
             {
@@ -106,14 +104,18 @@ namespace Authentication.Application.Services
                 Fullname = request.Fullname,
                 Phone = request.Phone,
                 RoleId = roleId.Id,
-                Status = UserStatus.Active.ToString(),
+                Status = UserStatus.Pending.ToString(),
                 CreatedAt = DateTime.UtcNow,
+                isActiveMail = false,
                 ManagerId = null
             };
 
             //save using repository
             await _userrepository.CreateUserAsync(user);
             await _unitOfWork.SaveChangesAsync();
+
+            //send verify to email
+            await SendEmailVerificationAsync(user.Email);
 
             //get role name since "user.Role.Name" doesnt work
             var roleRepository = _unitOfWork.RoleRepository;
@@ -127,70 +129,10 @@ namespace Authentication.Application.Services
                 Fullname = user.Fullname,
                 Phone = user.Phone,
                 Role = role.Name ?? "unknown",
-                ManagerId = user.ManagerId
+                ManagerId = user.ManagerId,
+                IsActiveMail = user.isActiveMail
             };
         }
-        //change to this before push to irl
-        //public async Task<RegisterResponse> RegisterAsync(RegisterRequest request)
-        //{
-        //    // Check if email already exists
-        //    var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
-        //    if (existingEmail != null)
-        //    {
-        //        throw new InvalidOperationException($"Email/Username already exists");
-        //    }
-
-        //    // Check if username already exists
-        //    var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
-        //    if (existingUsername != null)
-        //    {
-        //        throw new InvalidOperationException($"Email/Username already exists");
-        //    }
-
-        //    var roleName = RegisterRole.Warehouse_Staff.ToString();
-        //    var roleId = await _unitOfWork.RoleRepository.GetRoleByNameAsync(roleName);
-        //    if (roleId == null)
-        //    {
-        //        throw new InvalidOperationException($"Role '{roleName}' not found.");
-        //    }
-
-        //    var user = new User
-        //    {
-        //        Username = request.Username,
-        //        Email = request.Email,
-        //        PasswordHash = _passwordHasher.HashPassword(request.Password),
-        //        Fullname = request.Fullname,
-        //        Phone = request.Phone,
-        //        RoleId = roleId.Id,
-        //        Status = UserStatus.Pending.ToString(),
-        //        CreatedAt = DateTime.UtcNow,
-        //        isActiveMail = false,
-        //        ManagerId = null
-        //    };
-
-        //    //save using repository
-        //    await _userrepository.CreateUserAsync(user);
-        //    await _unitOfWork.SaveChangesAsync();
-
-        //    //send verify to email
-        //    await SendEmailVerificationAsync(user.Email);
-
-        //    //get role name since "user.Role.Name" doesnt work
-        //    var roleRepository = _unitOfWork.RoleRepository;
-        //    var role = await roleRepository.GetRoleByIdAsync(user.RoleId);
-
-        //    return new RegisterResponse
-        //    {
-        //        Id = user.Id,
-        //        Username = user.Username,
-        //        Email = user.Email,
-        //        Fullname = user.Fullname,
-        //        Phone = user.Phone,
-        //        Role = role.Name ?? "unknown",
-        //        ManagerId = user.ManagerId,
-        //        IsActiveMail = user.isActiveMail
-        //    };
-        //}
 
         public async Task ResetPasswordAsync(ResetPasswordRequest request)
         {
@@ -247,6 +189,8 @@ namespace Authentication.Application.Services
 
 
         //misc
+
+        //send otp verify email
         public async Task SendEmailVerificationAsync(string email)
         {
             var user = await _userrepository.GetUserByEmailAsync(email);
@@ -272,6 +216,7 @@ namespace Authentication.Application.Services
             await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);
         }
 
+        //send otp reset password
         public async Task SendOtpAsync(ForgotPasswordRequest request)
         {
             var user = await _userrepository.GetUserByEmailAsync(request.Email);

@@ -183,7 +183,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
-    [SwaggerOperation(Summary = "Currently this is a register setup for testing so no verify email gonna be sended.")]
+    [SwaggerOperation(Summary = "user register {required real email}")]
     [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {

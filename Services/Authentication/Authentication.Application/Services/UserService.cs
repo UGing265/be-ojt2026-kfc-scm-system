@@ -30,6 +30,7 @@ namespace Authentication.Application.Services
             _mailService = mailService;
         }
 
+
         public async Task<CreateUserResponse> CreateUserAsync(CreateUserRequest request)
         {
             // Check if email already exists
@@ -54,15 +55,16 @@ namespace Authentication.Application.Services
                 Fullname = request.Fullname,
                 Phone = request.Phone,
                 RoleId = request.RoleId,
-                Status = UserStatus.Active.ToString(),
+                Status = UserStatus.Pending.ToString(),
                 CreatedAt = DateTime.UtcNow,
-                isActiveMail = true,
+                isActiveMail = false,
                 ManagerId = null
             };
 
             //save using repository
             await _userrepository.CreateUserAsync(user);
             await _unitOfWork.SaveChangesAsync();
+            await SendEmailVerificationAsync(request.Email);
 
             //get role name since "user.Role.Name" doesnt work
             var roleRepository = _unitOfWork.RoleRepository;
@@ -77,59 +79,8 @@ namespace Authentication.Application.Services
                 Phone = user.Phone,
                 Role = role.Name ?? "unknown"
             };
+
         }
-            //change to this when push irl
-
-        //public async Task<CreateUserResponse> CreateUserAsync(CreateUserRequest request)
-        //{
-        //    // Check if email already exists
-        //    var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
-        //    if (existingEmail != null)
-        //    {
-        //        throw new InvalidOperationException($"Email/Username already exists");
-        //    }
-
-        //    // Check if username already exists
-        //    var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
-        //    if (existingUsername != null)
-        //    {
-        //        throw new InvalidOperationException($"Email/Username already exists");
-        //    }
-
-        //    var user = new User
-        //    {
-        //        Username = request.Username,
-        //        Email = request.Email,
-        //        PasswordHash = _passwordHasher.HashPassword(request.Password),
-        //        Fullname = request.Fullname,
-        //        Phone = request.Phone,
-        //        RoleId = request.RoleId,
-        //        Status = UserStatus.Pending.ToString(),
-        //        CreatedAt = DateTime.UtcNow,
-        //        isActiveMail = false,
-        //        ManagerId = null
-        //    };
-
-        //    //save using repository
-        //    await _userrepository.CreateUserAsync(user);
-        //    await _unitOfWork.SaveChangesAsync();
-        //    await SendEmailVerificationAsync(request.Email);
-
-        //    //get role name since "user.Role.Name" doesnt work
-        //    var roleRepository = _unitOfWork.RoleRepository;
-        //    var role = await roleRepository.GetRoleByIdAsync(user.RoleId);
-
-        //    return new CreateUserResponse
-        //    {
-        //        Id = user.Id,
-        //        Username = user.Username,
-        //        Email = user.Email,
-        //        Fullname = user.Fullname,
-        //        Phone = user.Phone,
-        //        Role = role.Name ?? "unknown"
-        //    };
-
-        //}
         public async Task<UpdateUserResponse> UpdateUserAsync(UpdateUserRequest request, int id)
         {
             var user = await _userrepository.GetUserByIdAsync(id);
