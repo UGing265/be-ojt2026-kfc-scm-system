@@ -1,9 +1,20 @@
 using Inventory.Application.DTOs;
+using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IServices
 {
     public interface IStockTransactionService
     {
         Task<IEnumerable<StockTransactionDto>> GetAllAsync();
+        Task<StockTransaction> CreateStockTransaction(StockTransaction tran);
+        Task CompleteStockTransaction(int id, decimal actualQty);
+        Task<StockTransaction> GetTransactionById(int id);
+
+        Task<StockTransaction> CreateStockTransactionPurchase(StockTransaction transaction);
+
+        Task<List<StockTransaction>> GetByDocumentId(int documentId);
+        Task UpdateStockTransaction(StockTransaction transaction);
+       
     }
 }
+
