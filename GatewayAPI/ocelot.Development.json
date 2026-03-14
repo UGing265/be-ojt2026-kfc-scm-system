@@ -55,10 +55,6 @@
       ],
       "UpstreamPathTemplate": "/api/v1/inventory/{everything}",
       "UpstreamHttpMethod": ["Get", "Post", "Put", "Delete"],
-      "AuthenticationOptions": {
-        "AuthenticationProviderKey": "Bearer",
-        "AllowedScopes": []
-      }
     },
     {
       "DownstreamPathTemplate": "/api/{everything}",
@@ -111,5 +107,5 @@
   ],
   "GlobalConfiguration": {
     "BaseUrl": "http://localhost:5000"
-  }
+    }
 }
