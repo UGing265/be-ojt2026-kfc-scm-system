@@ -1,13 +1,17 @@
 using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.ScrapOrder;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Swashbuckle.AspNetCore.Annotations;
 
 namespace Inventory.Presentation.Controllers;
 
-[ApiController]
 [Route("api/[controller]")]
+[ApiController]
 [Authorize]
+[SwaggerTag("Manage Scrap Orders")]
 public class ScrapOrdersController : ControllerBase
 {
     private readonly IScrapOrderService _scrapOrderService;
@@ -17,13 +21,113 @@ public class ScrapOrdersController : ControllerBase
         _scrapOrderService = scrapOrderService;
     }
 
-    /// <summary>
-    /// Lấy tất cả phiếu scrap (không phân trang).
-    /// </summary>
-    [HttpGet("all")]
-    public async Task<ActionResult<IEnumerable<ScrapOrderDto>>> GetAll(CancellationToken cancellationToken)
+    [HttpGet]
+    [SwaggerOperation("Get a list of scrap orders.", "Requires authentication. Optionally filter by status.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PagedResultDto<ScrapOrderListItemDto>>> GetScrapOrders(
+        [FromQuery] string? status,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var list = await _scrapOrderService.GetAllAsync(cancellationToken);
-        return Ok(list);
+        if (pageSize > 20) pageSize = 20;
+        var result = await _scrapOrderService.GetAllAsync(status, page, pageSize, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("{id}")]
+    [SwaggerOperation("Get details of a specific scrap order by ID.", "Requires authentication.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ScrapOrderDetailDto>> GetScrapOrder(int id, CancellationToken cancellationToken)
+    {
+        var result = await _scrapOrderService.GetByIdAsync(id, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("status-count")]
+    [SwaggerOperation("Get the count of scrap orders by status.", "Requires authentication.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<ScrapOrderStatusCountDto>> GetStatusCount(CancellationToken cancellationToken)
+    {
+        var result = await _scrapOrderService.GetStatusCountAsync(cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpPost]
+    [SwaggerOperation("Create a new scrap order.", "Requires authentication. Status will be 'draft'. Duplicate productId not allowed.")]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> CreateScrapOrder([FromBody] CreateScrapOrderDto dto, CancellationToken cancellationToken)
+    {
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
+        if (!int.TryParse(managerIdStr, out var managerId))
+        {
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+        }
+
+        await _scrapOrderService.CreateAsync(managerId, dto, cancellationToken);
+        return StatusCode(201, new { message = "Scrap order created successfully" });
+    }
+
+    // ===== STATUS WORKFLOW =====
+
+    [HttpPost("{id}/check-availability")]
+    [SwaggerOperation("Check inventory availability and update status.", "Requires authentication. If enough stock, status becomes Ready.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CheckAvailability(int id, CancellationToken cancellationToken)
+    {
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
+        if (!int.TryParse(managerIdStr, out var managerId))
+        {
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+        }
+
+        var result = await _scrapOrderService.CheckAvailabilityAsync(managerId, id, cancellationToken);
+        return Ok(new { message = $"Availability checked. Current status: {result.Status}", data = result });
+    }
+
+    [HttpPost("{id}/complete")]
+    [SwaggerOperation("Complete the scrap order (ready → done).", "Requires authentication. Only allowed when status is 'ready'. Will deduct stock from source.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CompleteScrapOrder(int id, CancellationToken cancellationToken)
+    {
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
+        if (!int.TryParse(managerIdStr, out var managerId))
+        {
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+        }
+
+        await _scrapOrderService.MarkDoneAsync(managerId, id, cancellationToken);
+        return Ok(new { message = "Scrap order completed successfully" });
+    }
+
+    [HttpPost("{id}/cancel")]
+    [SwaggerOperation("Cancel the scrap order (draft/ready → cancelled).", "Requires authentication. Cannot cancel if already done.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CancelScrapOrder(int id, CancellationToken cancellationToken)
+    {
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
+        if (!int.TryParse(managerIdStr, out var managerId))
+        {
+            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+        }
+
+        await _scrapOrderService.CancelAsync(managerId, id, cancellationToken);
+        return Ok(new { message = "Scrap order cancelled successfully" });
     }
 }
