@@ -304,4 +304,8 @@ public class UomService : IUomService
             IsBaseUnit = u.IsBaseUnit
         };
     }
+    public async Task<decimal> ValidateUomAsync(int uomBaseId, int purchaseUomId)
+    {
+        return await _unitOfWork.Uom.ValidateUomAsync(uomBaseId, purchaseUomId);
+    }
 }

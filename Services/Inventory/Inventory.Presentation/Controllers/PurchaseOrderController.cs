@@ -1,15 +1,16 @@
-﻿using Inventory.Application.IServices;
+﻿using Inventory.Application.DTOs.PurchaseOrder;
+using Inventory.Application.IServices;
 using Inventory.Application.Services;
 using Inventory.Domain.Entities;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using Inventory.Application.DTOs.PurchaseOrder;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize]
+    [Authorize]
     public class PurchaseOrdersController : ControllerBase
     {
         private readonly IPurchaseOrderService _purchaseOrderService;
@@ -90,30 +91,55 @@ namespace Inventory.Presentation.Controllers
             return Ok("Status updated successfully.");
         }
         //
+        private int GetManagerId()
+        {
+        
+            var managerIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                                 ?? User.FindFirst("sub")?.Value;
+            if (string.IsNullOrEmpty(managerIdClaim))
+                throw new UnauthorizedAccessException("ManagerId not found in token");
+
+            return int.Parse(managerIdClaim);
+        }
 
         [HttpPost("draft")]
         public async Task<IActionResult> CreateDraftPurchaseOrder([FromBody] CreateDraftPurchaseOrderInputDto input)
         {
             if (input == null) return BadRequest("Invalid input");
 
-            var poId = await _purchaseOrderOrchestrate.CreateDraftPurchaseOrderAsync(input);
+            var managerId = GetManagerId();
+            var poId = await _purchaseOrderOrchestrate.CreateDraftPurchaseOrderAsync(input, managerId);
             return Ok(new { PurchaseOrderId = poId });
         }
 
         [HttpPost("confirm")]
-        public async Task<IActionResult> ConfirmPurchaseOrder([FromBody] CreateConfirmPurchaseOrderInputDto input)
+        public async Task<IActionResult> ConfirmPurchaseOrder([FromBody] CreateCompletePurchaseOrderInputDto input)
         {
             if (input == null) return BadRequest("Invalid input");
 
-            var poId = await _purchaseOrderOrchestrate.ConfirmPurchaseOrderAsync(input);
+            var managerId = GetManagerId();
+            var poId = await _purchaseOrderOrchestrate.ConfirmPurchaseOrderAsync(input, managerId);
             return Ok(new { PurchaseOrderId = poId });
         }
-        [HttpPost("completed/{poNo}")]
-        public async Task<IActionResult> CompletePurchaseOrder(string poNo)
-        {
-            if (string.IsNullOrWhiteSpace(poNo)) return BadRequest("PoNo is required");
 
-            var poId = await _purchaseOrderOrchestrate.CompletePurchaseOrderAsync(poNo);
+        [HttpPost("completed/{docId}")]
+        public async Task<IActionResult> CompletePurchaseOrder(int docId)
+        {
+            if (docId <= 0) return BadRequest("DocId is required");
+
+            var managerId = GetManagerId();
+            var input = new CreateCompletePurchaseOrderInputDto { DocId = docId };
+            var poId = await _purchaseOrderOrchestrate.CompletePurchaseOrderAsync(input, managerId);
+            return Ok(new { PurchaseOrderId = poId });
+        }
+
+        [HttpPost("completed")]
+        public async Task<IActionResult> CompletePurchaseOrder([FromBody] CreateCompletePurchaseOrderInputDto input)
+        {
+            if (input == null) return BadRequest("Invalid input");
+
+            var managerId = GetManagerId();
+            var poId = await _purchaseOrderOrchestrate.CompletePurchaseOrderAsync(input, managerId);
             return Ok(new { PurchaseOrderId = poId });
         }
     }
