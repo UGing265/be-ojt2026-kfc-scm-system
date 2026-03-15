@@ -28,4 +28,5 @@ public partial class User
     public bool? isActiveMail { get; set; }
 
     public virtual Role Role { get; set; } = null!;
+    public virtual ICollection<EmailVerificationToken> EmailVerificationTokens { get; set; } = new List<EmailVerificationToken>();
 }
