@@ -41,8 +41,8 @@ namespace Inventory.Application.Services
             _lotService = lotService;
             _uomService = uomService;
         }
-
-        public async Task<int> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int managerId)
+      
+        public async Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int managerId)
         {
             if (input.ToLocationId == null || input.ToLocationId == 0)
                 throw new ArgumentException("Kho nhận hàng là bắt buộc và không được để trống hoặc bằng 0");
@@ -177,7 +177,7 @@ namespace Inventory.Application.Services
                 });
             }
 
-            return po.Id;
+            return input;
         }
      
         public async Task<int> CompletePurchaseOrderAsync(string poNo)
@@ -226,8 +226,8 @@ namespace Inventory.Application.Services
 
             return po.Id;
         }
-
-        public async Task<int> CompletePurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int managerId)
+        
+        public async Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int managerId)
         {
             if (input.ToLocationId == null || input.ToLocationId == 0)
                 throw new ArgumentException("Kho nhận hàng là bắt buộc và không được để trống hoặc bằng 0");
@@ -551,9 +551,9 @@ namespace Inventory.Application.Services
             }
 
             await _purchaseOrderService.UpdatePurchaseOrder(po);
-            return po.Id;
+            return input;
         }
-        public async Task<int> ConfirmPurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int managerId)
+        public async Task<CreateCompletePurchaseOrderInputDto> ConfirmPurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int managerId)
         {
             if (input.SupplierId <= 0)
                 throw new ArgumentException("Nhà cung cấp là bắt buộc và phải lớn hơn 0");
@@ -679,7 +679,7 @@ namespace Inventory.Application.Services
             await _purchaseOrderService.UpdatePurchaseOrder(po);
             await _stockDocumentService.UpdateStockDocument(doc);
 
-            return po.Id;
+            return input;
         }
 
     }
