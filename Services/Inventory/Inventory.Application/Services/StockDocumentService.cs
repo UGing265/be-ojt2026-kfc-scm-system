@@ -136,9 +136,9 @@ namespace Inventory.Application.Services
             if (string.IsNullOrWhiteSpace(documentType))
                 return null;
 
-            var normalized = documentType.Trim().ToLowerInvariant();
-            if (normalized != "sale_order" && normalized != "transfer_order")
-                throw new BadRequestException("documentType must be 'sale_order' or 'transfer_order'.");
+            var normalized = documentType.Trim();
+            if (normalized != StockDocumentType.SaleOrder.ToString() && normalized != StockDocumentType.TransferOrder.ToString())
+                throw new BadRequestException($"documentType must be '{StockDocumentType.SaleOrder}' or '{StockDocumentType.TransferOrder}'.");
 
             return normalized;
         }

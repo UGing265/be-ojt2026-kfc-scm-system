@@ -9,6 +9,8 @@ namespace Inventory.Domain.Common.Constants
    public enum StockDocumentType
     {
         Adjustment,
-        PurchaseOrder
+        PurchaseOrder,
+        SaleOrder,
+        TransferOrder
     }
 }
