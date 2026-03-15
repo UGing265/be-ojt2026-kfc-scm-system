@@ -1,3 +1,4 @@
+using System;
 using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
@@ -25,18 +26,53 @@ namespace Inventory.Application.Services
 
         // ===== QUERY =====
 
-        public async Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(string? status, int page, int pageSize)
+        public async Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(
+            string? status, 
+            string? orderNo, 
+            string? locationName, 
+            string? createdBy, 
+            int page, 
+            int pageSize)
         {
             if (page <= 0) throw new BadRequestException("page must be greater than 0.");
             if (pageSize <= 0) throw new BadRequestException("pageSize must be greater than 0.");
 
             var all = await _unitOfWork.SaleOrder.GetAllAsync();
-            var list = all.AsQueryable();
+            var list = all;
 
             if (!string.IsNullOrWhiteSpace(status))
             {
                 var normalized = status.Trim().ToLowerInvariant();
                 list = list.Where(x => x.Status == normalized);
+            }
+
+            if (!string.IsNullOrWhiteSpace(orderNo))
+            {
+                var term = orderNo.Trim();
+                list = list.Where(x => x.OrderNo.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(locationName))
+            {
+                var term = locationName.Trim();
+                
+                // Fetch all StockDocuments with FromLocation to search by source location name
+                var saleOrderStockDocs = (await _unitOfWork.StockDocument.GetAllWithLocationsAsync())
+                    .Where(sd => sd.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString() && sd.ReferenceId.HasValue)
+                    .GroupBy(sd => sd.ReferenceId!.Value)
+                    .ToDictionary(g => g.Key, g => g.First());
+
+                list = list.Where(x => 
+                    (x.Customer?.CustomerName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (x.Customer?.Address?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (saleOrderStockDocs.TryGetValue(x.Id, out var sd) && (sd.FromLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
+                );
+            }
+
+            if (!string.IsNullOrWhiteSpace(createdBy))
+            {
+                var term = createdBy.Trim();
+                list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
             }
 
             var filtered = list.ToList();
@@ -83,9 +119,8 @@ namespace Inventory.Application.Services
 
         // ===== CREATE =====
 
-        public async Task<SaleOrderDetailDto> CreateAsync(int managerId, CreateSaleOrderDto dto)
+        public async Task<SaleOrderDetailDto> CreateAsync(int? managerId, int userId, string? userName, CreateSaleOrderDto dto)
         {
-            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
             if (dto.CustomerId <= 0) throw new BadRequestException("CustomerId is required.");
             if (!dto.LocationId.HasValue || dto.LocationId.Value <= 0)
                 throw new BadRequestException("FromLocationId is required.");
@@ -97,20 +132,21 @@ namespace Inventory.Application.Services
             if (!dto.ToLocationId.HasValue || dto.ToLocationId.Value <= 0)
                 throw new BadRequestException("ToLocationId is required.");
 
-            // 1. Lấy danh sách kho cùng manager
-            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
-            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            if (!managerWarehouseIds.Any())
-                throw new BadRequestException("No warehouses found for this manager.");
+            // 1. Xác định ManagerId hiệu dụng (nếu claim ManagerId null thì dùng UserId)
+            int effectiveManagerId = managerId ?? userId;
 
-            // 2. Validate LocationId phải thuộc kho cùng manager
-            if (dto.LocationId.HasValue && dto.LocationId.Value > 0)
-            {
-                var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId.Value);
-                if (location == null) throw new NotFoundException("Location not found.");
-                if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
-                    throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
-            }
+            // 2. Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager/user.");
+
+            // 3. Validate LocationId phải thuộc kho cùng manager
+            var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId.Value);
+            if (location == null) throw new NotFoundException("Location not found.");
+            if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
+                throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
 
             if (dto.ToLocationId.Value != dto.CustomerId)
                 throw new BadRequestException("ToLocationId must match CustomerId.");
@@ -140,7 +176,10 @@ namespace Inventory.Application.Services
                 CustomerId = dto.CustomerId,
                 Status = Draft,
                 TotalAmount = 0,
-                CreatedAt = now
+                CreatedAt = now,
+                CreatedById = userId,
+                CreatedByName = userName,
+                Note = dto.Note
             };
 
             await _unitOfWork.SaleOrder.AddAsync(order);
@@ -170,8 +209,8 @@ namespace Inventory.Application.Services
             var stockDoc = new StockDocument
             {
                 DocumentNo = $"SD/{order.Id:D5}",
-                DocumentType = "sale_order",
-                ReferenceType = "sale_order",
+                DocumentType = StockDocumentType.SaleOrder.ToString(),
+                ReferenceType = StockDocumentReferenceType.SaleOrder.ToString(),
                 ReferenceId = order.Id,
                 Origin = $"Sale Order {orderNo}",
                 FromLocationId = dto.LocationId,
@@ -199,7 +238,7 @@ namespace Inventory.Application.Services
                     PlannedQty = item.OrderedQty,
                     ActualQty = 0,
                     ReservedQty = 0,
-                    TransactionType = "sale_order",
+                    TransactionType = StockTransactionType.SaleOrder.ToString(),
                     Status = StockPending,
                     CreatedAt = now,
                     PlannedDate = dto.PlannedDate.Date
@@ -213,18 +252,20 @@ namespace Inventory.Application.Services
 
         // ===== UPDATE HEADER =====
 
-        public async Task<SaleOrderDetailDto> UpdateAsync(int managerId, int id, UpdateSaleOrderDto dto)
+        public async Task<SaleOrderDetailDto> UpdateAsync(int? managerId, int userId, int id, UpdateSaleOrderDto dto)
         {
             var order = await GetOrderOrThrow(id);
             EnsureDraft(order.Status);
 
-            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
+            // 1. Xác định ManagerId hiệu dụng
+            int effectiveManagerId = managerId ?? userId;
 
-            // Lấy danh sách kho cùng manager
-            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            // 2. Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            
             if (!managerWarehouseIds.Any())
-                throw new BadRequestException("No warehouses found for this manager.");
+                throw new BadRequestException("No warehouses found for this manager/user.");
 
             if (dto.CustomerId.HasValue && dto.CustomerId.Value > 0)
             {
@@ -251,9 +292,10 @@ namespace Inventory.Application.Services
                 throw new BadRequestException("ToLocationId is required.");
             }
 
-            if (dto.CustomerId.HasValue && dto.ToLocationId.HasValue
-                && dto.CustomerId.Value != dto.ToLocationId.Value)
+            if (dto.CustomerId.HasValue && dto.ToLocationId.HasValue)
                 throw new BadRequestException("ToLocationId must match CustomerId.");
+            
+            order.Note = dto.Note;
 
             var stockDoc = await FindLinkedStockDocument(id);
             if (stockDoc != null)
@@ -370,7 +412,7 @@ namespace Inventory.Application.Services
                     PlannedQty = dto.OrderedQty,
                     ActualQty = 0,
                     ReservedQty = 0,
-                    TransactionType = "sale_order",
+                    TransactionType = StockTransactionType.SaleOrder.ToString(),
                     Status = stockDoc.Status,
                     CreatedAt = DateTime.UtcNow,
                     PlannedDate = existingTx?.PlannedDate ?? DateTime.UtcNow.Date
@@ -850,9 +892,9 @@ namespace Inventory.Application.Services
 
         private async Task<StockDocument?> FindLinkedStockDocument(int orderId)
         {
-            var allDocs = await _unitOfWork.StockDocument.GetAllAsync();
+            var allDocs = await _unitOfWork.StockDocument.GetAllWithLocationsAsync();
             return allDocs.FirstOrDefault(d =>
-                d.ReferenceType == "sale_order" && d.ReferenceId == orderId);
+                d.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString() && d.ReferenceId == orderId);
         }
 
         // ===== MAPPING =====
@@ -866,9 +908,12 @@ namespace Inventory.Application.Services
                 CustomerId = o.CustomerId,
                 CustomerName = o.Customer?.CustomerName,
                 FromLocationId = stockDoc?.FromLocationId,
+                FromLocationName = stockDoc?.FromLocation?.Name,
                 ToLocationId = stockDoc?.ToLocationId,
+                ToLocationName = o.Customer?.Address,
                 Status = o.Status,
                 TotalAmount = o.TotalAmount,
+                CreatedByName = o.CreatedByName,
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt
@@ -884,9 +929,12 @@ namespace Inventory.Application.Services
                 CustomerId = o.CustomerId,
                 CustomerName = o.Customer?.CustomerName,
                 FromLocationId = stockDoc?.FromLocationId,
+                FromLocationName = stockDoc?.FromLocation?.Name,
                 ToLocationId = stockDoc?.ToLocationId,
+                ToLocationName = o.Customer?.Address,
                 Status = o.Status,
                 TotalAmount = o.TotalAmount,
+                CreatedByName = o.CreatedByName,
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt,
