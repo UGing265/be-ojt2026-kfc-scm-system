@@ -31,9 +31,9 @@ public class UomService : IUomService
     public async Task<PagedResultDto<UomDto>> GetPaginatedAsync(int page, int pageSize, string? category = null, bool? isBaseUnit = null, string? search = null)
     {
         if (page < 1)
-            throw new BadRequestException("Page must be greater than 0.");
+            throw new BadRequestException("[UOM][Get] Trang phải lớn hơn 0.");
         if (pageSize < 1 || pageSize > 100)
-            throw new BadRequestException("PageSize must be between 1 and 100.");
+            throw new BadRequestException("[UOM][Get] Số bản ghi mỗi trang phải từ 1 đến 100.");
 
         string? categoryStr = null;
         if (!string.IsNullOrWhiteSpace(category))
@@ -41,7 +41,7 @@ public class UomService : IUomService
             if (!Enum.TryParse<UomCategory>(category.Trim(), ignoreCase: true, out var parsedCategory))
             {
                 var validValues = string.Join(", ", Enum.GetNames<UomCategory>());
-                throw new BadRequestException($"Invalid category '{category}'. Valid values: {validValues}");
+                throw new BadRequestException($"[UOM][Get] Nhóm '{category}' không hợp lệ. Giá trị hợp lệ: {validValues}.");
             }
             categoryStr = parsedCategory.ToString();
         }
@@ -71,18 +71,18 @@ public class UomService : IUomService
     public async Task<PagedResultDto<UomDto>> GetByCategoryPaginatedAsync(string category, int page, int pageSize)
     {
         if (string.IsNullOrWhiteSpace(category))
-            throw new BadRequestException("Category is required.");
+            throw new BadRequestException("[UOM][Get] Nhóm bắt buộc.");
 
         if (!Enum.TryParse<UomCategory>(category.Trim(), ignoreCase: true, out var parsedCategory))
         {
             var validValues = string.Join(", ", Enum.GetNames<UomCategory>());
-            throw new BadRequestException($"Invalid category '{category}'. Valid values: {validValues}");
+            throw new BadRequestException($"[UOM][Get] Nhóm '{category}' không hợp lệ. Giá trị hợp lệ: {validValues}.");
         }
 
         if (page < 1)
-            throw new BadRequestException("Page must be greater than 0.");
+            throw new BadRequestException("[UOM][Get] Trang phải lớn hơn 0.");
         if (pageSize < 1 || pageSize > 100)
-            throw new BadRequestException("PageSize must be between 1 and 100.");
+            throw new BadRequestException("[UOM][Get] Số bản ghi mỗi trang phải từ 1 đến 100.");
 
         var categoryStr = parsedCategory.ToString();
         var (items, totalCount) = await _unitOfWork.Uom.GetPaginatedByCategoryAsync(categoryStr, page, pageSize);
@@ -104,21 +104,20 @@ public class UomService : IUomService
     public async Task<UomDto> CreateBaseUnitAsync(CreateBaseUomDto dto)
     {
         if (dto == null)
-            throw new BadRequestException("Request body is required.");
+            throw new BadRequestException("[UOM][Create] Dữ liệu gửi lên không được để trống.");
 
         var name = dto.Name?.Trim();
-        var categoryStr = ValidateAndParseCategory(dto.Category);
+        var categoryStr = ValidateAndParseCategory(dto.Category, "[UOM][Create]");
 
         if (string.IsNullOrWhiteSpace(name))
-            throw new BadRequestException("UOM name is required.");
+            throw new BadRequestException("[UOM][Create] Tên đơn vị tính bắt buộc.");
         if (name.Length > 255)
-            throw new BadRequestException("UOM name cannot exceed 255 characters.");
+            throw new BadRequestException("[UOM][Create] Tên đơn vị tính tối đa 255 ký tự.");
 
         var existingBaseUnit = await _unitOfWork.Uom.GetBaseUnitByCategoryAsync(categoryStr);
         if (existingBaseUnit != null)
         {
-            throw new ConflictException(
-                $"Category '{categoryStr}' already has a base unit ('{existingBaseUnit.Name}'). Cannot create another base unit for this category.");
+            throw new ConflictException($"[UOM][Create] Nhóm '{categoryStr}' đã có đơn vị cơ sở ('{existingBaseUnit.Name}').");
         }
 
         var uom = new Uom
@@ -138,23 +137,22 @@ public class UomService : IUomService
     public async Task<UomDto> CreateAsync(CreateUomDto dto)
     {
         if (dto == null)
-            throw new BadRequestException("Request body is required.");
+            throw new BadRequestException("[UOM][Create] Dữ liệu gửi lên không được để trống.");
 
         var name = dto.Name?.Trim();
-        var categoryStr = ValidateAndParseCategory(dto.Category);
+        var categoryStr = ValidateAndParseCategory(dto.Category, "[UOM][Create]");
 
         if (string.IsNullOrWhiteSpace(name))
-            throw new BadRequestException("UOM name is required.");
+            throw new BadRequestException("[UOM][Create] Tên đơn vị tính bắt buộc.");
         if (name.Length > 255)
-            throw new BadRequestException("UOM name cannot exceed 255 characters.");
+            throw new BadRequestException("[UOM][Create] Tên đơn vị tính tối đa 255 ký tự.");
         if (dto.ConversionRatio <= 0)
-            throw new BadRequestException("ConversionRatio must be greater than 0.");
+            throw new BadRequestException("[UOM][Create] Tỷ lệ quy đổi phải lớn hơn 0.");
 
         var baseUnit = await _unitOfWork.Uom.GetBaseUnitByCategoryAsync(categoryStr);
         if (baseUnit == null)
         {
-            throw new BadRequestException(
-                $"Category '{categoryStr}' does not have a base unit yet. Please create a base unit for this category first.");
+            throw new BadRequestException($"[UOM][Create] Nhóm '{categoryStr}' chưa có đơn vị cơ sở. Vui lòng tạo đơn vị cơ sở trước.");
         }
 
         var uom = new Uom
@@ -174,30 +172,29 @@ public class UomService : IUomService
     public async Task<UomDto> UpdateAsync(int id, CreateUomDto dto)
     {
         if (dto == null)
-            throw new BadRequestException("Request body is required.");
+            throw new BadRequestException("[UOM][Update] Dữ liệu gửi lên không được để trống.");
 
         var uom = await _unitOfWork.Uom.GetByIdAsync(id);
         if (uom == null)
-            throw new NotFoundException($"The UOM with ID {id} was not found.");
+            throw new NotFoundException("[UOM][Update] Không tìm thấy đơn vị tính.");
 
         if (uom.IsBaseUnit == true)
-            throw new BadRequestException("Cannot update a base unit via this endpoint. Use PUT /api/Uoms/{id}/base-unit to update the base unit name.");
+            throw new BadRequestException("[UOM][Update] Đơn vị cơ sở phải cập nhật qua endpoint PUT /api/Uoms/{id}/base-unit.");
 
         var name = dto.Name?.Trim();
         if (string.IsNullOrWhiteSpace(name))
-            throw new BadRequestException("UOM name is required.");
+            throw new BadRequestException("[UOM][Update] Tên đơn vị tính bắt buộc.");
         if (name.Length > 255)
-            throw new BadRequestException("UOM name cannot exceed 255 characters.");
+            throw new BadRequestException("[UOM][Update] Tên đơn vị tính tối đa 255 ký tự.");
 
-        var categoryStr = ValidateAndParseCategory(dto.Category);
+        var categoryStr = ValidateAndParseCategory(dto.Category, "[UOM][Update]");
         if (dto.ConversionRatio <= 0)
-            throw new BadRequestException("ConversionRatio must be greater than 0.");
+            throw new BadRequestException("[UOM][Update] Tỷ lệ quy đổi phải lớn hơn 0.");
 
         var baseUnit = await _unitOfWork.Uom.GetBaseUnitByCategoryAsync(categoryStr);
         if (baseUnit == null)
         {
-            throw new BadRequestException(
-                $"Category '{categoryStr}' does not have a base unit yet. Cannot assign UOM to this category.");
+            throw new BadRequestException($"[UOM][Update] Nhóm '{categoryStr}' chưa có đơn vị cơ sở. Không thể gán đơn vị tính vào nhóm này.");
         }
 
         uom.Name = name;
@@ -213,20 +210,20 @@ public class UomService : IUomService
     public async Task<UomDto> UpdateBaseUnitAsync(int id, UpdateBaseUomDto dto)
     {
         if (dto == null)
-            throw new BadRequestException("Request body is required.");
+            throw new BadRequestException("[UOM][Update] Dữ liệu gửi lên không được để trống.");
 
         var uom = await _unitOfWork.Uom.GetByIdAsync(id);
         if (uom == null)
-            throw new NotFoundException($"The UOM with ID {id} was not found.");
+            throw new NotFoundException("[UOM][Update] Không tìm thấy đơn vị tính.");
 
         if (uom.IsBaseUnit != true)
-            throw new BadRequestException($"UOM with ID {id} is not a base unit. Use PUT /api/Uoms/{{id}} to update non-base units.");
+            throw new BadRequestException("[UOM][Update] Đơn vị này không phải đơn vị cơ sở. Dùng PUT /api/Uoms/{id} để cập nhật đơn vị thường.");
 
         var name = dto.Name?.Trim();
         if (string.IsNullOrWhiteSpace(name))
-            throw new BadRequestException("UOM name is required.");
+            throw new BadRequestException("[UOM][Update] Tên đơn vị tính bắt buộc.");
         if (name.Length > 255)
-            throw new BadRequestException("UOM name cannot exceed 255 characters.");
+            throw new BadRequestException("[UOM][Update] Tên đơn vị tính tối đa 255 ký tự.");
 
         uom.Name = name;
         await _unitOfWork.Uom.UpdateAsync(uom);
@@ -238,19 +235,19 @@ public class UomService : IUomService
     public async Task<UomDto> UpdateBaseUnitByCategoryAsync(string category, UpdateBaseUomDto dto)
     {
         if (dto == null)
-            throw new BadRequestException("Request body is required.");
+            throw new BadRequestException("[UOM][Update] Dữ liệu gửi lên không được để trống.");
 
-        var categoryStr = ValidateAndParseCategory(category);
+        var categoryStr = ValidateAndParseCategory(category, "[UOM][Update]");
 
         var uom = await _unitOfWork.Uom.GetBaseUnitByCategoryAsync(categoryStr);
         if (uom == null)
-            throw new NotFoundException($"No base unit found for category '{categoryStr}'.");
+            throw new NotFoundException($"[UOM][Update] Không tìm thấy đơn vị cơ sở cho nhóm '{categoryStr}'.");
 
         var name = dto.Name?.Trim();
         if (string.IsNullOrWhiteSpace(name))
-            throw new BadRequestException("UOM name is required.");
+            throw new BadRequestException("[UOM][Update] Tên đơn vị tính bắt buộc.");
         if (name.Length > 255)
-            throw new BadRequestException("UOM name cannot exceed 255 characters.");
+            throw new BadRequestException("[UOM][Update] Tên đơn vị tính tối đa 255 ký tự.");
 
         uom.Name = name;
         await _unitOfWork.Uom.UpdateAsync(uom);
@@ -263,31 +260,30 @@ public class UomService : IUomService
     {
         var uom = await _unitOfWork.Uom.GetByIdAsync(id);
         if (uom == null)
-            throw new NotFoundException($"The UOM with ID {id} was not found.");
+            throw new NotFoundException("[UOM][Delete] Không tìm thấy đơn vị tính.");
 
         if (uom.IsBaseUnit == true)
-            throw new BadRequestException("Cannot delete a base unit.");
+            throw new BadRequestException("[UOM][Delete] Không thể xóa đơn vị cơ sở.");
 
         var isUsed = await _unitOfWork.Uom.IsUsedByProductsOrStockTransactionsAsync(id);
         if (isUsed)
         {
-            throw new BadRequestException(
-                "Cannot delete this UOM because it is being used by products or stock transactions.");
+            throw new BadRequestException("[UOM][Delete] Không thể xóa vì đơn vị tính đang được sử dụng bởi sản phẩm hoặc phiếu kho.");
         }
 
         await _unitOfWork.Uom.DeleteAsync(uom);
         await _unitOfWork.SaveChangesAsync();
     }
 
-    private static string ValidateAndParseCategory(string? category)
+    private static string ValidateAndParseCategory(string? category, string tag = "[UOM]")
     {
         if (string.IsNullOrWhiteSpace(category))
-            throw new BadRequestException("Category is required.");
+            throw new BadRequestException($"{tag} Nhóm bắt buộc.");
 
         if (!Enum.TryParse<UomCategory>(category.Trim(), ignoreCase: true, out var parsedCategory))
         {
             var validValues = string.Join(", ", Enum.GetNames<UomCategory>());
-            throw new BadRequestException($"Invalid category '{category}'. Valid values: {validValues}.");
+            throw new BadRequestException($"{tag} Nhóm '{category}' không hợp lệ. Giá trị hợp lệ: {validValues}.");
         }
 
         return parsedCategory.ToString();

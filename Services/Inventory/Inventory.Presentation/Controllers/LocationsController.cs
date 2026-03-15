@@ -23,7 +23,7 @@ public class LocationsController : ControllerBase
         var location = await _locationService.CreateAsync(dto);
         return StatusCode(201, new
         {
-            message = "Location created successfully.",
+            message = "[Location][Create] Tạo vị trí thành công.",
             location
         });
     }
@@ -50,7 +50,7 @@ public class LocationsController : ControllerBase
         var location = await _locationService.GetByIdAsync(id);
         if (location == null)
         {
-            return NotFound(new { message = $"The location with ID {id} was not found." });
+            return NotFound(new { message = "[Location][Get] Không tìm thấy vị trí." });
         }
 
         return Ok(location);
@@ -62,7 +62,7 @@ public class LocationsController : ControllerBase
         var updated = await _locationService.UpdateAsync(id, dto);
         return Ok(new
         {
-            message = "Location updated successfully.",
+            message = "[Location][Update] Cập nhật vị trí thành công.",
             location = updated
         });
     }
@@ -71,21 +71,21 @@ public class LocationsController : ControllerBase
     public async Task<IActionResult> Deactivate(int id)
     {
         await _locationService.DeactivateAsync(id);
-        return Ok(new { message = "Location deactivated successfully." });
+        return Ok(new { message = "[Location][Deactivate] Ngừng hoạt động vị trí thành công." });
     }
 
     [HttpPatch("{id:int}/activate")]
     public async Task<IActionResult> Activate(int id)
     {
         await _locationService.ActivateAsync(id);
-        return Ok(new { message = "Location activated successfully." });
+        return Ok(new { message = "[Location][Activate] Kích hoạt vị trí thành công." });
     }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
         await _locationService.DeleteAsync(id);
-        return Ok(new { message = $"Location with ID {id} has been deleted successfully." });
+        return Ok(new { message = "[Location][Delete] Xóa vị trí thành công." });
     }
 }
 

@@ -51,7 +51,7 @@ public class UomsController : ControllerBase
     {
         var uom = await _uomService.GetByIdAsync(id);
         if (uom == null)
-            return NotFound(new { message = $"The UOM with ID {id} was not found." });
+            return NotFound(new { message = "[UOM][Get] Không tìm thấy đơn vị tính." });
         return Ok(uom);
     }
 
@@ -61,7 +61,7 @@ public class UomsController : ControllerBase
         var uom = await _uomService.CreateBaseUnitAsync(dto);
         return StatusCode(201, new
         {
-            message = "Base unit created successfully.",
+            message = "[UOM][Create] Tạo đơn vị cơ sở thành công.",
             uom
         });
     }
@@ -72,7 +72,7 @@ public class UomsController : ControllerBase
         var uom = await _uomService.CreateAsync(dto);
         return StatusCode(201, new
         {
-            message = "UOM created successfully.",
+            message = "[UOM][Create] Tạo đơn vị tính thành công.",
             uom
         });
     }
@@ -83,7 +83,7 @@ public class UomsController : ControllerBase
         var uom = await _uomService.UpdateAsync(id, dto);
         return Ok(new
         {
-            message = "UOM updated successfully.",
+            message = "[UOM][Update] Cập nhật đơn vị tính thành công.",
             uom
         });
     }
@@ -94,7 +94,7 @@ public class UomsController : ControllerBase
         var uom = await _uomService.UpdateBaseUnitAsync(id, dto);
         return Ok(new
         {
-            message = "Base unit updated successfully.",
+            message = "[UOM][Update] Cập nhật đơn vị cơ sở thành công.",
             uom
         });
     }
@@ -105,7 +105,7 @@ public class UomsController : ControllerBase
         var uom = await _uomService.UpdateBaseUnitByCategoryAsync(category, dto);
         return Ok(new
         {
-            message = "Base unit updated successfully.",
+            message = "[UOM][Update] Cập nhật đơn vị cơ sở thành công.",
             uom
         });
     }
@@ -114,6 +114,6 @@ public class UomsController : ControllerBase
     public async Task<IActionResult> Delete(int id)
     {
         await _uomService.DeleteAsync(id);
-        return Ok(new { message = $"UOM with ID {id} has been deleted successfully." });
+        return Ok(new { message = "[UOM][Delete] Xóa đơn vị tính thành công." });
     }
 }

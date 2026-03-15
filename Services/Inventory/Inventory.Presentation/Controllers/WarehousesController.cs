@@ -38,7 +38,7 @@ public class WarehousesController : ControllerBase
         var warehouse = await _warehouseService.GetByIdAsync(id);
         if (warehouse == null)
         {
-            return NotFound(new { message = $"The warehouse with ID {id} was not found." });
+            return NotFound(new { message = "[Warehouse][Get] Không tìm thấy kho." });
         }
 
         return Ok(warehouse);
@@ -50,7 +50,7 @@ public class WarehousesController : ControllerBase
         var warehouse = await _warehouseService.CreateAsync(dto);
         return StatusCode(201, new
         {
-            message = "Warehouse created successfully.",
+            message = "[Warehouse][Create] Tạo kho thành công.",
             warehouse
         });
     }
@@ -61,7 +61,7 @@ public class WarehousesController : ControllerBase
         var updated = await _warehouseService.UpdateAsync(id, dto);
         return Ok(new
         {
-            message = "Warehouse updated successfully.",
+            message = "[Warehouse][Update] Cập nhật kho thành công.",
             warehouse = updated
         });
     }
@@ -70,20 +70,20 @@ public class WarehousesController : ControllerBase
     public async Task<IActionResult> Deactivate(int id)
     {
         await _warehouseService.DeactivateAsync(id);
-        return Ok(new { message = "Warehouse deactivated successfully." });
+        return Ok(new { message = "[Warehouse][Deactivate] Ngừng hoạt động kho thành công." });
     }
 
     [HttpPatch("{id:int}/activate")]
     public async Task<IActionResult> Activate(int id)
     {
         await _warehouseService.ActivateAsync(id);
-        return Ok(new { message = "Warehouse activated successfully." });
+        return Ok(new { message = "[Warehouse][Activate] Kích hoạt kho thành công." });
     }
 
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
         await _warehouseService.DeleteAsync(id);
-        return Ok(new { message = $"Warehouse with ID {id} has been deleted successfully." });
+        return Ok(new { message = "[Warehouse][Delete] Xóa kho thành công." });
     }
 }

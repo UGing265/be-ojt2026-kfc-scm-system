@@ -23,33 +23,33 @@ namespace Inventory.Application.Services
 
             if (string.IsNullOrWhiteSpace(name))
             {
-                throw new BadRequestException("Location name is required.");
+                throw new BadRequestException("[Location][Create] Tên vị trí bắt buộc.");
             }
 
             if (name.Length > 255)
             {
-                throw new BadRequestException("Location name cannot exceed 255 characters.");
+                throw new BadRequestException("[Location][Create] Tên vị trí tối đa 255 ký tự.");
             }
 
             if (string.IsNullOrWhiteSpace(type))
             {
-                throw new BadRequestException("Location type is required.");
+                throw new BadRequestException("[Location][Create] Loại vị trí bắt buộc.");
             }
 
             if (type.Length > 255)
             {
-                throw new BadRequestException("Location type cannot exceed 255 characters.");
+                throw new BadRequestException("[Location][Create] Loại vị trí tối đa 255 ký tự.");
             }
 
             var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(dto.WarehouseId);
             if (warehouse == null)
             {
-                throw new NotFoundException($"The warehouse with ID {dto.WarehouseId} was not found.");
+                throw new NotFoundException("[Location][Create] Không tìm thấy kho.");
             }
 
             if (warehouse.IsActive != true)
             {
-                throw new BadRequestException("Cannot create a location for an inactive warehouse. Please activate the warehouse first.");
+                throw new BadRequestException("[Location][Create] Không thể tạo vị trí vì kho chưa kích hoạt. Vui lòng kích hoạt kho trước.");
             }
 
             if (dto.ParentId.HasValue)
@@ -57,17 +57,17 @@ namespace Inventory.Application.Services
                 var parent = await _unitOfWork.Location.GetByIdAsync(dto.ParentId.Value);
                 if (parent == null)
                 {
-                    throw new NotFoundException($"The parent location with ID {dto.ParentId.Value} was not found.");
+                    throw new NotFoundException("[Location][Create] Không tìm thấy vị trí cấp trên.");
                 }
 
                 if (parent.IsActive != true)
                 {
-                    throw new BadRequestException("Cannot use an inactive location as parent. Please activate the parent location first.");
+                    throw new BadRequestException("[Location][Create] Không thể chọn vị trí chưa kích hoạt làm vị trí cấp trên. Vui lòng kích hoạt vị trí cấp trên trước.");
                 }
 
                 if (parent.WarehouseId != dto.WarehouseId)
                 {
-                    throw new BadRequestException("Parent location must belong to the same warehouse.");
+                    throw new BadRequestException("[Location][Create] Vị trí cấp trên phải thuộc cùng kho.");
                 }
             }
 
@@ -77,7 +77,7 @@ namespace Inventory.Application.Services
                 l.Name.ToLower() == name.ToLower());
             if (duplicateName)
             {
-                throw new ConflictException($"A location with the name '{name}' already exists in this warehouse.");
+                throw new ConflictException($"[Location][Create] Vị trí có tên '{name}' đã tồn tại trong kho này.");
             }
 
             var location = new Location
@@ -122,7 +122,7 @@ namespace Inventory.Application.Services
             var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(warehouseId);
             if (warehouse == null)
             {
-                throw new NotFoundException($"The warehouse with ID {warehouseId} was not found.");
+                throw new NotFoundException("[Location][Get] Không tìm thấy kho.");
             }
 
             var locations = await _unitOfWork.Location.GetByWarehouseIdAsync(warehouseId);
@@ -140,20 +140,20 @@ namespace Inventory.Application.Services
         public async Task<PagedResultDto<LocationDto>> GetPaginatedAsync(int page, int pageSize, int? warehouseId = null, bool? isActive = null, string? search = null, bool? isParent = null, int? parentId = null, int? managerId = null)
         {
             if (page < 1)
-                throw new BadRequestException("Page must be greater than 0.");
+                throw new BadRequestException("[Location][Get] Trang phải lớn hơn 0.");
             if (pageSize < 1 || pageSize > 100)
-                throw new BadRequestException("PageSize must be between 1 and 100.");
+                throw new BadRequestException("[Location][Get] Số bản ghi mỗi trang phải từ 1 đến 100.");
             if (parentId.HasValue && parentId.Value < 1)
-                throw new BadRequestException("ParentId must be greater than 0 when provided.");
+                throw new BadRequestException("[Location][Get] ParentId phải lớn hơn 0 khi có giá trị.");
             if (managerId.HasValue && managerId.Value < 1)
-                throw new BadRequestException("ManagerId must be greater than 0 when provided.");
+                throw new BadRequestException("[Location][Get] ManagerId phải lớn hơn 0 khi có giá trị.");
 
             if (warehouseId.HasValue)
             {
                 var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(warehouseId.Value);
                 if (warehouse == null)
                 {
-                    throw new NotFoundException($"The warehouse with ID {warehouseId.Value} was not found.");
+                    throw new NotFoundException("[Location][Get] Không tìm thấy kho.");
                 }
             }
 
@@ -206,7 +206,7 @@ namespace Inventory.Application.Services
             var location = await _unitOfWork.Location.GetByIdAsync(id);
             if (location == null)
             {
-                throw new NotFoundException($"The location with ID {id} was not found.");
+                throw new NotFoundException("[Location][Update] Không tìm thấy vị trí.");
             }
 
             var newName = dto.Name?.Trim();
@@ -214,12 +214,12 @@ namespace Inventory.Application.Services
 
             if (!string.IsNullOrWhiteSpace(newName) && newName.Length > 255)
             {
-                throw new BadRequestException("Location name cannot exceed 255 characters.");
+                throw new BadRequestException("[Location][Update] Tên vị trí tối đa 255 ký tự.");
             }
 
             if (!string.IsNullOrWhiteSpace(newType) && newType.Length > 255)
             {
-                throw new BadRequestException("Location type cannot exceed 255 characters.");
+                throw new BadRequestException("[Location][Update] Loại vị trí tối đa 255 ký tự.");
             }
 
             // Validate parent cùng warehouse (nếu có)
@@ -228,12 +228,12 @@ namespace Inventory.Application.Services
                 var parent = await _unitOfWork.Location.GetByIdAsync(dto.ParentId.Value);
                 if (parent == null)
                 {
-                    throw new NotFoundException($"The parent location with ID {dto.ParentId.Value} was not found.");
+                    throw new NotFoundException("[Location][Update] Không tìm thấy vị trí cấp trên.");
                 }
 
                 if (parent.WarehouseId != location.WarehouseId)
                 {
-                    throw new BadRequestException("Parent location must belong to the same warehouse.");
+                    throw new BadRequestException("[Location][Update] Vị trí cấp trên phải thuộc cùng kho.");
                 }
 
                 // Chống tạo vòng (cycle) trong cây location
@@ -242,7 +242,7 @@ namespace Inventory.Application.Services
                 {
                     if (currentParentId.Value == id)
                     {
-                        throw new BadRequestException("Invalid hierarchy: a location cannot be its own ancestor.");
+                        throw new BadRequestException("[Location][Update] Cấu trúc không hợp lệ: không thể chọn vị trí cấp dưới làm vị trí cấp trên.");
                     }
 
                     var currentParent = await _unitOfWork.Location.GetByIdAsync(currentParentId.Value);
@@ -271,8 +271,7 @@ namespace Inventory.Application.Services
 
                     if (duplicate)
                     {
-                        throw new ConflictException(
-                            $"A location with the name '{newName}' already exists in this warehouse.");
+                        throw new ConflictException($"[Location][Update] Vị trí có tên '{newName}' đã tồn tại trong kho này.");
                     }
                 }
 
@@ -291,7 +290,7 @@ namespace Inventory.Application.Services
                     var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(location.WarehouseId.Value);
                     if (warehouse != null && warehouse.IsActive != true)
                     {
-                        throw new BadRequestException("Cannot activate this location because its warehouse is inactive. Please activate the warehouse first.");
+                        throw new BadRequestException("[Location][Update] Không thể kích hoạt vị trí vì kho chưa kích hoạt. Vui lòng kích hoạt kho trước.");
                     }
                 }
             }
@@ -317,7 +316,7 @@ namespace Inventory.Application.Services
             var location = await _unitOfWork.Location.GetByIdAsync(id);
             if (location == null)
             {
-                throw new NotFoundException($"The location with ID {id} was not found.");
+                throw new NotFoundException("[Location][Deactivate] Không tìm thấy vị trí.");
             }
 
             await _unitOfWork.Location.SetActiveStatusAsync(location, false);
@@ -330,7 +329,7 @@ namespace Inventory.Application.Services
             var location = await _unitOfWork.Location.GetByIdAsync(id);
             if (location == null)
             {
-                throw new NotFoundException($"The location with ID {id} was not found.");
+                throw new NotFoundException("[Location][Activate] Không tìm thấy vị trí.");
             }
 
             if (location.WarehouseId.HasValue)
@@ -338,14 +337,12 @@ namespace Inventory.Application.Services
                 var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(location.WarehouseId.Value);
                 if (warehouse == null)
                 {
-                    throw new NotFoundException(
-                        $"The warehouse with ID {location.WarehouseId.Value} for this location was not found.");
+                    throw new NotFoundException("[Location][Activate] Không tìm thấy kho của vị trí này.");
                 }
 
                 if (warehouse.IsActive != true)
                 {
-                    throw new BadRequestException(
-                        "Cannot activate this location because its warehouse is inactive. Please activate the warehouse first.");
+                    throw new BadRequestException("[Location][Activate] Không thể kích hoạt vị trí vì kho chưa kích hoạt. Vui lòng kích hoạt kho trước.");
                 }
             }
 
@@ -358,13 +355,13 @@ namespace Inventory.Application.Services
             var location = await _unitOfWork.Location.GetByIdAsync(id);
             if (location == null)
             {
-                throw new NotFoundException($"The location with ID {id} was not found.");
+                throw new NotFoundException("[Location][Delete] Không tìm thấy vị trí.");
             }
 
             // Yêu cầu phải deactivate trước khi xóa để tránh nhầm lẫn
             if (location.IsActive == true)
             {
-                throw new BadRequestException("Cannot delete an active location. Please deactivate it first.");
+                throw new BadRequestException("[Location][Delete] Không thể xóa vị trí đang hoạt động. Vui lòng ngừng hoạt động trước.");
             }
 
             // Không cho xóa nếu còn location con
@@ -372,7 +369,7 @@ namespace Inventory.Application.Services
             var hasChildren = allLocations.Any(l => l.ParentId == id);
             if (hasChildren)
             {
-                throw new BadRequestException("Cannot delete this location because it still has child locations. Please delete or reassign its child locations first.");
+                throw new BadRequestException("[Location][Delete] Không thể xóa vì còn vị trí cấp dưới. Vui lòng xóa hoặc gán lại vị trí cấp dưới trước.");
             }
 
             await _unitOfWork.Location.DeleteAsync(location);

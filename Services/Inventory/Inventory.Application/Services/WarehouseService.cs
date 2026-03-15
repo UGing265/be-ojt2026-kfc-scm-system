@@ -39,11 +39,11 @@ namespace Inventory.Application.Services
         public async Task<PagedResultDto<WarehouseDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? managerId = null)
         {
             if (page < 1)
-                throw new BadRequestException("Page must be greater than 0.");
+                throw new BadRequestException("[Warehouse][Get] Trang phải lớn hơn 0.");
             if (pageSize < 1 || pageSize > 100)
-                throw new BadRequestException("PageSize must be between 1 and 100.");
+                throw new BadRequestException("[Warehouse][Get] Số bản ghi mỗi trang phải từ 1 đến 100.");
             if (managerId.HasValue && managerId.Value < 1)
-                throw new BadRequestException("ManagerId must be greater than 0 when provided.");
+                throw new BadRequestException("[Warehouse][Get] ManagerId phải lớn hơn 0 khi có giá trị.");
 
             var (items, totalCount) = await _unitOfWork.Warehouse.GetPaginatedAsync(page, pageSize, isActive, search, managerId);
             var data = items.Select(w => new WarehouseDto
@@ -110,32 +110,32 @@ namespace Inventory.Application.Services
 
             if (string.IsNullOrWhiteSpace(code) || code.Length > 15)
             {
-                throw new BadRequestException("WarehouseCode cannot be empty and must not exceed 15 characters.");
+                throw new BadRequestException("[Warehouse][Create] Mã kho không được để trống và tối đa 15 ký tự.");
             }
 
             if (string.IsNullOrWhiteSpace(name) || name.Length > 255)
             {
-                throw new BadRequestException("Warehouse name is required and cannot exceed 255 characters.");
+                throw new BadRequestException("[Warehouse][Create] Tên kho bắt buộc và tối đa 255 ký tự.");
             }
 
             if (dto.Address != null && dto.Address.Length > 500)
             {
-                throw new BadRequestException("Warehouse address cannot exceed 500 characters.");
+                throw new BadRequestException("[Warehouse][Create] Địa chỉ kho tối đa 500 ký tự.");
             }
 
             if (dto.Phone != null && dto.Phone.Length > 50)
             {
-                throw new BadRequestException("Warehouse phone cannot exceed 50 characters.");
+                throw new BadRequestException("[Warehouse][Create] Số điện thoại kho tối đa 50 ký tự.");
             }
 
             if (dto.Email != null && dto.Email.Length > 255)
             {
-                throw new BadRequestException("Warehouse email cannot exceed 255 characters.");
+                throw new BadRequestException("[Warehouse][Create] Email kho tối đa 255 ký tự.");
             }
 
             if (dto.WarehouseType != null && dto.WarehouseType.Length > 100)
             {
-                throw new BadRequestException("Warehouse type cannot exceed 100 characters.");
+                throw new BadRequestException("[Warehouse][Create] Loại kho tối đa 100 ký tự.");
             }
 
             var allWarehouses = await _unitOfWork.Warehouse.GetAllAsync();
@@ -145,14 +145,13 @@ namespace Inventory.Application.Services
                 w.Name.ToLower() == name.ToLower());
             if (nameExists)
             {
-                throw new ConflictException(
-                    $"Conflict: A warehouse with the name '{name}' already exists.");
+                throw new ConflictException($"[Warehouse][Create] Kho có tên '{name}' đã tồn tại.");
             }
 
             var existing = await _unitOfWork.Warehouse.GetByCodeAsync(code);
             if (existing != null)
             {
-                throw new ConflictException($"Conflict: A warehouse with the code '{code}' already exists.");
+                throw new ConflictException($"[Warehouse][Create] Kho có mã '{code}' đã tồn tại.");
             }
 
             var warehouse = new Warehouse
@@ -196,7 +195,7 @@ namespace Inventory.Application.Services
             var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(id);
             if (warehouse == null)
             {
-                throw new NotFoundException($"The warehouse with ID {id} was not found.");
+                throw new NotFoundException("[Warehouse][Update] Không tìm thấy kho.");
             }
 
             // Cho phép update từng phần: field nào null/empty thì giữ nguyên
@@ -207,7 +206,7 @@ namespace Inventory.Application.Services
             {
                 if (newCode.Length > 15)
                 {
-                    throw new BadRequestException("WarehouseCode cannot exceed 15 characters.");
+                    throw new BadRequestException("[Warehouse][Update] Mã kho tối đa 15 ký tự.");
                 }
 
                 // Chỉ check trùng khi thực sự đổi code
@@ -216,7 +215,7 @@ namespace Inventory.Application.Services
                     var existing = await _unitOfWork.Warehouse.GetByCodeAsync(newCode);
                     if (existing != null && existing.Id != id)
                     {
-                        throw new ConflictException($"Conflict: A warehouse with the code '{newCode}' already exists.");
+                        throw new ConflictException($"[Warehouse][Update] Kho có mã '{newCode}' đã tồn tại.");
                     }
                 }
 
@@ -227,7 +226,7 @@ namespace Inventory.Application.Services
             {
                 if (newName.Length > 255)
                 {
-                    throw new BadRequestException("Warehouse name cannot exceed 255 characters.");
+                    throw new BadRequestException("[Warehouse][Update] Tên kho tối đa 255 ký tự.");
                 }
 
                 // Chỉ check trùng khi thực sự đổi name
@@ -240,8 +239,7 @@ namespace Inventory.Application.Services
                         w.Name.ToLower() == newName.ToLower());
                     if (duplicateName)
                     {
-                        throw new ConflictException(
-                            $"Conflict: A warehouse with the name '{newName}' already exists.");
+                        throw new ConflictException($"[Warehouse][Update] Kho có tên '{newName}' đã tồn tại.");
                     }
                 }
 
@@ -252,7 +250,7 @@ namespace Inventory.Application.Services
             {
                 if (dto.Address.Length > 500)
                 {
-                    throw new BadRequestException("Warehouse address cannot exceed 500 characters.");
+                    throw new BadRequestException("[Warehouse][Update] Địa chỉ kho tối đa 500 ký tự.");
                 }
 
                 warehouse.Address = dto.Address;
@@ -262,7 +260,7 @@ namespace Inventory.Application.Services
             {
                 if (dto.Phone.Length > 50)
                 {
-                    throw new BadRequestException("Warehouse phone cannot exceed 50 characters.");
+                    throw new BadRequestException("[Warehouse][Update] Số điện thoại kho tối đa 50 ký tự.");
                 }
 
                 warehouse.Phone = dto.Phone;
@@ -272,7 +270,7 @@ namespace Inventory.Application.Services
             {
                 if (dto.Email.Length > 255)
                 {
-                    throw new BadRequestException("Warehouse email cannot exceed 255 characters.");
+                    throw new BadRequestException("[Warehouse][Update] Email kho tối đa 255 ký tự.");
                 }
 
                 warehouse.Email = dto.Email;
@@ -282,7 +280,7 @@ namespace Inventory.Application.Services
             {
                 if (dto.WarehouseType.Length > 100)
                 {
-                    throw new BadRequestException("Warehouse type cannot exceed 100 characters.");
+                    throw new BadRequestException("[Warehouse][Update] Loại kho tối đa 100 ký tự.");
                 }
 
                 warehouse.WarehouseType = dto.WarehouseType;
@@ -306,7 +304,7 @@ namespace Inventory.Application.Services
                     var hasActiveLocation = locations.Any(l => l.WarehouseId == id && l.IsActive == true);
                     if (hasActiveLocation)
                     {
-                        throw new BadRequestException("Cannot deactivate this warehouse because it still has active locations. Please deactivate all locations of this warehouse first.");
+                        throw new BadRequestException("[Warehouse][Deactivate] Không thể ngừng hoạt động vì kho còn vị trí đang hoạt động.");
                     }
                 }
                 warehouse.IsActive = dto.IsActive.Value;
@@ -340,14 +338,14 @@ namespace Inventory.Application.Services
             var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(id);
             if (warehouse == null)
             {
-                throw new NotFoundException($"The warehouse with ID {id} was not found.");
+                throw new NotFoundException("[Warehouse][Deactivate] Không tìm thấy kho.");
             }
 
             var locations = await _unitOfWork.Location.GetAllAsync();
             var hasActiveLocation = locations.Any(l => l.WarehouseId == id && l.IsActive == true);
             if (hasActiveLocation)
             {
-                throw new BadRequestException("Cannot deactivate this warehouse because it still has active locations. Please deactivate all locations of this warehouse first.");
+                throw new BadRequestException("[Warehouse][Deactivate] Không thể ngừng hoạt động vì kho còn vị trí đang hoạt động.");
             }
 
             await _unitOfWork.Warehouse.SetActiveStatusAsync(warehouse, false);
@@ -359,7 +357,7 @@ namespace Inventory.Application.Services
             var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(id);
             if (warehouse == null)
             {
-                throw new NotFoundException($"The warehouse with ID {id} was not found.");
+                throw new NotFoundException("[Warehouse][Activate] Không tìm thấy kho.");
             }
 
             await _unitOfWork.Warehouse.SetActiveStatusAsync(warehouse, true);
@@ -371,13 +369,13 @@ namespace Inventory.Application.Services
             var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(id);
             if (warehouse == null)
             {
-                throw new NotFoundException($"The warehouse with ID {id} was not found.");
+                throw new NotFoundException("[Warehouse][Delete] Không tìm thấy kho.");
             }
 
             // Bắt buộc kho phải đã được deactivate trước khi xóa
             if (warehouse.IsActive == true)
             {
-                throw new BadRequestException("Cannot hard delete an active warehouse. Please deactivate it first.");
+                throw new BadRequestException("[Warehouse][Delete] Không thể xóa vì kho đang được sử dụng.");
             }
 
             // Không cho xóa nếu vẫn còn location (kể cả inactive)
@@ -385,7 +383,7 @@ namespace Inventory.Application.Services
             var anyLocation = locations.Any(l => l.WarehouseId == id);
             if (anyLocation)
             {
-                throw new BadRequestException("Cannot delete this warehouse because it still has locations. Please delete all locations of this warehouse first.");
+                throw new BadRequestException("[Warehouse][Delete] Không thể xóa vì kho đang được sử dụng.");
             }
 
             await _unitOfWork.Warehouse.DeleteAsync(warehouse);
