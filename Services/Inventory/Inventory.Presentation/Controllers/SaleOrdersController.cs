@@ -21,17 +21,22 @@ public class SaleOrdersController : ControllerBase
     }
 
     [HttpGet]
-    [SwaggerOperation("Get a paginated list of sale orders.", "Requires authentication. Optionally filter by status.")]
+    [SwaggerOperation(
+        Summary = "Get a paginated list of sale orders.", 
+        Description = "Requires authentication. Supports partial matching (case-insensitive) for orderNo, createdBy, and locationName (matches Source Location, Customer Name, or Customer Address).")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedResultDto<SaleOrderListItemDto>>> GetSaleOrders(
         [FromQuery] string? status,
+        [FromQuery] string? orderNo,
+        [FromQuery] string? locationName,
+        [FromQuery] string? createdBy,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
         if (pageSize > 20) pageSize = 20;
-        var result = await _saleOrderService.GetAllAsync(status, page, pageSize);
+        var result = await _saleOrderService.GetAllAsync(status, orderNo, locationName, createdBy, page, pageSize);
         return Ok(result);
     }
 
@@ -64,12 +69,21 @@ public class SaleOrdersController : ControllerBase
     public async Task<IActionResult> CreateSaleOrder([FromBody] CreateSaleOrderDto dto)
     {
         var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
+        int? managerId = null;
+        if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                     ?? User.FindFirst("sub")?.Value 
+                     ?? User.FindFirst("UserId")?.Value;
+
+        if (!int.TryParse(userIdStr, out var userId))
         {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+            return Unauthorized(new { message = "Invalid or missing UserId claim in token." });
         }
 
-        await _saleOrderService.CreateAsync(managerId, dto);
+        var userName = User.FindFirst("Fullname")?.Value ?? User.Identity?.Name ?? User.FindFirst("name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "Unknown";
+
+        await _saleOrderService.CreateAsync(managerId, userId, userName, dto);
         return StatusCode(201, new { message = "Sale order created successfully" });
     }
 
@@ -82,12 +96,19 @@ public class SaleOrdersController : ControllerBase
     public async Task<IActionResult> UpdateSaleOrderHeader(int id, [FromBody] UpdateSaleOrderDto dto)
     {
         var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
+        int? managerId = null;
+        if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                     ?? User.FindFirst("sub")?.Value 
+                     ?? User.FindFirst("UserId")?.Value;
+
+        if (!int.TryParse(userIdStr, out var userId))
         {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+            return Unauthorized(new { message = "Invalid or missing UserId claim in token." });
         }
 
-        await _saleOrderService.UpdateAsync(managerId, id, dto);
+        await _saleOrderService.UpdateAsync(managerId, userId, id, dto);
         return Ok(new { message = "Sale order updated successfully" });
     }
 

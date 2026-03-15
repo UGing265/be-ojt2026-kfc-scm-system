@@ -32,16 +32,22 @@ public class StockTransactionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetByDocumentId(int documentId)
     {
-        var managerId = GetManagerIdOrThrow();
+        var managerId = GetEffectiveManagerId();
         var transactions = await _stockTransactionService.GetByDocumentIdAsync(managerId, documentId);
         return Ok(transactions);
     }
 
-    private int GetManagerIdOrThrow()
+    private int GetEffectiveManagerId()
     {
         var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId) || managerId <= 0)
-            throw new BuildingBlocks.Exceptions.ForbiddenException("Invalid or missing ManagerId claim. Only managers can access stock transactions.");
-        return managerId;
+        if (int.TryParse(managerIdStr, out var mId)) return mId;
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                     ?? User.FindFirst("sub")?.Value 
+                     ?? User.FindFirst("UserId")?.Value;
+
+        if (int.TryParse(userIdStr, out var userId)) return userId;
+
+        throw new BuildingBlocks.Exceptions.ForbiddenException("Invalid or missing User/Manager identification in token.");
     }
 }
