@@ -18,6 +18,9 @@ public class ScrapOrderRepository : IScrapOrderRepository
     {
         return await _context.ScrapOrders
             .Include(s => s.ScrapOrderItems)
+            .Include(s => s.Warehouse)
+            .Include(s => s.Location)
+            .Include(s => s.ToLocation)
             .OrderBy(s => s.Id)
             .ToListAsync(cancellationToken);
     }
@@ -32,6 +35,9 @@ public class ScrapOrderRepository : IScrapOrderRepository
     {
         return await _context.ScrapOrders
             .Include(s => s.ScrapOrderItems)
+            .Include(s => s.Warehouse)
+            .Include(s => s.Location)
+            .Include(s => s.ToLocation)
             .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
     }
 

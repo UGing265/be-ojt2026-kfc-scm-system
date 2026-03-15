@@ -28,12 +28,15 @@ public class ScrapOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedResultDto<ScrapOrderListItemDto>>> GetScrapOrders(
         [FromQuery] string? status,
+        [FromQuery] string? scrapNo,
+        [FromQuery] string? locationName,
+        [FromQuery] string? createdBy,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
         if (pageSize > 20) pageSize = 20;
-        var result = await _scrapOrderService.GetAllAsync(status, page, pageSize, cancellationToken);
+        var result = await _scrapOrderService.GetAllAsync(status, page, pageSize, cancellationToken, scrapNo, locationName, createdBy);
         return Ok(result);
     }
 
@@ -65,13 +68,10 @@ public class ScrapOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> CreateScrapOrder([FromBody] CreateScrapOrderDto dto, CancellationToken cancellationToken)
     {
-        var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
-        {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
-        }
+        var managerId = GetEffectiveUserId();
+        var createdByName = User.FindFirst("Fullname")?.Value ?? User.Identity?.Name ?? "Unknown";
 
-        await _scrapOrderService.CreateAsync(managerId, dto, cancellationToken);
+        await _scrapOrderService.CreateAsync(managerId, createdByName, dto, cancellationToken);
         return StatusCode(201, new { message = "Scrap order created successfully" });
     }
 
@@ -85,12 +85,7 @@ public class ScrapOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CheckAvailability(int id, CancellationToken cancellationToken)
     {
-        var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
-        {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
-        }
-
+        var managerId = GetEffectiveUserId();
         var result = await _scrapOrderService.CheckAvailabilityAsync(managerId, id, cancellationToken);
         return Ok(new { message = $"Availability checked. Current status: {result.Status}", data = result });
     }
@@ -103,12 +98,7 @@ public class ScrapOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CompleteScrapOrder(int id, CancellationToken cancellationToken)
     {
-        var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
-        {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
-        }
-
+        var managerId = GetEffectiveUserId();
         await _scrapOrderService.MarkDoneAsync(managerId, id, cancellationToken);
         return Ok(new { message = "Scrap order completed successfully" });
     }
@@ -121,13 +111,21 @@ public class ScrapOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CancelScrapOrder(int id, CancellationToken cancellationToken)
     {
-        var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
-        {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
-        }
-
+        var managerId = GetEffectiveUserId();
         await _scrapOrderService.CancelAsync(managerId, id, cancellationToken);
         return Ok(new { message = "Scrap order cancelled successfully" });
+    }
+
+    private int GetEffectiveUserId()
+    {
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
+        if (int.TryParse(managerIdStr, out var managerId) && managerId > 0)
+            return managerId;
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (int.TryParse(userIdStr, out var userId) && userId > 0)
+            return userId;
+
+        throw new BuildingBlocks.Exceptions.ForbiddenException("Invalid or missing user identity in token.");
     }
 }

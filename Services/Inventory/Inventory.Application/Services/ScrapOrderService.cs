@@ -15,6 +15,7 @@ public class ScrapOrderService : IScrapOrderService
     private static readonly string Done = ScrapOrderStatus.Done.ToString().ToLowerInvariant();
     private static readonly string Cancelled = ScrapOrderStatus.Cancelled.ToString().ToLowerInvariant();
     private static readonly string StockPending = StockDocumentStatus.Pending.ToString().ToLowerInvariant();
+    private const string ScrapWarehouseCode = "VWH_SCRAP";
 
     private readonly IUnitOfWork _unitOfWork;
 
@@ -23,41 +24,64 @@ public class ScrapOrderService : IScrapOrderService
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
 
-    public async Task<PagedResultDto<ScrapOrderListItemDto>> GetAllAsync(string? status, int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        if (page <= 0) throw new BadRequestException("page must be greater than 0.");
-        if (pageSize <= 0) throw new BadRequestException("pageSize must be greater than 0.");
-
-        var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
-        var list = all.AsQueryable();
-
-        if (!string.IsNullOrWhiteSpace(status))
+        public async Task<PagedResultDto<ScrapOrderListItemDto>> GetAllAsync(
+            string? status,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken = default,
+            string? scrapNo = null,
+            string? locationName = null,
+            string? createdBy = null)
         {
-            var normalized = status.Trim().ToLowerInvariant();
-            list = list.Where(x => x.Status == normalized);
+            if (page <= 0) throw new BadRequestException("page must be greater than 0.");
+            if (pageSize <= 0) throw new BadRequestException("pageSize must be greater than 0.");
+
+            var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
+            var list = all.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                var normalized = status.Trim().ToLowerInvariant();
+                list = list.Where(x => x.Status != null && x.Status.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(scrapNo))
+            {
+                list = list.Where(x => x.ScrapNo.Contains(scrapNo, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(locationName))
+            {
+                list = list.Where(x => (x.Location?.Name ?? "").Contains(locationName, StringComparison.OrdinalIgnoreCase) ||
+                                       (x.Warehouse?.Name ?? "").Contains(locationName, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(createdBy))
+            {
+                list = list.Where(x => (x.CreatedByName ?? "").Contains(createdBy, StringComparison.OrdinalIgnoreCase));
+            }
+
+            var filtered = list.ToList();
+            var totalItems = filtered.Count;
+            var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
+
+            var items = filtered
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(MapListItem)
+                .ToList();
+
+            return new PagedResultDto<ScrapOrderListItemDto>
+            {
+                Items = items,
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalItems,
+                TotalPages = totalPages,
+                HasNext = page < totalPages,
+                HasPrevious = page > 1 && totalItems > 0
+            };
         }
-
-        var filtered = list.ToList();
-        var totalItems = filtered.Count;
-        var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
-
-        var items = filtered
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(MapListItem)
-            .ToList();
-
-        return new PagedResultDto<ScrapOrderListItemDto>
-        {
-            Items = items,
-            Page = page,
-            PageSize = pageSize,
-            TotalItems = totalItems,
-            TotalPages = totalPages,
-            HasNext = page < totalPages,
-            HasPrevious = page > 1 && totalItems > 0
-        };
-    }
 
     public async Task<ScrapOrderDetailDto> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
@@ -77,48 +101,52 @@ public class ScrapOrderService : IScrapOrderService
         };
     }
 
-    public async Task<ScrapOrderDetailDto> CreateAsync(int managerId, CreateScrapOrderDto dto, CancellationToken cancellationToken = default)
-    {
-        if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
-        if (dto.WarehouseId <= 0) throw new BadRequestException("WarehouseId is required.");
-        if (dto.LocationId <= 0) throw new BadRequestException("LocationId is required.");
-        if (dto.Item == null) throw new BadRequestException("Scrap order item is required.");
+        public async Task<ScrapOrderDetailDto> CreateAsync(int managerId, string createdByName, CreateScrapOrderDto dto, CancellationToken cancellationToken = default)
+        {
+            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
+            if (dto.WarehouseId <= 0) throw new BadRequestException("WarehouseId is required.");
+            if (dto.LocationId <= 0) throw new BadRequestException("LocationId is required.");
+            if (dto.Item == null) throw new BadRequestException("Scrap order item is required.");
 
-        var now = DateTime.UtcNow;
+            var now = DateTime.UtcNow;
 
-        // 1. Lấy danh sách kho cùng manager
-        var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
-        var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-        if (!managerWarehouseIds.Any())
-            throw new BadRequestException("No warehouses found for this manager.");
+            // 1. Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager.");
 
-        // 2. Validate warehouse + location thuộc kho cùng manager
-        if (!managerWarehouseIds.Contains(dto.WarehouseId))
-            throw new BadRequestException("Warehouse must belong to one of the warehouses managed by the staff's manager.");
+            // 2. Validate warehouse + location thuộc kho cùng manager
+            if (!managerWarehouseIds.Contains(dto.WarehouseId))
+                throw new BadRequestException("Warehouse must belong to one of the warehouses managed by the staff's manager.");
 
-        var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId);
-        if (location == null) throw new NotFoundException("Location not found.");
-        if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
-            throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
+            var location = await _unitOfWork.Location.GetByIdAsync(dto.LocationId);
+            if (location == null) throw new NotFoundException("Location not found.");
+            if (!location.WarehouseId.HasValue || !managerWarehouseIds.Contains(location.WarehouseId.Value))
+                throw new BadRequestException("Location must belong to one of the warehouses managed by the staff's manager.");
 
-        if (location.WarehouseId.Value != dto.WarehouseId)
-            throw new BadRequestException("Location must belong to the provided warehouse.");
+            if (location.WarehouseId.Value != dto.WarehouseId)
+                throw new BadRequestException("Location must belong to the provided warehouse.");
 
-        await ValidateProduct(dto.Item.ProductId);
-        if (dto.Item.Quantity <= 0) throw new BadRequestException("Quantity must be greater than 0.");
-        if (dto.Item.UomId <= 0) throw new BadRequestException("UomId is required.");
-        if (dto.Item.LotId <= 0) throw new BadRequestException("LotId is required.");
+            await ValidateProduct(dto.Item.ProductId);
+            if (dto.Item.Quantity <= 0) throw new BadRequestException("Quantity must be greater than 0.");
+            if (dto.Item.UomId <= 0) throw new BadRequestException("UomId is required.");
+            if (dto.Item.LotId <= 0) throw new BadRequestException("LotId is required.");
 
         var scrapNo = await GenerateScrapNoAsync(cancellationToken);
+        var scrapLocationId = await GetVirtualScrapLocationIdAsync();
 
-        var order = new ScrapOrder
-        {
-            ScrapNo = scrapNo,
-            WarehouseId = dto.WarehouseId,
-            LocationId = dto.LocationId,
-            Status = Draft,
-            CreatedAt = now
-        };
+            var order = new ScrapOrder
+            {
+                ScrapNo = scrapNo,
+                WarehouseId = dto.WarehouseId,
+                LocationId = dto.LocationId,
+                ToLocationId = scrapLocationId,
+                Status = Draft,
+                CreatedAt = now,
+                CreatedByName = createdByName,
+                CreatedById = managerId // Store the ID of the person who created it
+            };
 
         await _unitOfWork.ScrapOrder.AddAsync(order, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -144,7 +172,7 @@ public class ScrapOrderService : IScrapOrderService
             ReferenceId = order.Id,
             Origin = $"Scrap Order {scrapNo}",
             FromLocationId = dto.LocationId,
-            ToLocationId = null,
+            ToLocationId = scrapLocationId,
             Status = StockPending,
             CreatedAt = now
         };
@@ -160,7 +188,7 @@ public class ScrapOrderService : IScrapOrderService
             ProductId = createdItem.ProductId,
             UomId = createdItem.UomId,
             FromLocationId = dto.LocationId,
-            ToLocationId = null,
+            ToLocationId = scrapLocationId,
             LotId = createdItem.LotId,
             PlannedQty = createdItem.Quantity,
             ActualQty = 0,
@@ -334,7 +362,7 @@ public class ScrapOrderService : IScrapOrderService
 
     private async Task<string> GenerateScrapNoAsync(CancellationToken cancellationToken)
     {
-        const string prefix = "SO";
+        const string prefix = "SP";
         const int padWidth = 3;
 
         var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
@@ -400,11 +428,17 @@ public class ScrapOrderService : IScrapOrderService
             Id = order.Id,
             ScrapNo = order.ScrapNo,
             WarehouseId = order.WarehouseId,
+            WarehouseName = order.Warehouse?.Name,
             LocationId = order.LocationId,
+            LocationName = order.Location?.Name,
+            ToLocationId = order.ToLocationId,
+            ToLocationName = order.ToLocation?.Name,
             Status = order.Status,
             CreatedAt = order.CreatedAt,
             ConfirmedAt = order.ConfirmedAt,
             CompletedAt = order.CompletedAt,
+            CreatedById = order.CreatedById,
+            CreatedByName = order.CreatedByName,
             StockDocumentId = stockDocumentId,
             Items = order.ScrapOrderItems?.Select(i => new ScrapOrderItemDto
             {
@@ -432,7 +466,18 @@ public class ScrapOrderService : IScrapOrderService
             Status = order.Status,
             CreatedAt = order.CreatedAt,
             ConfirmedAt = order.ConfirmedAt,
-            CompletedAt = order.CompletedAt
+            CompletedAt = order.CompletedAt,
+            CreatedByName = order.CreatedByName
         };
+    }
+
+    private async Task<int?> GetVirtualScrapLocationIdAsync()
+    {
+        var scrapWarehouse = await _unitOfWork.Warehouse.GetByCodeWithLocationsAsync(ScrapWarehouseCode);
+
+        if (scrapWarehouse == null) return null;
+
+        var scrapLocation = scrapWarehouse.Locations.FirstOrDefault(l => l.Type?.ToLower() == "scrap");
+        return scrapLocation?.Id;
     }
 }
