@@ -128,6 +128,9 @@ public class ScrapOrderService : IScrapOrderService
             if (location.WarehouseId.Value != dto.WarehouseId)
                 throw new BadRequestException("Location must belong to the provided warehouse.");
 
+            if (location.WarehouseId.Value != dto.WarehouseId)
+                throw new BadRequestException("Location must belong to the provided warehouse.");
+
             await ValidateProduct(dto.Item.ProductId);
             if (dto.Item.Quantity <= 0) throw new BadRequestException("Quantity must be greater than 0.");
             if (dto.Item.UomId <= 0) throw new BadRequestException("UomId is required.");
@@ -148,61 +151,73 @@ public class ScrapOrderService : IScrapOrderService
                 CreatedById = managerId // Store the ID of the person who created it
             };
 
-        await _unitOfWork.ScrapOrder.AddAsync(order, cancellationToken);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.BeginTransactionAsync(cancellationToken);
+            try
+            {
+                await ValidateLot(dto.Item.LotId);
 
-        var item = new ScrapOrderItem
-        {
-            ScrapOrderId = order.Id,
-            ProductId = dto.Item.ProductId,
-            Quantity = dto.Item.Quantity,
-            UomId = dto.Item.UomId,
-            LotId = dto.Item.LotId,
-            Reason = dto.Item.Reason
-        };
-        order.ScrapOrderItems.Add(item);
-        await _unitOfWork.ScrapOrder.UpdateAsync(order);
+                await _unitOfWork.ScrapOrder.AddAsync(order, cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        // Tạo StockDocument liên kết
-        var stockDoc = new StockDocument
-        {
-            DocumentNo = $"SD/{order.Id:D5}",
-            DocumentType = "scrap_order",
-            ReferenceType = "scrap_order",
-            ReferenceId = order.Id,
-            Origin = $"Scrap Order {scrapNo}",
-            FromLocationId = dto.LocationId,
-            ToLocationId = scrapLocationId,
-            Status = StockPending,
-            CreatedAt = now
-        };
-        await _unitOfWork.StockDocument.AddAsync(stockDoc);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+                var item = new ScrapOrderItem
+                {
+                    ScrapOrderId = order.Id,
+                    ProductId = dto.Item.ProductId,
+                    Quantity = dto.Item.Quantity,
+                    UomId = dto.Item.UomId,
+                    LotId = dto.Item.LotId,
+                    Reason = dto.Item.Reason
+                };
+                order.ScrapOrderItems.Add(item);
+                await _unitOfWork.ScrapOrder.UpdateAsync(order);
 
-        // Tạo StockTransactions
-        var createdOrder = await GetOrderWithItemsOrThrow(order.Id, cancellationToken);
-        var createdItem = createdOrder.ScrapOrderItems.First();
-        var transaction = new StockTransaction
-        {
-            DocumentId = stockDoc.Id,
-            ProductId = createdItem.ProductId,
-            UomId = createdItem.UomId,
-            FromLocationId = dto.LocationId,
-            ToLocationId = scrapLocationId,
-            LotId = createdItem.LotId,
-            PlannedQty = createdItem.Quantity,
-            ActualQty = 0,
-            ReservedQty = 0,
-            TransactionType = "scrap_order",
-            Status = StockPending,
-            CreatedAt = now,
-            PlannedDate = now.Date
-        };
-        await _unitOfWork.StockTransaction.AddAsync(transaction);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+                // Tạo StockDocument liên kết
+                var stockDoc = new StockDocument
+                {
+                    DocumentNo = $"SD/{order.Id:D5}",
+                    DocumentType = "scrap_order",
+                    ReferenceType = "scrap_order",
+                    ReferenceId = order.Id,
+                    Origin = $"Scrap Order {scrapNo}",
+                    FromLocationId = dto.LocationId,
+                    ToLocationId = scrapLocationId,
+                    Status = StockPending,
+                    CreatedAt = now
+                };
+                await _unitOfWork.StockDocument.AddAsync(stockDoc);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return MapDetail(createdOrder, stockDoc.Id);
-    }
+                // Tạo StockTransactions
+                var createdOrder = await GetOrderWithItemsOrThrow(order.Id, cancellationToken);
+                var createdItem = createdOrder.ScrapOrderItems.First();
+                var transaction = new StockTransaction
+                {
+                    DocumentId = stockDoc.Id,
+                    ProductId = (int)createdItem.ProductId!,
+                    UomId = (int)createdItem.UomId!,
+                    FromLocationId = dto.LocationId,
+                    ToLocationId = scrapLocationId,
+                    LotId = createdItem.LotId!,
+                    PlannedQty = createdItem.Quantity ?? 0,
+                    ActualQty = 0,
+                    ReservedQty = 0,
+                    TransactionType = "scrap_order",
+                    Status = StockPending,
+                    CreatedAt = now,
+                    PlannedDate = now.Date
+                };
+                await _unitOfWork.StockTransaction.AddAsync(transaction);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+                await _unitOfWork.CommitTransactionAsync(cancellationToken);
+                return MapDetail(createdOrder, stockDoc.Id);
+            }
+            catch
+            {
+                await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+                throw;
+            }
+        }
 
     public async Task<ScrapOrderDetailDto> CheckAvailabilityAsync(int managerId, int id, CancellationToken cancellationToken = default)
     {
@@ -220,12 +235,12 @@ public class ScrapOrderService : IScrapOrderService
             var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
             if (docDetail != null)
             {
-                docDetail.Status = Ready;
+                docDetail.Status = StockPending;
                 await _unitOfWork.StockDocument.UpdateAsync(docDetail);
 
                 foreach (var t in docDetail.StockTransactions)
                 {
-                    t.Status = Ready;
+                    t.Status = StockPending;
                     await _unitOfWork.StockTransaction.UpdateAsync(t);
                 }
             }
@@ -298,6 +313,31 @@ public class ScrapOrderService : IScrapOrderService
 
             inventory.Quantity = (inventory.Quantity ?? 0) - qty;
             await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
+
+            // 2. Add stock to target (scrap) location
+            if (order.ToLocationId.HasValue)
+            {
+                var targetInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
+                    item.ProductId.Value, order.ToLocationId.Value, item.LotId);
+
+                if (targetInventory != null)
+                {
+                    targetInventory.Quantity = (targetInventory.Quantity ?? 0) + qty;
+                    await _unitOfWork.CurrentInventory.UpdateAsync(targetInventory);
+                }
+                else
+                {
+                    var newTargetInventory = new CurrentInventory
+                    {
+                        ProductId = item.ProductId.Value,
+                        LocationId = order.ToLocationId.Value,
+                        LotId = item.LotId,
+                        Quantity = qty,
+                        ReservedQuantity = 0
+                    };
+                    await _unitOfWork.CurrentInventory.AddAsync(newTargetInventory);
+                }
+            }
         }
 
         order.Status = Done;
@@ -360,6 +400,166 @@ public class ScrapOrderService : IScrapOrderService
         return MapDetail(order, stockDoc?.Id);
     }
 
+    public async Task<ScrapOrderDetailDto> UpdateAsync(int managerId, int id, CreateScrapOrderDto dto, CancellationToken cancellationToken = default)
+    {
+        if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
+        if (dto.WarehouseId <= 0) throw new BadRequestException("WarehouseId is required.");
+        if (dto.LocationId <= 0) throw new BadRequestException("LocationId is required.");
+        if (dto.Item == null) throw new BadRequestException("Scrap order item is required.");
+
+        var order = await GetOrderWithItemsOrThrow(id, cancellationToken);
+        if (order.Status != Draft)
+            throw new BadRequestException("Can only update scrap order from Draft status.");
+
+        await EnsureManagerAccessAsync(dto.WarehouseId, dto.LocationId, managerId);
+        
+        await ValidateProduct(dto.Item.ProductId);
+        if (dto.Item.Quantity <= 0) throw new BadRequestException("Quantity must be greater than 0.");
+        if (dto.Item.UomId <= 0) throw new BadRequestException("UomId is required.");
+        if (dto.Item.LotId <= 0) throw new BadRequestException("LotId is required.");
+
+        var scrapLocationId = await GetVirtualScrapLocationIdAsync();
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await ValidateLot(dto.Item.LotId);
+
+            // 1. Cập nhật ScrapOrder
+            order.WarehouseId = dto.WarehouseId;
+            order.LocationId = dto.LocationId;
+            order.ToLocationId = scrapLocationId;
+
+            // 2. Cập nhật ScrapOrderItem
+            var item = order.ScrapOrderItems.FirstOrDefault();
+            if (item != null)
+            {
+                item.ProductId = dto.Item.ProductId;
+                item.Quantity = dto.Item.Quantity;
+                item.UomId = dto.Item.UomId;
+                item.LotId = dto.Item.LotId;
+                item.Reason = dto.Item.Reason;
+            }
+            else
+            {
+                order.ScrapOrderItems.Add(new ScrapOrderItem
+                {
+                    ScrapOrderId = order.Id,
+                    ProductId = dto.Item.ProductId,
+                    Quantity = dto.Item.Quantity,
+                    UomId = dto.Item.UomId,
+                    LotId = dto.Item.LotId,
+                    Reason = dto.Item.Reason
+                });
+            }
+
+            await _unitOfWork.ScrapOrder.UpdateAsync(order);
+
+            // 3. Cập nhật StockDocument liên kết
+            var stockDoc = await FindLinkedStockDocument(id, cancellationToken);
+            if (stockDoc != null)
+            {
+                stockDoc.FromLocationId = dto.LocationId;
+                stockDoc.ToLocationId = scrapLocationId;
+                await _unitOfWork.StockDocument.UpdateAsync(stockDoc);
+
+                // 4. Cập nhật StockTransactions
+                var transactions = (await _unitOfWork.StockTransaction.GetByDocumentIdAsync(stockDoc.Id)).ToList();
+                var transaction = transactions.FirstOrDefault();
+                if (transaction != null)
+                {
+                    transaction.ProductId = dto.Item.ProductId;
+                    transaction.UomId = dto.Item.UomId;
+                    transaction.FromLocationId = dto.LocationId;
+                    transaction.ToLocationId = scrapLocationId;
+                    transaction.LotId = dto.Item.LotId;
+                    transaction.PlannedQty = dto.Item.Quantity;
+                    await _unitOfWork.StockTransaction.UpdateAsync(transaction);
+                    
+                    // Xóa các transaction thừa nếu có (do logic cũ hỗ trợ nhiều items)
+                    foreach (var extra in transactions.Skip(1))
+                    {
+                        await _unitOfWork.StockTransaction.DeleteAsync(extra);
+                    }
+                }
+                else
+                {
+                    // Tạo mới nếu chưa có
+                    var newTransaction = new StockTransaction
+                    {
+                        DocumentId = stockDoc.Id,
+                        ProductId = dto.Item.ProductId,
+                        UomId = dto.Item.UomId,
+                        FromLocationId = dto.LocationId,
+                        ToLocationId = scrapLocationId,
+                        LotId = dto.Item.LotId,
+                        PlannedQty = dto.Item.Quantity,
+                        ActualQty = 0,
+                        ReservedQty = 0,
+                        TransactionType = "scrap_order",
+                        Status = StockPending,
+                        CreatedAt = DateTime.UtcNow,
+                        PlannedDate = DateTime.UtcNow.Date
+                    };
+                    await _unitOfWork.StockTransaction.AddAsync(newTransaction);
+                }
+            }
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.CommitTransactionAsync(cancellationToken);
+
+            return MapDetail(order, stockDoc?.Id);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+            throw;
+        }
+    }
+
+    public async Task DeleteAsync(int managerId, int id, CancellationToken cancellationToken = default)
+    {
+        if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
+
+        var order = await GetOrderWithItemsOrThrow(id, cancellationToken);
+        if (order.Status != Draft)
+            throw new BadRequestException($"Cannot delete scrap order in {order.Status} status. Only Draft is allowed.");
+
+        await EnsureManagerAccessAsync(order.WarehouseId, order.LocationId, managerId);
+
+        await _unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            // 1. Tìm và xóa StockDocument + Transactions
+            var stockDoc = await FindLinkedStockDocument(id, cancellationToken);
+            if (stockDoc != null)
+            {
+                var transactions = (await _unitOfWork.StockTransaction.GetByDocumentIdAsync(stockDoc.Id)).ToList();
+                foreach (var t in transactions)
+                {
+                    await _unitOfWork.StockTransaction.DeleteAsync(t);
+                }
+                await _unitOfWork.StockDocument.DeleteAsync(stockDoc);
+            }
+
+            // 2. Xóa ScrapOrder và các Items (ScrapOrderItems)
+            // Lấy lại order với items đầy đủ để repo xóa cho chắc chắn
+            var orderWithItems = await _unitOfWork.ScrapOrder.GetByIdWithItemsAsync(id, cancellationToken);
+            if (orderWithItems != null)
+            {
+                await _unitOfWork.ScrapOrder.DeleteAsync(orderWithItems);
+            }
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            await _unitOfWork.CommitTransactionAsync(cancellationToken);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackTransactionAsync(cancellationToken);
+            throw;
+        }
+    }
+
     private async Task<string> GenerateScrapNoAsync(CancellationToken cancellationToken)
     {
         const string prefix = "SP";
@@ -397,6 +597,12 @@ public class ScrapOrderService : IScrapOrderService
     {
         var product = await _unitOfWork.Product.GetByIdAsync(productId);
         if (product == null) throw new NotFoundException($"Product {productId} not found.");
+    }
+
+    private async Task ValidateLot(int lotId)
+    {
+        var lot = await _unitOfWork.ProductLot.GetByIdAsync(lotId);
+        if (lot == null) throw new BadRequestException($"Lot {lotId} not found.");
     }
 
     private async Task EnsureManagerAccessAsync(int warehouseId, int locationId, int managerId)
