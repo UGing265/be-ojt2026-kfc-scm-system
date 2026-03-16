@@ -1,4 +1,4 @@
-using BuildingBlocks.Exceptions;
+﻿using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
@@ -155,6 +155,53 @@ namespace Inventory.Application.Services
             await _unitOfWork.StockTransaction.UpdateStockTransaction(transaction);
             await _unitOfWork.SaveChangesAsync();
         }
+        public async Task<IEnumerable<StockTransaction>> GetByInventoryIds(List<int> inventoryIds)
+        {
 
+            if (inventoryIds == null || !inventoryIds.Any())
+                throw new ArgumentException("Danh sách inventory không được rỗng");
+
+
+            var transactions = await _unitOfWork.StockTransaction.GetByInventoryIdsAsync(inventoryIds);
+
+          
+            if (transactions == null || !transactions.Any())
+                throw new KeyNotFoundException("Không tìm thấy transaction liên quan đến danh sách inventory");
+
+            foreach (var tx in transactions)
+            {
+                if (!tx.ProductId.HasValue)
+                    throw new InvalidOperationException($"Transaction {tx.Id} thiếu ProductId");
+
+                if (!tx.DocumentId.HasValue)
+                    throw new InvalidOperationException($"Transaction {tx.Id} thiếu DocumentId");
+
+                if (!tx.FromLocationId.HasValue || !tx.ToLocationId.HasValue)
+                    throw new InvalidOperationException($"Transaction {tx.Id} thiếu thông tin Location");
+
+                if (tx.PlannedQty < 0 || tx.ReservedQty < 0)
+                    throw new InvalidOperationException($"Transaction {tx.Id} có số lượng không hợp lệ");
+            }
+
+            return transactions;
+        }
+        public async Task<StockTransaction?> GetByProductLocationLot(int productId, int locationId, int? lotId)
+        {
+            if (productId <= 0 || locationId <= 0)
+                throw new ArgumentException("ProductId và LocationId không hợp lệ");
+
+            var transaction = await _unitOfWork.StockTransaction.GetByProductLocationLotAsync(productId, locationId, lotId);
+
+            if (transaction == null)
+                throw new KeyNotFoundException($"Không tìm thấy Transaction cho Product {productId}, Location {locationId}, Lot {lotId}");
+
+            if (!transaction.DocumentId.HasValue)
+                throw new InvalidOperationException($"Transaction {transaction.Id} thiếu DocumentId");
+
+            if (!transaction.ProductId.HasValue)
+                throw new InvalidOperationException($"Transaction {transaction.Id} thiếu ProductId");
+
+            return transaction;
+        }
     }
 }

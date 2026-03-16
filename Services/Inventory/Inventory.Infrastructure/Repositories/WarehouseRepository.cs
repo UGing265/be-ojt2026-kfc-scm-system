@@ -93,5 +93,12 @@ namespace Inventory.Infrastructure.Repositories
             _context.Warehouses.Remove(warehouse);
             return Task.CompletedTask;
         }
+
+        public async Task<Warehouse?> GetWarehouseByManagerIdAsync(int managerId)
+        {
+            return await _context.Warehouses.FirstOrDefaultAsync(w => w.ManagerId == managerId);
+        }
+
+        
     }
 }
