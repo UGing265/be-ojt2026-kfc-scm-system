@@ -116,7 +116,7 @@ namespace Authentication.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             //send verify to email
-            await SendEmailVerificationAsync(user.Email);
+            await SendEmailVerificationAsync(request.Email);
 
             //get role name since "user.Role.Name" doesnt work
             var roleRepository = _unitOfWork.RoleRepository;
@@ -212,6 +212,7 @@ namespace Authentication.Application.Services
             };
 
             await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
+            await _unitOfWork.SaveChangesAsync();
 
             string systemUrl = "http://localhost:5001/verify-email"; //change later
             await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);
