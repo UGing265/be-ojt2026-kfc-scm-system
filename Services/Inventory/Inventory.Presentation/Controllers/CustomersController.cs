@@ -1,6 +1,7 @@
 using Inventory.Application.DTOs.Customer;
 using Inventory.Application.IServices;
 using Inventory.Application.Validations.Customer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 

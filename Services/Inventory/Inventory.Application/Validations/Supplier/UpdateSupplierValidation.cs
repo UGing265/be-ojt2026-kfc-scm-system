@@ -8,10 +8,11 @@ public class UpdateSupplierValidation : AbstractValidator<UpdateSupplierRequest>
     public UpdateSupplierValidation()
     {
         RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Tên nhà cung cấp là bắt buộc")
+            .NotEmpty().WithMessage("Tên chỗ cung cấp là bắt buộc")
             .MaximumLength(255).WithMessage("Tên nhà cung cấp không được vượt quá 255 ký tự");
 
         RuleFor(x => x.ContactPerson)
+             .NotEmpty().WithMessage("Tên nhà cung cấp là bắt buộc")
             .MaximumLength(255).WithMessage("Tên người liên hệ không được vượt quá 255 ký tự");
 
         RuleFor(x => x.Phone)
