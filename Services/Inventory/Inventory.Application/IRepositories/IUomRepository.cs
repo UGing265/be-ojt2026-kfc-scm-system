@@ -21,4 +21,6 @@ public interface IUomRepository
     Task DeleteAsync(Uom uom);
 
     Task<bool> IsUsedByProductsOrStockTransactionsAsync(int uomId);
+
+    Task<decimal> ValidateUomAsync(int uomBaseId, int purchaseUomId);
 }

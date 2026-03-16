@@ -9,8 +9,8 @@ namespace Inventory.Application.IServices
 {
     public interface IPurchaseOrderOrchestrate
     {
-        Task<int> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input);
-        Task<int> ConfirmPurchaseOrderAsync(CreateConfirmPurchaseOrderInputDto input);
-        Task<int> CompletePurchaseOrderAsync(string poNo);
+        Task<CreateConfirmInventoryAdjustmentDto> ConfirmPurchaseOrderAsync(CreateConfirmInventoryAdjustmentDto input, int? managerId, int userId);
+        Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int? managerId, int userId);
+        Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int? managerId, int userId);
     }
 }

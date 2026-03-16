@@ -391,6 +391,17 @@ namespace Inventory.Application.Services
             await _unitOfWork.Warehouse.DeleteAsync(warehouse);
             await _unitOfWork.SaveChangesAsync();
         }
+        public async Task<Warehouse?> GetWarehouseByManagerIdAsync(int managerId)
+        {
+            if (managerId <= 0)
+                throw new ArgumentException("Mã quản lý phải lớn hơn 0");
 
+            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(managerId);
+
+            if (warehouse == null)
+                throw new KeyNotFoundException($"Không tìm thấy kho nào với mã quản lý {managerId}");
+
+            return warehouse;
+        }
     }
 }

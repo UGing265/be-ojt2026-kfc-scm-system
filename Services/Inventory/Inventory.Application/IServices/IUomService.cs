@@ -25,4 +25,6 @@ public interface IUomService
     Task<UomDto> UpdateBaseUnitByCategoryAsync(string category, UpdateBaseUomDto dto);
 
     Task DeleteAsync(int id);
+
+    Task<decimal> ValidateUomAsync(int uomBaseId, int purchaseUomId);
 }

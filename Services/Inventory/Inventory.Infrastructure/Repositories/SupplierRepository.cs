@@ -94,6 +94,10 @@ namespace Inventory.Infrastructure.Repositories
                 .FirstOrDefaultAsync();
         }
 
+        public async Task<Supplier?> GetSupplierById(int id)
+        {
+            return await _context.Suppliers.FindAsync(id);
+        }
 
     }
 }

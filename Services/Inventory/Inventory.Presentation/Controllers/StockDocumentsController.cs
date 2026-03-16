@@ -9,9 +9,9 @@ namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
-    [Produces("application/json")]
-    [SwaggerTag("Manage Stock Documents (read-only, filtered by manager's warehouses)")]
+    //[Authorize]
+    //[Produces("application/json")]
+    //[SwaggerTag("Manage Stock Documents (read-only, filtered by manager's warehouses)")]
     public class StockDocumentsController : ControllerBase
     {
         private readonly IStockDocumentService _stockDocumentService;
