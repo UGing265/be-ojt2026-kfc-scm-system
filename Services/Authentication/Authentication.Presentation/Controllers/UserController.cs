@@ -2,7 +2,8 @@ using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
 using Authentication.Application.Validations.User;
-using FluentValidation;
+using Authentication.Domain.Exceptions;
+using BuildingBlocks.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -29,83 +30,82 @@ namespace Authentication.Presentation.Controllers
         [HttpGet]
         [Authorize]
         [SwaggerOperation(Summary = "Get a paginated list of all users (Logged-in users only)")]
-        [SwaggerResponse(200, "Paginated list of users retrieved successfully", typeof(PagedResponse<GetAllUsersResponse>))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        public async Task<IActionResult> GetAllUsers([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
+        public async Task<IActionResult> GetAllUsers([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+            [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? roleId = null)
         {
-            var pagedResult = await _userservice.GetUsersPaginatedAsync(pageIndex, pageSize);
-            return Ok(pagedResult);
+            try
+            {
+                var pagedResult = await _userservice.GetPaginatedAsync(page, pageSize, isActive, search, roleId);
+                return Ok(pagedResult);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting all users");
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi lấy danh sách người dùng" });
+            }
         }
 
         [HttpGet("{id}")]
         [Authorize]
         [SwaggerOperation(Summary = "Get details of a specific user by ID (Logged-in users only)")]
-        [SwaggerResponse(200, "User details retrieved successfully", typeof(GetUserByIdResponse))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(404, "User not found", typeof(ErrorResponse))]
         public async Task<IActionResult> GetUserById([FromRoute] int id)
         {
-            var user = await _userservice.GetUserByIdAsync(id);
-            if (user == null)
-                return NotFound(new ErrorResponse { Message = "User not found" });
-
-            return Ok(user);
+            try
+            {
+                var user = await _userservice.GetUserByIdAsync(id);
+                return Ok(user);
+            }
+            catch (UserNotFoundException ex)
+            {
+                return NotFound(new ErrorResponse { Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error");
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi kiếm user" });
+            }
         }
 
         [HttpPost]
-        [SwaggerOperation(Summary = "Create a new user account for Administrator (use getall-role so choose roleid / require real email}")]
-        [SwaggerResponse(201, "User created successfully")]
-        [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+        [SwaggerOperation(Summary = "Create a new user account for Administrator (use getall-role so choose roleid / require real email)")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
             var validation = new CreateUserValidation();
             var validationResult = await validation.ValidateAsync(request);
             if (!validationResult.IsValid)
             {
-                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+                return StatusCode(422, new ErrorResponse { Message = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)) });
             }
 
             try
             {
                 var result = await _userservice.CreateUserAsync(request);
-
-                return CreatedAtAction(
-                    nameof(GetUserById),
-                    new { id = result.Id },
-                    result);
+                return CreatedAtAction(nameof(GetUserById), new { id = result.Id }, result);
             }
-            catch (InvalidOperationException ex)
+            catch (EmailAlreadyExistsException ex)
             {
-                _logger.LogWarning(ex, "Validation error during user creation for {Username}", request.Username);
-                return BadRequest(new ErrorResponse
-                {
-                    Message = ex.Message
-                });
+                return Conflict(new ErrorResponse { Message = ex.Message });
+            }
+            catch (UsernameAlreadyExistsException ex)
+            {
+                return Conflict(new ErrorResponse { Message = ex.Message });
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error during user creation for {Username}", request.Username);
-                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+                _logger.LogError(ex, "Error creating user");
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi tạo người dùng" });
             }
         }
 
         [HttpPut("{id}")]
         [SwaggerOperation(Summary = "Update user info")]
-        [SwaggerResponse(200, "User updated successfully")]
-        [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
-        [SwaggerResponse(404, "User not found", typeof(ErrorResponse))]
-        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
         public async Task<IActionResult> UpdateUser([FromRoute] int id, [FromBody] UpdateUserRequest request)
         {
             var validation = new UpdateUserValidation();
             var validationResult = await validation.ValidateAsync(request);
             if (!validationResult.IsValid)
             {
-                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+                return StatusCode(422, new ErrorResponse { Message = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)) });
             }
 
             try
@@ -114,41 +114,38 @@ namespace Authentication.Presentation.Controllers
 
                 if (result == null)
                 {
-                    return NotFound(new ErrorResponse { Message = "User not found" });
+                    return NotFound(new ErrorResponse { Message = "Không tìm thấy người dùng" });
                 }
 
                 return Ok(result);
             }
+            catch (UserNotFoundException ex)
+            {
+                return NotFound(new ErrorResponse { Message = ex.Message });
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during user update for ID {UserId}", id);
-                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi cập nhật người dùng" });
             }
         }
 
         [HttpDelete("{id}")]
         [SwaggerOperation(Summary = "Soft delete a user account (Admin only)")]
-        [SwaggerResponse(204, "User deleted successfully")]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
-        [SwaggerResponse(404, "User not found", typeof(ErrorResponse))]
         public async Task<IActionResult> SoftDeleteUser(int id)
         {
             var result = await _userservice.SoftDeleteUserAsync(id);
-            if (!result) return NotFound(new ErrorResponse { Message = "User not found" });
+            if (!result) return NotFound(new ErrorResponse { Message = "Không tìm thấy người dùng" });
             return NoContent();
         }
 
+
         [HttpPost("{id}/reactivate")]
         [SwaggerOperation(Summary = "Reactivate a locked/deleted user account (Admin only)")]
-        [SwaggerResponse(204, "User reactivated successfully")]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
-        [SwaggerResponse(404, "User not found", typeof(ErrorResponse))]
         public async Task<IActionResult> ReactivateUser(int id)
         {
             var result = await _userservice.ReactivateUserAsync(id);
-            if (!result) return NotFound(new ErrorResponse { Message = "User not found" });
+            if (!result) return NotFound(new ErrorResponse { Message = "Không tìm thấy người dùng" });
             return NoContent();
         }
 
@@ -159,7 +156,7 @@ namespace Authentication.Presentation.Controllers
             var validationResult = await validation.ValidateAsync(request);
             if (!validationResult.IsValid)
             {
-                throw new ValidationException(string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)));
+                return StatusCode(422, new ErrorResponse { Message = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)) });
             }
 
             try
@@ -168,40 +165,50 @@ namespace Authentication.Presentation.Controllers
 
                 if (result == null)
                 {
-                    return NotFound(new ErrorResponse { Message = "User not found" });
+                    return NotFound(new ErrorResponse { Message = "Không tìm thấy người dùng" });
                 }
 
-                return Ok(new { message = "User password updated successfully" });
+                return Ok(new { message = "Cập nhật mật khẩu người dùng thành công" });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new ErrorResponse { Message = ex.Message });
+            }
+            catch (BadRequestException ex)
+            {
+                return BadRequest(new ErrorResponse { Message = ex.Message });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during user update for ID {UserId}", id);
-                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi cập nhật người dùng" });
             }
         }
 
-        [SwaggerResponse(200, "User role updated successfully")]
-        [SwaggerResponse(400, "Invalid request payload", typeof(ValidationErrorResponse))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(403, "Forbidden: Admin role required", typeof(ErrorResponse))]
-        [SwaggerResponse(404, "User not found", typeof(ErrorResponse))]
-        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
+
         [HttpPut("{id}/user-role(admin)")]
+        [SwaggerOperation(Summary = "Update user info")]
         public async Task<IActionResult> UpdateUserForAdmin([FromRoute] int id, [FromBody] UpdateUserForAdminRequest request)
         {
             try
             {
                 var result = await _userservice.UpdateUserForAdminAsync(request, id);
+
                 if (result == null)
                 {
-                    return NotFound(new ErrorResponse { Message = "User not found" });
+                    return NotFound(new ErrorResponse { Message = "Không tìm thấy người dùng" });
                 }
-                return Ok(new { message = "User updated successfully" });
+
+                return Ok(result);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new ErrorResponse { Message = ex.Message });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during user update for ID {UserId}", id);
-                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi cập nhật người dùng" });
             }
         }
 
@@ -210,36 +217,35 @@ namespace Authentication.Presentation.Controllers
 
         [HttpPut("{staffId}/assign-manager/{managerId}")]
         [SwaggerOperation(Summary = "Assign a manager to a staff user (Admin/Manager only)")]
-        [SwaggerResponse(200, "Manager assigned successfully")]
-        [SwaggerResponse(400, "Validation/business error", typeof(ErrorResponse))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
         public async Task<IActionResult> AssignManager(int staffId, int managerId)
         {
             try
             {
                 await _userservice.AssignManagerIdAsync(staffId, managerId);
-                return Ok(new { message = "Manager assigned successfully" });
+                return Ok(new { message = "Gán quản lý thành công" });
+            }
+            catch (BadRequestException ex)
+            {
+                return BadRequest(new ErrorResponse { Message = ex.Message });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new ErrorResponse { Message = ex.Message });
+            }
+            catch (ForbiddenException ex)
+            {
+                return StatusCode(403, new ErrorResponse { Message = ex.Message });
             }
             catch (Exception ex)
             {
-                // Business/validation errors (e.g. invalid role, user not found)
-                if (ex is InvalidOperationException)
-                {
-                    return BadRequest(new ErrorResponse { Message = ex.Message });
-                }
                 _logger.LogError(ex, "Error assigning manager {ManagerId} to staff {StaffId}", managerId, staffId);
-                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi gán quản lý" });
             }
         }
 
 
         [HttpPut("{staffId}/unassign-manager")]
         [SwaggerOperation(Summary = "Unassign manager from a staff user (Admin can unassign anyone; Manager only their own staff)")]
-        [SwaggerResponse(200, "Manager unassigned successfully")]
-        [SwaggerResponse(400, "Validation/business error", typeof(ErrorResponse))]
-        [SwaggerResponse(401, "Unauthorized access", typeof(ErrorResponse))]
-        [SwaggerResponse(500, "Internal server error", typeof(ErrorResponse))]
         public async Task<IActionResult> UnassignManager(int staffId)
         {
             try
@@ -248,26 +254,33 @@ namespace Authentication.Presentation.Controllers
                 var actingRoleName = User.FindFirst(ClaimTypes.Role)?.Value;
                 if (string.IsNullOrWhiteSpace(actingUserIdClaim) || string.IsNullOrWhiteSpace(actingRoleName))
                 {
-                    return Unauthorized(new ErrorResponse { Message = "Invalid user context." });
+                    return Unauthorized(new ErrorResponse { Message = "Người dùng không có quyền thực hiện hành động này." });
                 }
                 var actingUserId = int.Parse(actingUserIdClaim);
                 await _userservice.UnAssignManagerAsync(staffId, actingUserId, actingRoleName);
-                return Ok(new { message = "Manager unassigned successfully" });
+                return Ok(new { message = "Hủy gán quản lý thành công" });
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new ErrorResponse { Message = ex.Message });
             }
             catch (InvalidOperationException ex)
             {
                 return BadRequest(new ErrorResponse { Message = ex.Message });
             }
+            catch (BadRequestException ex)
+            {
+                return BadRequest(new ErrorResponse { Message = ex.Message });
+            }
+            catch (ForbiddenException ex)
+            {
+                return StatusCode(403, new ErrorResponse { Message = ex.Message });
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error unassigning manager from staff {StaffId}", staffId);
-                return StatusCode(500, new ErrorResponse { Message = ex.Message });
+                return StatusCode(500, new ErrorResponse { Message = "Lỗi hủy gán quản lý" });
             }
         }
-
-
-
-
-
     }
 }

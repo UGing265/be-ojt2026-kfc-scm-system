@@ -60,7 +60,7 @@ namespace Authentication.Application.Services
             var result = await _roleRepository.GetRoleByIdAsync(id);
             if (result == null)
             {
-                throw new Exception("Role not found");
+                throw new KeyNotFoundException("Không tìm thấy vai trò");
             }
             return result;
         }
@@ -70,7 +70,7 @@ namespace Authentication.Application.Services
             var existingRole = await _roleRepository.GetRoleByIdAsync(id);
             if (existingRole == null)
             {
-                throw new Exception("Role not found");
+                throw new KeyNotFoundException("Không tìm thấy vai trò");
             }
 
             existingRole.Name = role.Name;

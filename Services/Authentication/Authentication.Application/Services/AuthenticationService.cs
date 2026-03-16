@@ -1,8 +1,9 @@
-using Authentication.Application.DTOs.Login;
+﻿using Authentication.Application.DTOs.Login;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
+using BuildingBlocks.Exceptions;
 using System.Security.Cryptography;
 
 namespace Authentication.Application.Services
@@ -42,19 +43,19 @@ namespace Authentication.Application.Services
             }
             if (user == null)
             {
-                throw new Exception("Invalid username/email or password.");
+                throw new NotFoundException("Email hoặc tên đăng nhập không tồn tại trong hệ thống.");
             }
 
             //check if email is active
             if (user.isActiveMail == false || user.Status != "Active")
             {
-                throw new Exception("Please verify your email before logging in. Check your inbox for the verification code.");
+                throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập. Kiểm tra hộp thư để nhận mã xác thực.");
             }
 
             //check password
             if(!_passwordHasher.VerifyPassword(request.Password, user.PasswordHash))
             {
-                throw new Exception("Invalid username/email or password.");
+                throw new UnauthorizedException("Email hoặc tên đăng nhập không đúng.");
             }
 
             //generate token
@@ -79,21 +80,21 @@ namespace Authentication.Application.Services
             var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
             if (existingEmail != null)
             {
-                throw new InvalidOperationException($"Email/Username already exists");
+                throw new ConflictException($"Email đã tồn tại trong hệ thống");
             }
 
             // Check if username already exists
             var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
             if (existingUsername != null)
             {
-                throw new InvalidOperationException($"Email/Username already exists");
+                throw new ConflictException($"Username đã tồn tại trong hệ thống");
             }
 
             var roleName = RegisterRole.Staff.ToString();
             var roleId = await _unitOfWork.RoleRepository.GetRoleByNameAsync(roleName);
             if (roleId == null)
             {
-                throw new InvalidOperationException($"Role '{roleName}' not found.");
+                throw new BadRequestException($"Role '{roleName}' không tồn tại.");
             }
 
             var user = new User
@@ -138,7 +139,7 @@ namespace Authentication.Application.Services
         {
             if (request.NewPassword != request.ConfirmPassword)
             {
-                throw new Exception("Passwords do not match. Please try again.");
+                throw new BadRequestException("Mật khẩu không trùng nhau, vui lòng thử lại.");
             }
             User user = await ValidateOtpAndGetUserAsync(request.Email, request.OtpCode);
 
@@ -157,10 +158,10 @@ namespace Authentication.Application.Services
             var token = await _otpRepository.GetValidOtpAsync(request.OtpCode);
             if (token == null)
             {
-                return new VerifyOtpResponse { Valid = false, Message = "Invalid or expired OTP code." };
+                throw new BadRequestException("Mã OTP không hợp lệ hoặc đã hết hạn.");
             }
 
-            return new VerifyOtpResponse { Valid = true, Message = "OTP verified successfully." };
+            return new VerifyOtpResponse { Valid = true, Message = "Xác thực email thành công!" };
         }
 
 
@@ -168,11 +169,11 @@ namespace Authentication.Application.Services
         {
             var user = await _userrepository.GetUserByEmailAsync(request.Email);
             if (user == null)
-                return new VerifyEmailResponse { Valid = false, Message = "Email not found." };
+                throw new NotFoundException("Không tìm thấy email trong hệ thống");
 
             var token = await _unitOfWork.EmailVerificationRepository.GetValidTokenAsync(user.Id, request.OtpCode);
             if (token == null)
-                return new VerifyEmailResponse { Valid = false, Message = "Invalid or expired verification code." };
+                throw new BadRequestException("Mã OTP không hợp lệ hoặc đã hết hạn.");
 
             // Mark token as used
             await _unitOfWork.EmailVerificationRepository.MarkAsUsedAsync(token);
@@ -183,7 +184,7 @@ namespace Authentication.Application.Services
             await _userrepository.UpdateUserAsync(user);
             await _unitOfWork.SaveChangesAsync();
 
-            return new VerifyEmailResponse { Valid = true, Message = "Email verified successfully!" };
+            return new VerifyEmailResponse { Valid = true, Message = "Xác thực email thành công!" };
         }
 
 
@@ -195,10 +196,10 @@ namespace Authentication.Application.Services
         {
             var user = await _userrepository.GetUserByEmailAsync(email);
             if (user == null)
-                throw new Exception("Email not found");
+                throw new NotFoundException("Không tìm thấy email trong hệ thống");
 
             if (user.isActiveMail == true)
-                throw new Exception("Email is already verified");
+                throw new BadRequestException("Email đã được xác thực trước đó");
 
             string otp = GenerateOtp();
             var utcNow = DateTime.UtcNow;
@@ -222,7 +223,7 @@ namespace Authentication.Application.Services
             var user = await _userrepository.GetUserByEmailAsync(request.Email);
             if (user == null)
             {
-                throw new Exception("Email not found.");
+                throw new NotFoundException("Không tìm thấy email trong hệ thống.");
             }
             string otp = GenerateOtp();
             var utcNow = DateTime.UtcNow;
@@ -243,11 +244,11 @@ namespace Authentication.Application.Services
         {
             var user = await _userrepository.GetUserByEmailAsync(email);
             if (user == null)
-                throw new Exception("Email not found.");
+                throw new NotFoundException("Không tìm thấy email trong hệ thống.");
 
             var token = await _otpRepository.GetValidTokenAsync(user.Id, otpCode);
             if (token == null)
-                throw new Exception("Invalid OTP code.");
+                throw new BadRequestException("Mã OTP không hợp lệ.");
 
             await _otpRepository.MarkAsUsedAsync(token);
 

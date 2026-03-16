@@ -16,7 +16,6 @@ namespace Authentication.Infrastructure.Repositories
         public async Task CreateTokenAsync(EmailVerificationToken token)
         {
             _context.EmailVerificationTokens.Add(token);
-            await _context.SaveChangesAsync();
         }
 
         public async Task<EmailVerificationToken?> GetValidTokenAsync(int userId, string otpCode)
@@ -25,13 +24,12 @@ namespace Authentication.Infrastructure.Repositories
                 .FirstOrDefaultAsync(x => x.UserId == userId
                                     && x.OtpCode == otpCode
                                     && !x.IsUsed
-                                    && x.ExpirationTime > DateTime.Now);
+                                    && x.ExpirationTime > DateTime.UtcNow);
         }
 
         public async Task MarkAsUsedAsync(EmailVerificationToken token)
         {
             token.IsUsed = true;
-            await _context.SaveChangesAsync();
         }
     }
 }
