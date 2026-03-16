@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs;
+﻿using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -84,5 +84,79 @@ namespace Inventory.Presentation.Controllers
 
             throw new BuildingBlocks.Exceptions.ForbiddenException("Invalid or missing User/Manager identification in token.");
         }
+        private int? GetManagerId()
+        {
+            var claim = User.FindFirst("managerId");
+            if (claim != null && int.TryParse(claim.Value, out var managerId))
+                return managerId;
+
+            return null; 
+        }
+
+        private int GetUserId()
+        {
+            var claim = User.FindFirst("userId");
+            if (claim == null || !int.TryParse(claim.Value, out var userId))
+                throw new UnauthorizedAccessException("Không tìm thấy hoặc claim userId không hợp lệ");
+
+            return userId;
+        }
+        [HttpGet("by-type/{type}")]
+        public async Task<IActionResult> GetByDocumentType(string type)
+        {
+            try
+            {
+                var managerId = GetManagerId();
+                var userId = GetUserId();
+
+                var documents = await _stockDocumentService.GetStockDocumentsByTypeAsync(type, managerId, userId);
+                return Ok(documents);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Có lỗi xảy ra", detail = ex.Message });
+            }
+        }
+        [HttpGet("by-status/{status}")]
+        public async Task<IActionResult> GetByStatus(string status)
+        {
+            try
+            {
+                var managerId = GetManagerId();
+                var userId = GetUserId();
+
+                var documents = await _stockDocumentService.GetPurchaseOrderDocumentsByStatusAsync(status, managerId, userId);
+                return Ok(documents);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Unauthorized(new { message = ex.Message });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Có lỗi xảy ra", detail = ex.Message });
+            }
+        }
+
     }
 }
