@@ -55,14 +55,16 @@ namespace Inventory.Application.Services
             }
             else
             {
-                var supplier = await _supplierService.GetSupplierById(input.SupplierId);
+                //nguyen dong var nay
+
+                var supplier = await _supplierService.GetSupplierByIdAsync(input.SupplierId);
                 if (supplier == null)
                 {
-                    supplier = await _supplierService.CreateSupplier(new Supplier
-                    {
-                        Name = "New Supplier",
-                        CreatedAt = DateTime.UtcNow
-                    });
+                    //supplier = await _supplierService.CreateSupplierAsync(new Supplier
+                    //{
+                    //    Name = "New Supplier",
+                    //    CreatedAt = DateTime.UtcNow
+                    //});
                 }
 
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
@@ -189,14 +191,16 @@ namespace Inventory.Application.Services
             }
             else
             {
-                var supplier = await _supplierService.GetSupplierById(input.SupplierId);
+                //nguyen dong var nay
+
+                var supplier = await _supplierService.GetSupplierByIdAsync(input.SupplierId);
                 if (supplier == null)
                 {
-                    supplier = await _supplierService.CreateSupplier(new Supplier
-                    {
-                        Name = "New Supplier",
-                        CreatedAt = DateTime.UtcNow
-                    });
+                    //supplier = await _supplierService.CreateSupplier(new Supplier
+                    //{
+                    //    Name = "New Supplier",
+                    //    CreatedAt = DateTime.UtcNow
+                    //});
                 }
 
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
