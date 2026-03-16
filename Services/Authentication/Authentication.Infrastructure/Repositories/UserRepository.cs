@@ -17,16 +17,38 @@ namespace Authentication.Infrastructure.Repositories
         }
 
         //get all users include status inactive with pagination
-        public async Task<(List<User> Users, int TotalCount)> GetUsersPaginatedAsync(int pageIndex, int pageSize)
+        public async Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null)
         {
-            var query = _context.Users.Include(u => u.Role);
+            var query = _context.Users.Include(u => u.Role).AsQueryable();
+            
+            if (isActive.HasValue)
+            {
+                query = query.Where(u => u.Status == (isActive.Value ? "Active" : "Inactive"));
+            }
+
+            if (roleId.HasValue)
+            {
+                query = query.Where(u => u.RoleId == roleId.Value);
+            }
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var searchTerm = search.Trim().ToLower();
+                query = query.Where(u =>
+                    (u.Username != null && u.Username.ToLower().Contains(searchTerm)) ||
+                    (u.Email != null && u.Email.ToLower().Contains(searchTerm)) ||
+                    (u.Fullname != null && u.Fullname.ToLower().Contains(searchTerm)) ||
+                    (u.Phone != null && u.Phone.ToLower().Contains(searchTerm)));
+            }
+
             var totalCount = await query.CountAsync();
-            var users = await query
-                .Skip((pageIndex - 1) * pageSize)
+            var items = await query
+                .OrderBy(u => u.Id)
+                .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
                 
-            return (users, totalCount);
+            return (items, totalCount);
         }
         //get by id
         public async Task<User?> GetUserByIdAsync(int id)

@@ -1,7 +1,6 @@
 using Authentication.Infrastructure.Data;
 using Authentication.Presentation.Extensions;
 using Authentication.Application.DTOs;
-using BuildingBlocks.Security;
 using BuildingBlocks.Web;
 using BuildingBlocks.Web.Middlewares;
 using Microsoft.EntityFrameworkCore;

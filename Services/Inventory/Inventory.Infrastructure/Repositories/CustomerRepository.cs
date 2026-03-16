@@ -49,16 +49,32 @@ public class CustomerRepository : ICustomerRepository
         return await _context.Customers.FindAsync(id);
     }
 
-    public async Task<(List<Customer> Customers, int TotalCount)> GetCustomersPaginatedAsync(int pageIndex, int pageSize)
+    public async Task<(IEnumerable<Customer> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null)
     {
-        var query = _context.Customers;
+        var query = _context.Customers.AsQueryable();
+        
+        if (isActive.HasValue)
+        {
+            query = query.Where(c => c.IsActive == isActive.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var searchTerm = search.Trim().ToLower();
+            query = query.Where(c =>
+                (c.CustomerName != null && c.CustomerName.ToLower().Contains(searchTerm)) ||
+                (c.Email != null && c.Email.ToLower().Contains(searchTerm)) ||
+                (c.Phone != null && c.Phone.ToLower().Contains(searchTerm)));
+        }
+
         var totalCount = await query.CountAsync();
-        var customers = await query
-            .Skip((pageIndex - 1) * pageSize)
+        var items = await query
+            .OrderBy(c => c.Id)
+            .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
 
-        return (customers, totalCount);
+        return (items, totalCount);
     }
 
     public async Task<Customer?> ReactivateCustomerAsync(int id)

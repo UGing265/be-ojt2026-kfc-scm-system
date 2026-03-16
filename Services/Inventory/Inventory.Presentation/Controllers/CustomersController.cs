@@ -9,6 +9,7 @@ namespace Inventory.Presentation.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [SwaggerTag("Manage Customers")]
+[Authorize]
 public class CustomersController : ControllerBase
 {
     private readonly ICustomerService _customerService;
@@ -21,9 +22,10 @@ public class CustomersController : ControllerBase
 
     //get all customers with pagination
     [HttpGet]
-    public async Task<IActionResult> GetAllCustomer([FromQuery] int pageIndex = 1, [FromQuery] int pageSize = 10)
+    public async Task<IActionResult> GetAllCustomer([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
+        [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
     {
-        var customers = await _customerService.GetCustomersPaginatedAsync(pageIndex, pageSize);
+        var customers = await _customerService.GetPaginatedAsync(page, pageSize, isActive, search);
         return Ok(customers);
     }
 
