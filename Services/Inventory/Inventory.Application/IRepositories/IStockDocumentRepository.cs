@@ -25,6 +25,8 @@ namespace Inventory.Application.IRepositories
         Task<int> CountByStatusAsync(string status, string? documentType = null);
         Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null);
         Task<int> CountByStatusAndLocationIdsAsync(string status, IEnumerable<int> locationIds, string? documentType = null);
+        Task<List<StockDocument>> GetStockDocumentByDocumentTypeAsync(string type);
+        Task<List<StockDocument>> GetPurchaseOrderDocumentByStatusAsync(string status);
 
     }
 }
