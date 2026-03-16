@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs;
+﻿using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
@@ -204,5 +204,29 @@ namespace Inventory.Infrastructure.Repositories
             _context.StockDocuments.Update(doc);
             await Task.CompletedTask;
         }
+        public async Task<List<StockDocument>> GetStockDocumentByDocumentTypeAsync(string type)
+        {
+            if (string.IsNullOrWhiteSpace(type))
+                throw new ArgumentException("DocumentType không được để trống");
+
+            return await _context.StockDocuments
+                .Where(x => x.DocumentType.Equals(type.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToListAsync();
+        }
+        public async Task<List<StockDocument>> GetPurchaseOrderDocumentByStatusAsync(string status)
+        {
+            if (string.IsNullOrWhiteSpace(status))
+                throw new ArgumentException("Status không được để trống");
+
+            return await _context.StockDocuments
+                .Include(x => x.FromLocation)
+                .Include(x => x.ToLocation)
+                .Where(x => x.DocumentType == StockDocumentType.PurchaseOrder.ToString()
+                         && x.Status.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(x => x.CreatedAt)
+                .ThenByDescending(x => x.Id)
+                .ToListAsync();
+        }
+
     }
 }
