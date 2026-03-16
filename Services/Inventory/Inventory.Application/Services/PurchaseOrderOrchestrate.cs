@@ -107,12 +107,9 @@ namespace Inventory.Application.Services
                 var supplier = await _supplierService.GetSupplierById(input.SupplierId);
                 if (supplier == null)
                 {
-                    supplier = await _supplierService.CreateSupplier(new Supplier
-                    {
-                        Name = "New Supplier",
-                        CreatedAt = DateTime.UtcNow
-                    });
+                    throw new ArgumentException($"Không tìm thấy nhà cung cấp với Id {input.SupplierId}");
                 }
+
 
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
@@ -313,8 +310,12 @@ namespace Inventory.Application.Services
             }
             else
             {
-                var supplier = await _supplierService.GetSupplierById(input.SupplierId)
-                              ?? await _supplierService.CreateSupplier(new Supplier { Name = "New Supplier", CreatedAt = DateTime.UtcNow });
+                var supplier = await _supplierService.GetSupplierById(input.SupplierId);
+                if (supplier == null)
+                {
+                    throw new ArgumentException($"Không tìm thấy nhà cung cấp với Id {input.SupplierId}");
+                }
+
 
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
