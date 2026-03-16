@@ -1,6 +1,6 @@
 using Inventory.Application.DTOs.Supplier;
-using Inventory.Application.DTOs.Common;
 using Inventory.Application.IServices;
+using Inventory.Application.Validations.Supplier;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Microsoft.AspNetCore.Authorization;
@@ -10,7 +10,7 @@ namespace Inventory.Presentation.Controllers;
 [Route("api/[controller]")]
 [ApiController]
 [SwaggerTag("Manage Suppliers")]
-[AllowAnonymous]
+[Authorize]
 public class SuppliersController : ControllerBase
 {
     private readonly ISupplierService _supplierService;
@@ -63,6 +63,13 @@ public class SuppliersController : ControllerBase
     [SwaggerOperation(Summary = "Create a new supplier")]
     public async Task<IActionResult> CreateSupplier([FromBody] CreateSupplierRequest request)
     {
+        var validation = new CreateSupplierValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            return StatusCode(422, new { Message = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)) });
+        }
+
         try
         {
             var supplier = await _supplierService.CreateSupplierAsync(request);
@@ -82,6 +89,13 @@ public class SuppliersController : ControllerBase
     [SwaggerOperation(Summary = "Update supplier information")]
     public async Task<IActionResult> UpdateSupplier([FromRoute] int id, [FromBody] UpdateSupplierRequest request)
     {
+        var validation = new UpdateSupplierValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            return StatusCode(422, new { Message = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)) });
+        }
+
         try
         {
             var supplier = await _supplierService.UpdateSupplierAsync(request, id);

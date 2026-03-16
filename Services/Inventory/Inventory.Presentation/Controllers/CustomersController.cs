@@ -1,8 +1,9 @@
-using Inventory.Application.IServices;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Authorization;
-using Swashbuckle.AspNetCore.Annotations;
 using Inventory.Application.DTOs.Customer;
+using Inventory.Application.IServices;
+using Inventory.Application.Validations.Customer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Swashbuckle.AspNetCore.Annotations;
 
 namespace Inventory.Presentation.Controllers;
 
@@ -56,6 +57,13 @@ public class CustomersController : ControllerBase
     [HttpPost]
      public async Task<IActionResult> CreateCustomer([FromBody] CreateCustomerRequest request)
      {
+        var validation = new CreateCustomerValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            return StatusCode(422, new { Message = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)) });
+        }
+
         try
         {
             var createdCustomer = await _customerService.CreateCustomerAsync(request);
@@ -79,6 +87,13 @@ public class CustomersController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateCustomer([FromRoute] int id, [FromBody] UpdateCustomerRequest request)
     {
+        var validation = new UpdateCustomerValidation();
+        var validationResult = await validation.ValidateAsync(request);
+        if (!validationResult.IsValid)
+        {
+            return StatusCode(422, new { Message = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage)) });
+        }
+
         try
         {
             var updatedCustomer = await _customerService.UpdateCustomerAsync(request, id);
