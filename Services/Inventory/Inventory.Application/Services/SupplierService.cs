@@ -175,6 +175,11 @@ namespace Inventory.Application.Services
                 Address = supplier.Address
             };
         }
+        public async Task<Supplier?> GetSupplierById(int id)
+        {
+            if (id <= 0) throw new ArgumentException("Invalid supplier id");
+            return await _unitOfWork.Supplier.GetSupplierById(id);
+        }
     }
 
 }

@@ -15,4 +15,5 @@ public interface ISupplierRepository
 
     //misc
     Task<Supplier?> CheckExistSupplierAsync(string phone, string email, string name);
+    Task<Supplier?> GetSupplierById(int id);
 }

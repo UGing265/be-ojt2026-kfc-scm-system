@@ -12,6 +12,5 @@ namespace Inventory.Application.IServices
         Task<CreateConfirmInventoryAdjustmentDto> ConfirmPurchaseOrderAsync(CreateConfirmInventoryAdjustmentDto input, int? managerId, int userId);
         Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int? managerId, int userId);
         Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int? managerId, int userId);
-        Task<int> CompletePurchaseOrderAsync(string poNo);
     }
 }

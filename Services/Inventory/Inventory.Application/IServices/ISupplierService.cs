@@ -13,5 +13,6 @@ namespace Inventory.Application.IServices
         Task<bool> ReactivateSupplierAsync(int id);
         Task<SupplierDto?> GetSupplierByIdAsync(int id);
         Task<PagedResultDto<SupplierDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null);
+        Task<Supplier?> GetSupplierById(int id);
     }
 }
