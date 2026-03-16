@@ -116,6 +116,32 @@ public class ScrapOrdersController : ControllerBase
         return Ok(new { message = "Scrap order cancelled successfully" });
     }
 
+    [HttpPut("{id}")]
+    [SwaggerOperation("Update a scrap order.", "Requires authentication. Only allowed when status is 'draft'.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateScrapOrder(int id, [FromBody] CreateScrapOrderDto dto, CancellationToken cancellationToken)
+    {
+        var managerId = GetEffectiveUserId();
+        await _scrapOrderService.UpdateAsync(managerId, id, dto, cancellationToken);
+        return Ok(new { message = "Scrap order updated successfully" });
+    }
+
+    [HttpDelete("{id}")]
+    [SwaggerOperation("Delete a scrap order.", "Requires authentication. Only allowed when status is 'draft'. Will delete linked stock documents and transactions.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteScrapOrder(int id, CancellationToken cancellationToken)
+    {
+        var managerId = GetEffectiveUserId();
+        await _scrapOrderService.DeleteAsync(managerId, id, cancellationToken);
+        return Ok(new { message = "Scrap order deleted successfully" });
+    }
+
     private int GetEffectiveUserId()
     {
         var managerIdStr = User.FindFirst("ManagerId")?.Value;
