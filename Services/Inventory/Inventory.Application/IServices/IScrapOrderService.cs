@@ -12,4 +12,6 @@ public interface IScrapOrderService
     Task<ScrapOrderDetailDto> CheckAvailabilityAsync(int managerId, int id, CancellationToken cancellationToken = default);
     Task<ScrapOrderDetailDto> MarkDoneAsync(int managerId, int id, CancellationToken cancellationToken = default);
     Task<ScrapOrderDetailDto> CancelAsync(int managerId, int id, CancellationToken cancellationToken = default);
+    Task<ScrapOrderDetailDto> UpdateAsync(int managerId, int id, CreateScrapOrderDto dto, CancellationToken cancellationToken = default);
+    Task DeleteAsync(int managerId, int id, CancellationToken cancellationToken = default);
 }

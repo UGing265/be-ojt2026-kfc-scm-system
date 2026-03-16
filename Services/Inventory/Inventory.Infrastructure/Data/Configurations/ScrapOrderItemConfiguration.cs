@@ -26,6 +26,8 @@ public class ScrapOrderItemConfiguration : IEntityTypeConfiguration<ScrapOrderIt
 
         entity.HasOne(d => d.ScrapOrder).WithMany(p => p.ScrapOrderItems)
             .HasForeignKey(d => d.ScrapOrderId)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade)
             .HasConstraintName("FK_scrap_order_items_scrap_orders");
 
         entity.HasOne(d => d.Product).WithMany()
