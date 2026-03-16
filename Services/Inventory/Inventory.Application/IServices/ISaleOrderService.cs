@@ -5,13 +5,13 @@ namespace Inventory.Application.IServices;
 public interface ISaleOrderService
 {
     // === Query ===
-    Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(string? status, int page, int pageSize);
+    Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(string? status, string? orderNo, string? locationName, string? createdBy, int page, int pageSize);
     Task<SaleOrderDetailDto> GetByIdAsync(int id);
     Task<SaleOrderStatusCountDto> GetStatusCountAsync();
 
     // === CRUD Header ===
-    Task<SaleOrderDetailDto> CreateAsync(int managerId, CreateSaleOrderDto dto);
-    Task<SaleOrderDetailDto> UpdateAsync(int managerId, int id, UpdateSaleOrderDto dto);
+    Task<SaleOrderDetailDto> CreateAsync(int? managerId, int userId, string? userName, CreateSaleOrderDto dto);
+    Task<SaleOrderDetailDto> UpdateAsync(int? managerId, int userId, int id, UpdateSaleOrderDto dto);
     Task DeleteAsync(int id);
 
     // === CRUD Items ===

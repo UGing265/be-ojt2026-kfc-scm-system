@@ -104,12 +104,13 @@ namespace Inventory.Application.Services
             }
             else
             {
-                var supplier = await _supplierService.GetSupplierById(input.SupplierId);
+                //nguyen dong var nay
+
+                var supplier = await _supplierService.GetSupplierByIdAsync(input.SupplierId);
                 if (supplier == null)
                 {
                     throw new ArgumentException($"Không tìm thấy nhà cung cấp với Id {input.SupplierId}");
                 }
-
 
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
@@ -208,56 +209,11 @@ namespace Inventory.Application.Services
                     CompletedAt = null
                 });
             }
-
             return input;
+
         }
-     
-        public async Task<int> CompletePurchaseOrderAsync(string poNo)
-        {
-            var doc = await _stockDocumentService.GetStockDocumentByPoNo(poNo);
-            if (doc == null)
-                throw new ArgumentException($"Không tìm thấy chứng từ với số PoNo {poNo}");
-            var po = await _purchaseOrderService.GetByIdAsync(doc.ReferenceId.Value);
-
-            po.Status = PurchaseOrderStatus.Completed.ToString();
-            po.CompletedAt = DateTime.UtcNow;
-            await _purchaseOrderService.UpdatePurchaseOrder(po);
-
-            doc.Status = StockDocumentStatus.Completed.ToString();
-            doc.CompletedAt = DateTime.UtcNow;
-            await _stockDocumentService.UpdateStockDocument(doc);
-
-            var transactions = await _stockTransactionService.GetByDocumentId(doc.Id);
-            foreach (var tran in transactions)
-            {
-                tran.Status = StockTransactionStatus.Completed.ToString();
-                tran.CompletedAt = DateTime.UtcNow;
-                await _stockTransactionService.UpdateStockTransaction(tran);
-
-                var inventory = await _currentInventoryService
-                .GetCurrentInventoryByLotIdAndProductIdAndLocationId((int)tran.ProductId, (int)tran.LotId, (int)tran.ToLocationId);
-
-                if (inventory == null)
-                {
-                    await _currentInventoryService.CreateCurrentInventory(new CurrentInventory
-                    {
-                        ProductId = tran.ProductId,
-                        LotId = tran.LotId,
-                        Quantity = tran.ActualQty ?? 0,
-                        LocationId = tran.ToLocationId, 
-                        ReservedQuantity = 0,
-                    });
-                }
-                else
-                {
-                    inventory.Quantity += tran.ActualQty ?? 0;
-                    await _currentInventoryService.UpdateCurrentInventory(inventory);
-                }
-
-            }
-
-            return po.Id;
-        }
+        
+       
 
         public async Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(
         CreateCompletePurchaseOrderInputDto input, int? managerId, int userId)

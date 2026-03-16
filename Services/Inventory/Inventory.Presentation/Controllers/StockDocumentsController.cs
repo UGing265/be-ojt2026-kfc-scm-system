@@ -24,7 +24,7 @@ namespace Inventory.Presentation.Controllers
         [HttpGet]
         [SwaggerOperation(
             Summary = "Get paginated list of stock documents",
-            Description = "Returns stock documents belonging to the current manager's warehouses. Supports filtering by status (pending, done, cancelled) and documentType (sale_order, transfer_order). Only accessible by managers.")]
+            Description = "Returns stock documents belonging to the current manager's warehouses. Supports filtering by status (pending, done, cancelled) and documentType (SaleOrder, TransferOrder). Only accessible by managers.")]
         [ProducesResponseType(typeof(PagedResultDto<StockDocumentListItemDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -35,7 +35,7 @@ namespace Inventory.Presentation.Controllers
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 5)
         {
-            var managerId = GetManagerIdOrThrow();
+            var managerId = GetEffectiveManagerId();
             if (pageSize > 20) pageSize = 20;
 
             var result = await _stockDocumentService.GetStockDocumentsAsync(managerId, status, documentType, page, pageSize);
@@ -52,7 +52,7 @@ namespace Inventory.Presentation.Controllers
         [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(int id)
         {
-            var managerId = GetManagerIdOrThrow();
+            var managerId = GetEffectiveManagerId();
             var result = await _stockDocumentService.GetStockDocumentByIdAsync(managerId, id);
             return Ok(result);
         }
@@ -60,23 +60,29 @@ namespace Inventory.Presentation.Controllers
         [HttpGet("status-count")]
         [SwaggerOperation(
             Summary = "Get count of stock documents by status",
-            Description = "Returns count of Pending, Done, and Cancelled stock documents belonging to the manager's warehouses. Optionally filter by documentType (sale_order, transfer_order).")]
+            Description = "Returns count of Pending, Done, and Cancelled stock documents belonging to the manager's warehouses. Optionally filter by documentType (SaleOrder, TransferOrder).")]
         [ProducesResponseType(typeof(StockDocumentStatusCountDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<IActionResult> GetStatusCount([FromQuery] string? documentType)
         {
-            var managerId = GetManagerIdOrThrow();
+            var managerId = GetEffectiveManagerId();
             var result = await _stockDocumentService.GetStatusCountAsync(managerId, documentType);
             return Ok(result);
         }
 
-        private int GetManagerIdOrThrow()
+        private int GetEffectiveManagerId()
         {
             var managerIdStr = User.FindFirst("ManagerId")?.Value;
-            if (!int.TryParse(managerIdStr, out var managerId) || managerId <= 0)
-                throw new BuildingBlocks.Exceptions.ForbiddenException("Invalid or missing ManagerId claim. Only managers can access stock documents.");
-            return 3;
+            if (int.TryParse(managerIdStr, out var mId)) return mId;
+
+            var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                         ?? User.FindFirst("sub")?.Value 
+                         ?? User.FindFirst("UserId")?.Value;
+
+            if (int.TryParse(userIdStr, out var userId)) return userId;
+
+            throw new BuildingBlocks.Exceptions.ForbiddenException("Invalid or missing User/Manager identification in token.");
         }
     }
 }

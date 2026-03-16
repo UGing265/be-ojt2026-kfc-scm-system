@@ -3,12 +3,6 @@ using Authentication.Domain.Entities;
 using Authentication.Infrastructure.Data;
 using Authentication.Infrastructure.Ulties;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace Authentication.Infrastructure.Repositories
 {
     public class EmailRepository : IEmailRepository
@@ -48,6 +42,19 @@ namespace Authentication.Infrastructure.Repositories
                 to,
                 loginUrl: loginUrl
             );
+        }
+
+        public async Task<string?> GetEmailVerificationTemplate(string email, string to, string otp, string systemUrl)
+        {
+            var user = await GetUserByEmailAsync(email);
+            if (user == null) { throw new Exception("User not found"); }
+
+            return EmailVerificationTemplate.Build(
+                userName: user.Username,
+                to: to,
+                otp: otp,
+                systemUrl: systemUrl
+                );
         }
     }
 }

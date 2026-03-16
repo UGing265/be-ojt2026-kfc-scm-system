@@ -17,6 +17,7 @@ namespace Authentication.Application.IRepositories
         Task<User?> GetUserByEmailAsync(string email);
         Task<User?> CheckExistEmailAsync(string email);
         Task<User?> CheckExistUsernameAsync(string username);
+        Task<User?> CheckIfEmailRealAsync(bool email);
 
         //crud
         Task<User> CreateUserAsync(User user);
