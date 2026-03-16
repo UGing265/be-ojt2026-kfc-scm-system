@@ -19,4 +19,6 @@ public interface ILocationRepository
     Task SetActiveStatusAsync(Location location, bool isActive);
 
     Task DeleteAsync(Location location);
+    Task<List<Location>> GetLocationByWarehouseIdAsync(int warehouseId);
+
 }

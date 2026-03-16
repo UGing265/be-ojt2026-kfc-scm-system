@@ -19,6 +19,8 @@ namespace Inventory.Application.Services
         private readonly ISupplierService _supplierService;
         private readonly IProductLotService _lotService;
         private readonly IUomService _uomService;
+        private readonly IWarehouseService _warehouseService;
+        private readonly ILocationService _locationService;
 
         public PurchaseOrderOrchestrate(
             IPurchaseOrderService purchaseOrderService,
@@ -29,7 +31,9 @@ namespace Inventory.Application.Services
             IProductService productService,
             ISupplierService supplierService,
             IProductLotService lotService,
-            IUomService uomService)
+            IUomService uomService,
+            IWarehouseService warehouseService,
+            ILocationService locationService)
         {
             _purchaseOrderService = purchaseOrderService;
             _stockDocumentService = stockDocumentService;
@@ -40,35 +44,63 @@ namespace Inventory.Application.Services
             _supplierService = supplierService;
             _lotService = lotService;
             _uomService = uomService;
+            _warehouseService = warehouseService;
+            _locationService = locationService;
         }
-      
-        public async Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int managerId)
+
+        public async Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int? managerId , int userId)
         {
+            var effectiveManagerId = managerId ?? userId;
+            if (effectiveManagerId <= 0)
+                throw new ArgumentException("ManagerId hoặc UserId hợp lệ là bắt buộc");
+           
+
             if (input.ToLocationId == null || input.ToLocationId == 0)
                 throw new ArgumentException("Kho nhận hàng là bắt buộc và không được để trống hoặc bằng 0");
 
-            var existingDoc = await _stockDocumentService.GetStockDocumentByIdAsync(managerId,input.DocId);
-            PurchaseOrder po;
-            StockDocument doc = new StockDocument
+            StockDocument existingDoc = null;
+            if (input.DocId > 0)
             {
-                Id = existingDoc.Id,
-                DocumentNo = existingDoc.DocumentNo,
-                DocumentType = existingDoc.DocumentType,
-                ReferenceType = existingDoc.ReferenceType,
-                ReferenceId = existingDoc.ReferenceId,
-                Origin = existingDoc.Origin,
-                FromLocationId = existingDoc.FromLocationId,
-                ToLocationId = existingDoc.ToLocationId,
-                Status = existingDoc.Status,
-                CreatedAt = existingDoc.CreatedAt,
-                CompletedAt = existingDoc.CompletedAt
-            };
+                existingDoc = await _stockDocumentService.GetStockDocumentById(input.DocId);
+
+                if (existingDoc != null && existingDoc.Status == StockDocumentStatus.Completed.ToString())
+                    throw new InvalidOperationException("Không thể tạo mới từ chứng từ đã hoàn tất");
+
+                var warehouse = await _warehouseService.GetWarehouseByManagerIdAsync(effectiveManagerId);
+                var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+
+                if (!locations.Any(l => l.Id == existingDoc.ToLocationId) &&
+                    !locations.Any(l => l.Id == existingDoc.FromLocationId))
+                    throw new InvalidOperationException("Manager không có quyền quản lý chứng từ này");
+            }
+            else
+            {
+               
+                var warehouse = await _warehouseService.GetWarehouseByManagerIdAsync(effectiveManagerId);
+                var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+
+                if (!locations.Any(l => l.Id == input.ToLocationId))
+                    throw new InvalidOperationException("Manager không có quyền nhập hàng ở kho này");
+            }
+
+
+            if (input.PlannedDate <= DateTime.UtcNow.Date)
+                throw new ArgumentException("Ngày kế hoạch phải từ ngày mai trở đi");
+
+            PurchaseOrder po;
+
+
+            StockDocument doc = null;
+         
 
 
             if (existingDoc != null)
             {
                 po = await _purchaseOrderService.GetByIdAsync(existingDoc.ReferenceId.Value);
-               
+                input.DocId = existingDoc.Id; 
+                doc = existingDoc;
+              
+                po = await _purchaseOrderService.GetByIdAsync(existingDoc.ReferenceId.Value);
             }
             else
             {
@@ -101,17 +133,20 @@ namespace Inventory.Application.Services
                     DocumentType = StockDocumentType.PurchaseOrder.ToString(),
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
-                    Origin = input.origin,
                     FromLocationId = supplier.Id,
                     ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Draft.ToString(),
                     CreatedAt = null,
                     CompletedAt = null
                 });
+                input.DocId = doc.Id;
             }
 
             foreach (var item in input.Items)
             {
+                if (item.ExpirationDate == default || item.ExpirationDate <= DateTime.UtcNow.Date)
+                    throw new ArgumentException("Ngày hết hạn phải từ ngày mai trở đi");
+
                 var lot = await _lotService.GetByIdAsync(item.LotId);
                 if (lot == null)
                 {
@@ -226,57 +261,60 @@ namespace Inventory.Application.Services
 
             return po.Id;
         }
-        
-        public async Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int managerId)
+
+        public async Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(
+        CreateCompletePurchaseOrderInputDto input, int? managerId, int userId)
         {
+            var effectiveManagerId = managerId ?? userId;
+            if (effectiveManagerId <= 0)
+                throw new ArgumentException("ManagerId hoặc UserId hợp lệ là bắt buộc");
+
             if (input.ToLocationId == null || input.ToLocationId == 0)
                 throw new ArgumentException("Kho nhận hàng là bắt buộc và không được để trống hoặc bằng 0");
-            var existingDoc = await _stockDocumentService.GetStockDocumentByIdAsync(managerId,input.DocId);
+
+            StockDocument existingDoc = null;
+            if (input.DocId > 0)
+            {
+                existingDoc = await _stockDocumentService.GetStockDocumentById(input.DocId);
+                if (existingDoc != null && existingDoc.Status == StockDocumentStatus.Completed.ToString())
+                    throw new InvalidOperationException("Không thể Completed chứng từ đã hoàn tất");
+
+                var warehouse = await _warehouseService.GetWarehouseByManagerIdAsync(effectiveManagerId);
+                var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+                if (!locations.Any(l => l.Id == existingDoc.ToLocationId) &&
+                    !locations.Any(l => l.Id == existingDoc.FromLocationId))
+                    throw new InvalidOperationException("Manager không có quyền quản lý chứng từ này");
+            }
+            else
+            {
+                var warehouse = await _warehouseService.GetWarehouseByManagerIdAsync(effectiveManagerId);
+                var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+                if (!locations.Any(l => l.Id == input.ToLocationId))
+                    throw new InvalidOperationException("Manager không có quyền nhập hàng ở kho này");
+            }
+
+            if (input.PlannedDate <= DateTime.UtcNow.Date)
+                throw new ArgumentException("Ngày kế hoạch phải từ ngày mai trở đi");
+
             PurchaseOrder po;
-            StockDocument doc = new StockDocument{
-                Id = existingDoc.Id,
-                DocumentNo = existingDoc.DocumentNo,
-                DocumentType = existingDoc.DocumentType,
-                ReferenceType = existingDoc.ReferenceType,
-                ReferenceId = existingDoc.ReferenceId,
-                Origin = existingDoc.Origin,
-                FromLocationId = existingDoc.FromLocationId,
-                ToLocationId = existingDoc.ToLocationId,
-                Status = existingDoc.Status,
-                CreatedAt = existingDoc.CreatedAt,
-                CompletedAt = existingDoc.CompletedAt,
-            };
-        
+            StockDocument doc;
 
             if (existingDoc != null)
             {
                 po = await _purchaseOrderService.GetByIdAsync(existingDoc.ReferenceId.Value);
-                
-                if (po.Status != PurchaseOrderStatus.Confirmed.ToString())
-                    throw new InvalidOperationException("Chỉ những đơn đã Confirmed mới được Completed");
+                if (po.Status != PurchaseOrderStatus.Confirmed.ToString()
+                && po.Status != PurchaseOrderStatus.PartiallyReceived.ToString())
+                {
+                    throw new InvalidOperationException("Chỉ đơn Confirmed hoặc PartiallyReceived mới được Completed");
+                }
 
-                po.SupplierId = input.SupplierId;
-                po.ToLocationId = input.ToLocationId;               
-                po.ConfirmedAt = DateTime.UtcNow;
-                await _purchaseOrderService.UpdatePurchaseOrder(po);
 
-                doc.FromLocationId = input.SupplierId;
-                doc.Status = StockDocumentStatus.Confirmed.ToString();
-                doc.ToLocationId = input.ToLocationId;
-                doc.CreatedAt = DateTime.UtcNow;
-                await _stockDocumentService.UpdateStockDocument(doc);
+                doc = existingDoc;
             }
             else
             {
-                var supplier = await _supplierService.GetSupplierById(input.SupplierId);
-                if (supplier == null)
-                {
-                    supplier = await _supplierService.CreateSupplier(new Supplier
-                    {
-                        Name = "New Supplier",
-                        CreatedAt = DateTime.UtcNow
-                    });
-                }
+                var supplier = await _supplierService.GetSupplierById(input.SupplierId)
+                              ?? await _supplierService.CreateSupplier(new Supplier { Name = "New Supplier", CreatedAt = DateTime.UtcNow });
 
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
@@ -284,8 +322,7 @@ namespace Inventory.Application.Services
                     Status = PurchaseOrderStatus.Confirmed.ToString(),
                     ToLocationId = input.ToLocationId,
                     CreatedAt = DateTime.UtcNow,
-                    ConfirmedAt = DateTime.UtcNow,
-                    CompletedAt = null
+                    ConfirmedAt = DateTime.UtcNow
                 });
 
                 var countPo = (await _stockDocumentService.GetAllAsync()).Count();
@@ -297,51 +334,44 @@ namespace Inventory.Application.Services
                     DocumentType = StockDocumentType.PurchaseOrder.ToString(),
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
-                    Origin = input.origin,
                     FromLocationId = supplier.Id,
                     ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Confirmed.ToString(),
-                    CreatedAt = DateTime.UtcNow,
-                    CompletedAt = null
+                    CreatedAt = DateTime.UtcNow
                 });
             }
 
             foreach (var item in input.Items)
             {
                 if (item.RealQuantity <= 0)
-                {
-                    throw new InvalidOperationException(
-                        $"Bạn phải nhập RealQuantity cho sản phẩm {item.ProductId} trước khi xác nhận đơn hàng."
-                    );
-                }
-                var product = await _productService.GetByIdAsync(item.ProductId);
-                if (product == null)
-                    throw new ArgumentException($"Không tìm thấy sản phẩm với mã {item.ProductId}");
+                    throw new InvalidOperationException($"Bạn phải nhập RealQuantity cho sản phẩm {item.ProductId}");
+
+                var product = await _productService.GetByIdAsync(item.ProductId)
+                              ?? throw new ArgumentException($"Không tìm thấy sản phẩm {item.ProductId}");
+
                 var transactions = await _stockTransactionService.GetByDocumentId(doc.Id);
                 var confirmedTran = transactions.FirstOrDefault(t =>
                     t.ProductId == item.ProductId &&
                     t.LotId == item.LotId &&
                     t.Status == StockTransactionStatus.Confirmed.ToString());
 
-                decimal planRemaining = confirmedTran != null && confirmedTran.PlannedQty.HasValue ? confirmedTran.PlannedQty.Value: item.Quantity;
+                decimal planRemaining = confirmedTran?.PlannedQty ?? item.Quantity;
+
                 var poItem = await _purchaseOrderItemService.GetByPurchaseOrderIdAndProductId(po.Id, item.ProductId);
-                if (poItem != null)
-                {   
-                    if (po.Status == PurchaseOrderStatus.Draft.ToString())
+                if (poItem == null)
+                {
+                    poItem = await _purchaseOrderItemService.CreatePurchaseOrderItem(new PurchaseOrderItem
                     {
-                        poItem.OrderedQty = item.Quantity;
-                        poItem.Subtotal = poItem.UnitPrice * poItem.OrderedQty;
-                        await _purchaseOrderItemService.UpdatePurchaseOrderItem(poItem);
-
-                        po.Status = PurchaseOrderStatus.Confirmed.ToString();
-                        po.ConfirmedAt = DateTime.UtcNow;
-                        await _purchaseOrderService.UpdatePurchaseOrder(po);
-
-                        doc.Status = StockDocumentStatus.Confirmed.ToString();
-                        doc.CreatedAt = DateTime.UtcNow;
-                        await _stockDocumentService.UpdateStockDocument(doc);
-                    }
-
+                        PurchaseOrderId = po.Id,
+                        ProductId = item.ProductId,
+                        OrderedQty = item.Quantity, 
+                        ReceivedQty = item.RealQuantity,
+                        UnitPrice = product.StockPrice,
+                        Subtotal = product.StockPrice * item.Quantity
+                    });
+                }
+                else
+                {
                     var totalReceived = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
                     if (item.RealQuantity > planRemaining)
                         throw new InvalidOperationException("Số lượng thực tế không được vượt quá số lượng kế hoạch còn lại");
@@ -349,32 +379,15 @@ namespace Inventory.Application.Services
                     if (totalReceived > poItem.OrderedQty)
                         throw new InvalidOperationException("Tổng số lượng đã nhận không được vượt quá số lượng đã đặt");
 
-
-                    if (poItem.ReceivedQty == null)
-                        poItem.ReceivedQty = item.RealQuantity;
-                    else
-                        poItem.ReceivedQty += item.RealQuantity;
-
+                    poItem.ReceivedQty = totalReceived;
                     poItem.Subtotal = poItem.UnitPrice * poItem.OrderedQty;
                     await _purchaseOrderItemService.UpdatePurchaseOrderItem(poItem);
                 }
-                else
-                {
-                    await _purchaseOrderItemService.CreatePurchaseOrderItem(new PurchaseOrderItem
-                    {
-                        PurchaseOrderId = po.Id,
-                        ProductId = item.ProductId,
-                        OrderedQty = item.Quantity,
-                        ReceivedQty = item.RealQuantity,
-                        UnitPrice = product.StockPrice,
-                        Subtotal = product.StockPrice * item.Quantity
-                    });
-                }
-
 
                 var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
                     item.ProductId, item.LotId, (int)input.ToLocationId);
                 var reservedQty = inventory?.ReservedQuantity ?? 0;
+                var ratio = await _uomService.ValidateUomAsync(product.BaseUomId, product.PurchaseUomId.Value);
 
                 if (item.RealQuantity == planRemaining)
                 {
@@ -412,19 +425,17 @@ namespace Inventory.Application.Services
                         {
                             ProductId = item.ProductId,
                             LotId = item.LotId,
-                            Quantity = item.RealQuantity,
+                            Quantity = item.RealQuantity * ratio,
                             LocationId = input.ToLocationId,
                             ReservedQuantity = 0
                         });
                     }
                     else
                     {
-                        inventory.Quantity += item.RealQuantity;
+                        inventory.Quantity += item.RealQuantity * ratio;
                         await _currentInventoryService.UpdateCurrentInventory(inventory);
                     }
                 }
-
-            
                 else if (item.RealQuantity < planRemaining)
                 {
                     if (input.IsSplit)
@@ -453,20 +464,20 @@ namespace Inventory.Application.Services
                             {
                                 ProductId = item.ProductId,
                                 LotId = item.LotId,
-                                Quantity = item.RealQuantity,
+                                Quantity = item.RealQuantity * ratio,
                                 LocationId = input.ToLocationId,
                                 ReservedQuantity = 0
                             });
                         }
                         else
                         {
-                            inventory.Quantity += item.RealQuantity;
+                            inventory.Quantity += item.RealQuantity * ratio;
                             await _currentInventoryService.UpdateCurrentInventory(inventory);
                         }
-
                         var totalReceivedAfterThis = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
-                        if (totalReceivedAfterThis >= poItem.OrderedQty)
+                        if (totalReceivedAfterThis < poItem.OrderedQty)
                         {
+                            // Chỉ tạo Confirmed nếu chưa đủ hàng
                             await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
                             {
                                 DocumentId = doc.Id,
@@ -474,7 +485,7 @@ namespace Inventory.Application.Services
                                 LotId = item.LotId,
                                 PlannedQty = planRemaining - item.RealQuantity,
                                 ActualQty = 0,
-                                UomId = product.PurchaseUomId,
+                                UomId = product.BaseUomId,
                                 FromLocationId = input.SupplierId,
                                 ToLocationId = input.ToLocationId,
                                 ReservedQty = reservedQty,
@@ -485,34 +496,47 @@ namespace Inventory.Application.Services
                                 CompletedAt = null
                             });
                         }
+                     
+
+                        po.Status = PurchaseOrderStatus.PartiallyReceived.ToString();
                     }
                     else
                     {
-                        await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
+                        if (confirmedTran != null)
                         {
-                            DocumentId = doc.Id,
-                            ProductId = item.ProductId,
-                            LotId = item.LotId,
-                            PlannedQty = planRemaining,
-                            ActualQty = item.RealQuantity,
-                            UomId = product.PurchaseUomId,
-                            FromLocationId = input.SupplierId,
-                            ToLocationId = input.ToLocationId,
-                            ReservedQty = reservedQty,
-                            TransactionType = StockTransactionType.Receipt.ToString(),
-                            Status = StockTransactionStatus.Confirmed.ToString(),
-                            PlannedDate = input.PlannedDate,
-                            CreatedAt = DateTime.UtcNow,
-                            CompletedAt = null
-                        });
-                        var ratio = await _uomService.ValidateUomAsync(product.BaseUomId, product.PurchaseUomId.Value);
+                            confirmedTran.Status = StockTransactionStatus.Completed.ToString();
+                            confirmedTran.ActualQty = item.RealQuantity;
+                            confirmedTran.CompletedAt = DateTime.UtcNow;
+                            await _stockTransactionService.UpdateStockTransaction(confirmedTran);
+                        }
+                        else
+                        {
+                            await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
+                            {
+                                DocumentId = doc.Id,
+                                ProductId = item.ProductId,
+                                LotId = item.LotId,
+                                PlannedQty = planRemaining, 
+                                ActualQty = item.RealQuantity,
+                                UomId = product.PurchaseUomId,
+                                FromLocationId = input.SupplierId,
+                                ToLocationId = input.ToLocationId,
+                                ReservedQty = reservedQty,
+                                TransactionType = StockTransactionType.Receipt.ToString(),
+                                Status = StockTransactionStatus.Completed.ToString(),
+                                PlannedDate = input.PlannedDate,
+                                CreatedAt = DateTime.UtcNow,
+                                CompletedAt = DateTime.UtcNow
+                            });
+                        }
+
                         if (inventory == null)
                         {
                             await _currentInventoryService.CreateCurrentInventory(new CurrentInventory
                             {
                                 ProductId = item.ProductId,
                                 LotId = item.LotId,
-                                Quantity = item.RealQuantity*ratio,
+                                Quantity = item.RealQuantity * ratio,
                                 LocationId = input.ToLocationId,
                                 ReservedQuantity = 0
                             });
@@ -522,6 +546,8 @@ namespace Inventory.Application.Services
                             inventory.Quantity += item.RealQuantity * ratio;
                             await _currentInventoryService.UpdateCurrentInventory(inventory);
                         }
+
+                        po.Status = PurchaseOrderStatus.Completed.ToString();
                     }
                 }
             }
@@ -546,23 +572,28 @@ namespace Inventory.Application.Services
                 }
                 else
                 {
-                    po.Status = PurchaseOrderStatus.Confirmed.ToString();
+                    po.Status = PurchaseOrderStatus.Completed.ToString();
+                    po.CompletedAt = DateTime.UtcNow;
+
+                    doc.Status = StockDocumentStatus.Completed.ToString();
+                    doc.CompletedAt = DateTime.UtcNow;
+                    await _stockDocumentService.UpdateStockDocument(doc);
                 }
             }
 
             await _purchaseOrderService.UpdatePurchaseOrder(po);
             return input;
         }
-        public async Task<CreateCompletePurchaseOrderInputDto> ConfirmPurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int managerId)
+
+
+        public async Task<CreateConfirmInventoryAdjustmentDto> ConfirmPurchaseOrderAsync(
+      CreateConfirmInventoryAdjustmentDto input, int? managerId, int userId)
         {
             if (input.SupplierId <= 0)
                 throw new ArgumentException("Nhà cung cấp là bắt buộc và phải lớn hơn 0");
 
-            if (input.ToLocationId <= 0)
+            if (input.ToLocationId == null || input.ToLocationId <= 0)
                 throw new ArgumentException("Kho nhận hàng là bắt buộc và phải lớn hơn 0");
-
-            if (input.SupplierId == input.ToLocationId)
-                throw new InvalidOperationException("Nhà cung cấp và kho nhận hàng không được trùng nhau");
 
             if (input.Items == null || !input.Items.Any())
                 throw new ArgumentException("Đơn hàng phải có ít nhất một sản phẩm");
@@ -579,28 +610,52 @@ namespace Inventory.Application.Services
                     throw new InvalidOperationException($"Bạn phải nhập số lượng thực tế cho sản phẩm {item.ProductId}");
             }
 
-            var existingDoc = await _stockDocumentService.GetStockDocumentByIdAsync(managerId,input.DocId);
-            PurchaseOrder po;
-            StockDocument doc = new StockDocument
-            {
-                Id = existingDoc.Id,
-                DocumentNo = existingDoc.DocumentNo,
-                DocumentType = existingDoc.DocumentType,
-                ReferenceType = existingDoc.ReferenceType,
-                ReferenceId = existingDoc.ReferenceId,
-                Origin = existingDoc.Origin,
-                FromLocationId = existingDoc.FromLocationId,
-                ToLocationId = existingDoc.ToLocationId,
-                Status = existingDoc.Status,
-                CreatedAt = existingDoc.CreatedAt,
-                CompletedAt = existingDoc.CompletedAt
-            };
+            var effectiveManagerId = managerId ?? userId;
+            if (effectiveManagerId <= 0)
+                throw new ArgumentException("ManagerId hoặc UserId hợp lệ là bắt buộc");
 
+            StockDocument existingDoc = null;
+            if (input.DocId > 0)
+            {
+                existingDoc = await _stockDocumentService.GetStockDocumentById(input.DocId);
+
+                if (existingDoc != null && existingDoc.Status == StockDocumentStatus.Completed.ToString())
+                    throw new InvalidOperationException("Không thể Confirm chứng từ đã hoàn tất");
+
+                var warehouse = await _warehouseService.GetWarehouseByManagerIdAsync(effectiveManagerId);
+                var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+
+                if (!locations.Any(l => l.Id == existingDoc.ToLocationId) &&
+                    !locations.Any(l => l.Id == existingDoc.FromLocationId))
+                    throw new InvalidOperationException("Manager không có quyền quản lý chứng từ này");
+            }
+            else
+            {
+                var warehouse = await _warehouseService.GetWarehouseByManagerIdAsync(effectiveManagerId);
+                var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+
+                if (!locations.Any(l => l.Id == input.ToLocationId))
+                    throw new InvalidOperationException("Manager không có quyền nhập hàng ở kho này");
+            }
+
+            PurchaseOrder po;
+            StockDocument doc;
 
             if (existingDoc != null)
             {
                 po = await _purchaseOrderService.GetByIdAsync(existingDoc.ReferenceId.Value);
-            
+                if (po.Status != PurchaseOrderStatus.Draft.ToString())
+                    throw new InvalidOperationException("Chỉ đơn Draft mới được Confirm");
+
+                po.Status = PurchaseOrderStatus.Confirmed.ToString();
+                po.ConfirmedAt = DateTime.UtcNow;
+                await _purchaseOrderService.UpdatePurchaseOrder(po);
+
+                existingDoc.Status = StockDocumentStatus.Confirmed.ToString();
+                existingDoc.CreatedAt = DateTime.UtcNow;
+                await _stockDocumentService.UpdateStockDocument(existingDoc);
+
+                doc = existingDoc;
             }
             else
             {
@@ -622,7 +677,6 @@ namespace Inventory.Application.Services
                     DocumentType = StockDocumentType.PurchaseOrder.ToString(),
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
-                    Origin = input.origin,
                     FromLocationId = input.SupplierId,
                     ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Confirmed.ToString(),
@@ -643,34 +697,53 @@ namespace Inventory.Application.Services
                         PurchaseOrderId = po.Id,
                         ProductId = item.ProductId,
                         OrderedQty = item.Quantity,
-                        ReceivedQty = item.RealQuantity,
+                        ReceivedQty = 0,
                         UnitPrice = product.StockPrice,
                         Subtotal = product.StockPrice * item.Quantity
                     });
                 }
                 else
                 {
-                    poItem.ReceivedQty = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
+                    poItem.OrderedQty = item.Quantity;
                     poItem.Subtotal = poItem.UnitPrice * poItem.OrderedQty;
                     await _purchaseOrderItemService.UpdatePurchaseOrderItem(poItem);
                 }
 
-                await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
+                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
+                    item.ProductId, item.LotId, (int)input.ToLocationId);
+                var reservedQty = inventory?.ReservedQuantity ?? 0;
+
+                var transactions = await _stockTransactionService.GetByDocumentId(doc.Id);
+                var existingTran = transactions.FirstOrDefault(t =>
+                    t.ProductId == item.ProductId &&
+                    t.LotId == item.LotId &&
+                    t.Status == StockTransactionStatus.Confirmed.ToString());
+
+                if (existingTran != null)
                 {
-                    DocumentId = doc.Id,
-                    ProductId = item.ProductId,
-                    LotId = item.LotId,
-                    PlannedQty = item.RealQuantity,
-                    ActualQty = item.RealQuantity,
-                    UomId = product.PurchaseUomId,
-                    FromLocationId = input.SupplierId,
-                    ToLocationId = input.ToLocationId,
-                    TransactionType = StockTransactionType.Receipt.ToString(),
-                    Status = StockTransactionStatus.Confirmed.ToString(),
-                    PlannedDate = input.PlannedDate,
-                    CreatedAt = DateTime.UtcNow,
-                    CompletedAt = DateTime.UtcNow
-                });
+                    existingTran.PlannedQty = item.Quantity;
+                    existingTran.ReservedQty = existingTran.ReservedQty ?? 0;
+                    await _stockTransactionService.UpdateStockTransaction(existingTran);
+                }
+                else
+                {
+                    await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
+                    {
+                        DocumentId = doc.Id,
+                        ProductId = item.ProductId,
+                        LotId = item.LotId,
+                        PlannedQty = item.Quantity,
+                        ActualQty = 0,
+                        UomId = product.PurchaseUomId,
+                        FromLocationId = input.SupplierId,
+                        ToLocationId = input.ToLocationId,
+                        ReservedQty = reservedQty,
+                        TransactionType = StockTransactionType.Receipt.ToString(),
+                        Status = StockTransactionStatus.Confirmed.ToString(),
+                        PlannedDate = input.PlannedDate,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
             }
 
             po.Status = PurchaseOrderStatus.Confirmed.ToString();
@@ -681,6 +754,7 @@ namespace Inventory.Application.Services
 
             return input;
         }
+
 
     }
 }

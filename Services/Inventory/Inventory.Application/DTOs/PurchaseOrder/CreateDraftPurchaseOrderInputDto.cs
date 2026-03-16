@@ -12,7 +12,7 @@ namespace Inventory.Application.DTOs.PurchaseOrder
         public DateTime PlannedDate { get; set; }
         public int DocId { get; set; }
         public int? ToLocationId { get; set; }
-        public string origin { get; set; }
+  
         public List<CreateDraftPurchaseOrderItemDto> Items { get; set; }
     }
 }
