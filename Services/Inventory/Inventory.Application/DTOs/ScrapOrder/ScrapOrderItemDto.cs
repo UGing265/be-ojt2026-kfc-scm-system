@@ -1,4 +1,4 @@
-namespace Inventory.Application.DTOs;
+namespace Inventory.Application.DTOs.ScrapOrder;
 
 public class ScrapOrderItemDto
 {

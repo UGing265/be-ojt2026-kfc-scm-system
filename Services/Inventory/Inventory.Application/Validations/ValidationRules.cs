@@ -29,6 +29,10 @@ public static class ValidationRules
     public const string ToLocationRequired = "ToLocationId is required and must be greater than 0.";
     public const string FromToDifferent = "FromLocation and ToLocation must be different.";
     public const string RequestedQtyRequired = "RequestedQty must be greater than 0.";
+    public const string WarehouseIdRequired = "WarehouseId is required and must be greater than 0.";
+    public const string LocationIdRequired = "LocationId is required and must be greater than 0.";
+    public const string QuantityRequired = "Quantity must be greater than 0.";
+    public const string ReasonMaxLength = "Reason must not exceed 255 characters.";
 
     public const string DocumentTypeRequired = "DocumentType is required.";
     public const string DocumentTypeMaxLength = "DocumentType must not exceed 255 characters.";
