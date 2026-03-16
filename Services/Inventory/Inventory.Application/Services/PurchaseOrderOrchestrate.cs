@@ -330,6 +330,7 @@ namespace Inventory.Application.Services
                 else
                 {
                     var totalReceived = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
+                 
                     if (item.RealQuantity > planRemaining)
                         throw new InvalidOperationException("Số lượng thực tế không được vượt quá số lượng kế hoạch còn lại");
 
@@ -431,10 +432,11 @@ namespace Inventory.Application.Services
                             inventory.Quantity += item.RealQuantity * ratio;
                             await _currentInventoryService.UpdateCurrentInventory(inventory);
                         }
-                        var totalReceivedAfterThis = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
+
+                        //var totalReceivedAfterThis = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
+                        var totalReceivedAfterThis = poItem.ReceivedQty ?? 0;
                         if (totalReceivedAfterThis < poItem.OrderedQty)
                         {
-                            // Chỉ tạo Confirmed nếu chưa đủ hàng
                             await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
                             {
                                 DocumentId = doc.Id,
@@ -452,10 +454,13 @@ namespace Inventory.Application.Services
                                 CreatedAt = DateTime.UtcNow,
                                 CompletedAt = null
                             });
-                        }
-                     
 
-                        po.Status = PurchaseOrderStatus.PartiallyReceived.ToString();
+                            po.Status = PurchaseOrderStatus.PartiallyReceived.ToString();
+                        }
+                        else
+                        {
+                            po.Status = PurchaseOrderStatus.Completed.ToString();
+                        }
                     }
                     else
                     {
@@ -473,7 +478,7 @@ namespace Inventory.Application.Services
                                 DocumentId = doc.Id,
                                 ProductId = item.ProductId,
                                 LotId = item.LotId,
-                                PlannedQty = planRemaining, 
+                                PlannedQty = planRemaining,
                                 ActualQty = item.RealQuantity,
                                 UomId = product.PurchaseUomId,
                                 FromLocationId = input.SupplierId,
@@ -487,6 +492,7 @@ namespace Inventory.Application.Services
                             });
                         }
 
+                     
                         if (inventory == null)
                         {
                             await _currentInventoryService.CreateCurrentInventory(new CurrentInventory
@@ -507,6 +513,7 @@ namespace Inventory.Application.Services
                         po.Status = PurchaseOrderStatus.Completed.ToString();
                     }
                 }
+
             }
 
             var items = await _purchaseOrderItemService.GetPurchaseOrderByOrderId(po.Id);
