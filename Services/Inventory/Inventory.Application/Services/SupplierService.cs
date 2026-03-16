@@ -67,7 +67,7 @@ namespace Inventory.Application.Services
 
         public async Task<SupplierDto> UpdateSupplierAsync(UpdateSupplierRequest request, int id)
         {
-            var supplier = await _unitOfWork.Supplier.GetSupplierByIdAsync(id) ?? throw new KeyNotFoundException($"Không tìm thấy Supplier với {id}.");
+            var supplier = await _unitOfWork.Supplier.GetSupplierByIdAsync(id) ?? throw new KeyNotFoundException($"Không tìm thấy Supplier này.");
 
             var errors = new List<string>();
 
@@ -110,7 +110,7 @@ namespace Inventory.Application.Services
         {
             var supplier = await _unitOfWork.Supplier.SoftDeleteSupplierAsync(id);
             if (supplier == null)
-                throw new KeyNotFoundException($"Không tìm thấy Supplier với {id}.");
+                throw new KeyNotFoundException($"Không tìm thấy Supplier này.");
 
             await _unitOfWork.SaveChangesAsync();
             return await Task.FromResult(true);
@@ -120,7 +120,7 @@ namespace Inventory.Application.Services
         {
             var supplier = await _unitOfWork.Supplier.ReactivateSupplierAsync(id);
             if (supplier == null)
-                throw new KeyNotFoundException($"Không tìm thấy Supplier với {id}.");
+                throw new KeyNotFoundException($"Không tìm thấy Supplier này.");
 
             await _unitOfWork.SaveChangesAsync();
             return await Task.FromResult(true);
@@ -163,7 +163,7 @@ namespace Inventory.Application.Services
         {
             var supplier = await _unitOfWork.Supplier.GetSupplierByIdAsync(id);
             if (supplier == null)
-                throw new KeyNotFoundException($"Không tìm thấy Supplier với {id}");
+                throw new KeyNotFoundException($"Không tìm thấy Supplier này.");
 
             return new SupplierDto
             {
