@@ -13,5 +13,7 @@ namespace Inventory.Application.DTOs.PurchaseOrder
         public DateTime? CreatedAt { get; set; }
         public DateTime? ConfirmedAt { get; set; }
         public DateTime? CompletedAt { get; set; }
+        public int ItemCount { get; set; }
+        public decimal TotalQuantity { get; set; }
     }
 }

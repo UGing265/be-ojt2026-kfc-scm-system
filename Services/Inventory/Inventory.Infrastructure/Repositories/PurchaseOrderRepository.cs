@@ -4,6 +4,7 @@ using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using System.Linq;
 
 
 namespace Inventory.Infrastructure.Repositories
@@ -179,6 +180,8 @@ namespace Inventory.Infrastructure.Repositories
                     CreatedAt      = x.po.CreatedAt,
                     ConfirmedAt    = x.po.ConfirmedAt,
                     CompletedAt    = x.po.CompletedAt,
+                    ItemCount      = x.po.PurchaseOrderItems.Count(),
+                    TotalQuantity  = x.po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
                 })
                 .ToListAsync();
 
@@ -209,6 +212,8 @@ namespace Inventory.Infrastructure.Repositories
                     CreatedAt      = po.CreatedAt,
                     ConfirmedAt    = po.ConfirmedAt,
                     CompletedAt    = po.CompletedAt,
+                    ItemCount      = po.PurchaseOrderItems.Count(),
+                    TotalQuantity  = po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
                 }
             ).FirstOrDefaultAsync();
 
