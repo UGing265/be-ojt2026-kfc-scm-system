@@ -40,8 +40,21 @@ namespace Inventory.Application.Services
 
         public async Task<List<Location>> GetLocationsByManagerId(int? managerId, int? userId, int? warehouseId = null)
         {
-            if (!managerId.HasValue && (!userId.HasValue || userId.Value <= 0))
+            int id;
+
+            if (managerId.HasValue && managerId.Value > 0)
+            {
+                id = managerId.Value;
+            }
+            else if (userId.HasValue && userId.Value > 0)
+            {
+                id = userId.Value;
+            }
+            else
+            {
                 throw new ArgumentException("Phải có managerId hoặc userId hợp lệ");
+            }
+
 
             List<Warehouse> warehouses;
 
@@ -87,8 +100,21 @@ namespace Inventory.Application.Services
         public async Task<List<CurrentInventory>> GetCurrentInventoriesByManagerOrUser(
        int? managerId, int? userId, int? warehouseId = null)
         {
-            if (!managerId.HasValue && (!userId.HasValue || userId.Value <= 0))
+            int id;
+
+            if (managerId.HasValue && managerId.Value > 0)
+            {
+                id = managerId.Value;
+            }
+            else if (userId.HasValue && userId.Value > 0)
+            {
+                id = userId.Value;
+            }
+            else
+            {
                 throw new ArgumentException("Phải có managerId hoặc userId hợp lệ");
+            }
+
 
             List<Warehouse> warehouses;
 
@@ -159,11 +185,16 @@ namespace Inventory.Application.Services
             var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
             if (locations == null || !locations.Any())
                 throw new InvalidOperationException($"Kho {warehouse.Id} không có vị trí nào");
-
+            
             var inventories = await _currentInventoryService.GetCurrentInventoryByIds(currentInventoryIds);
             if (inventories == null || !inventories.Any())
                 throw new KeyNotFoundException("Không tìm thấy dữ liệu kiểm kê");
+            var locationIds = locations.Select(l => l.Id).ToHashSet();
 
+            if (inventories.Any(inv => !locationIds.Contains(inv.LocationId ?? 0)))
+            {
+                throw new InvalidOperationException("Danh sách kiểm kê phải thuộc cùng một warehouse");
+            }
             foreach (var inv in inventories)
             {
                 if (!inv.ProductId.HasValue || !inv.LocationId.HasValue)
@@ -260,7 +291,17 @@ namespace Inventory.Application.Services
             var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
             if (locations == null || !locations.Any())
                 throw new InvalidOperationException($"Kho {warehouse.Id} không có vị trí nào");
+            var inventoryIds = request.CompleteAdjustmentLists.Select(x => x.InventoryId).ToList();
+            var inventories = await _currentInventoryService.GetCurrentInventoryByIds(inventoryIds);
+            if (inventories == null || !inventories.Any())
+                throw new KeyNotFoundException("Không tìm thấy dữ liệu kiểm kê");
 
+            if (inventories == null || !inventories.Any())
+                throw new KeyNotFoundException("Không tìm thấy dữ liệu kiểm kê");
+
+            var locationIds = locations.Select(l => l.Id).ToHashSet();
+            if (inventories.Any(inv => !locationIds.Contains(inv.LocationId ?? 0)))
+                throw new InvalidOperationException("Danh sách kiểm kê phải thuộc cùng một warehouse");
             var responseList = new List<CompleteVoucherResponse>();
 
             foreach (var item in request.CompleteAdjustmentLists)
@@ -271,7 +312,6 @@ namespace Inventory.Application.Services
                 var tx = await _stockTransactionService.GetTransactionById(item.TransactionId)
                          ?? throw new KeyNotFoundException($"Không tìm thấy Transaction {item.TransactionId}");
 
-                // Update Transaction
                 tx.ActualQty = item.Quantity;
                 tx.Status = StockTransactionStatus.Completed.ToString();
                 tx.CompletedAt = DateTime.UtcNow;
@@ -309,7 +349,7 @@ namespace Inventory.Application.Services
                 if (currentInv == null)
                     throw new KeyNotFoundException($"Không tìm thấy CurrentInventory cho Product {tx.ProductId}, Lot {adjItem.LotId}, Location {adjItem.LocationId}");
 
-           
+
                 await _currentInventoryService.UpdateQuantity(currentInv.Id, countQty);
 
 
@@ -330,6 +370,6 @@ namespace Inventory.Application.Services
             return responseList;
         }
 
-        
+
     }
-}      
+}

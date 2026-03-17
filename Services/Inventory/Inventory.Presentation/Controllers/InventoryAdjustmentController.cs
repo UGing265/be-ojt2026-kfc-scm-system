@@ -4,6 +4,7 @@ using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Inventory.Presentation.Controllers
 {
@@ -33,7 +34,7 @@ namespace Inventory.Presentation.Controllers
 
         private int? GetUserIdFromClaims()
         {
-            var claim = User.Claims.FirstOrDefault(c => c.Type == "nameid");
+            var claim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
             return int.TryParse(claim?.Value, out var userId) ? userId : null;
         }
 
