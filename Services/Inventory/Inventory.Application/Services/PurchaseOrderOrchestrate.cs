@@ -99,8 +99,8 @@ namespace Inventory.Application.Services
                 po = await _purchaseOrderService.GetByIdAsync(existingDoc.ReferenceId.Value);
                 input.DocId = existingDoc.Id; 
                 doc = existingDoc;
-              
-                po = await _purchaseOrderService.GetByIdAsync(existingDoc.ReferenceId.Value);
+                doc.Origin = input.Origin; // Update origin
+                await _stockDocumentService.UpdateStockDocument(doc);
             }
             else
             {
@@ -131,6 +131,7 @@ namespace Inventory.Application.Services
                     DocumentType = StockDocumentType.PurchaseOrder.ToString(),
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
+                    Origin = input.Origin,
                     FromLocationId = supplier.Id,
                     ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Draft.ToString(),
