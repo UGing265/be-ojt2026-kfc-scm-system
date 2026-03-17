@@ -12,6 +12,7 @@ namespace Authentication.Application.Validations.Login
     {
         public LoginValidation()
         {
+            RuleFor(x => x.EmailOrUsername).NotEmpty().WithMessage("Bắc buộc có Email hoặc username");
             RuleFor(x => x.Password).StrongPassword();
         }
     }

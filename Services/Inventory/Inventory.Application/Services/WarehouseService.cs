@@ -404,5 +404,12 @@ namespace Inventory.Application.Services
             return warehouse;
         }
 
+            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(managerId);
+
+            if (warehouse == null)
+                throw new KeyNotFoundException($"Không tìm thấy kho nào với mã quản lý {managerId}");
+
+            return warehouse;
+        }
     }
 }

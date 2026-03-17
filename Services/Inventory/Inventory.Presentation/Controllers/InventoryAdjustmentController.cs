@@ -9,7 +9,7 @@ namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize]
+    [Authorize]
     public class InventoryAdjustmentController : ControllerBase
     {
         private readonly IInventoryVoucherService _voucherService;
@@ -26,7 +26,7 @@ namespace Inventory.Presentation.Controllers
                 if (int.TryParse(claim?.Value, out var managerId))
                     return managerId;
 
-                return 3;
+                throw new KeyNotFoundException("Không tìm thấy managerId trong claims.");
             }
 
 

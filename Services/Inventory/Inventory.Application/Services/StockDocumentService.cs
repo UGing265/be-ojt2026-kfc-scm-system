@@ -1,4 +1,4 @@
-using BuildingBlocks.Exceptions;
+﻿using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
@@ -136,9 +136,9 @@ namespace Inventory.Application.Services
             if (string.IsNullOrWhiteSpace(documentType))
                 return null;
 
-            var normalized = documentType.Trim().ToLowerInvariant();
-            if (normalized != "sale_order" && normalized != "transfer_order")
-                throw new BadRequestException("documentType must be 'sale_order' or 'transfer_order'.");
+            var normalized = documentType.Trim();
+            if (normalized != StockDocumentType.SaleOrder.ToString() && normalized != StockDocumentType.TransferOrder.ToString())
+                throw new BadRequestException($"documentType must be '{StockDocumentType.SaleOrder}' or '{StockDocumentType.TransferOrder}'.");
 
             return normalized;
         }
@@ -265,5 +265,67 @@ namespace Inventory.Application.Services
             await _unitOfWork.StockDocument.UpdateStockDocument(doc);
             await _unitOfWork.SaveChangesAsync();
         }
+        public async Task<List<StockDocument>> GetStockDocumentsByTypeAsync(string type, int? managerId, int userId)
+        {
+            if (string.IsNullOrWhiteSpace(type))
+                throw new ArgumentException("DocumentType không được để trống");
+
+            var effectiveManagerId = managerId.HasValue && managerId.Value > 0
+                ? managerId.Value
+                : userId;
+
+            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(effectiveManagerId);
+            if (warehouse == null)
+                throw new UnauthorizedAccessException("Không tìm thấy warehouse cho manager/user này");
+
+            var locations = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouse.Id);
+            if (locations == null || !locations.Any())
+                throw new UnauthorizedAccessException("Manager/User không có quyền ở bất kỳ location nào");
+
+            var documents = await _unitOfWork.StockDocument.GetStockDocumentByDocumentTypeAsync(type);
+
+            var filteredDocs = documents
+                .Where(d => locations.Any(l => l.Id == d.ToLocationId || l.Id == d.FromLocationId))
+                .ToList();
+
+            if (!filteredDocs.Any())
+                throw new KeyNotFoundException($"Không tìm thấy chứng từ loại {type} trong warehouse/location của manager/user {effectiveManagerId}");
+
+            return filteredDocs;
+        }
+        public async Task<List<StockDocument>> GetPurchaseOrderDocumentsByStatusAsync(string status, int? managerId, int userId)
+        {
+            if (string.IsNullOrWhiteSpace(status))
+                throw new ArgumentException("Status không được để trống");
+
+            var effectiveManagerId = managerId.HasValue && managerId.Value > 0
+                ? managerId.Value
+                : userId;
+
+ 
+            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(effectiveManagerId);
+            if (warehouse == null)
+                throw new UnauthorizedAccessException("Không tìm thấy warehouse cho manager/user này");
+
+            var locations = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouse.Id);
+            if (locations == null || !locations.Any())
+                throw new UnauthorizedAccessException("Manager/User không có quyền ở bất kỳ location nào");
+
+
+            var documents = await _unitOfWork.StockDocument.GetStockDocumentByDocumentTypeAsync(StockDocumentType.PurchaseOrder.ToString());
+
+
+            var filteredDocs = documents
+                .Where(d => d.Status.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase)
+                         && locations.Any(l => l.Id == d.ToLocationId || l.Id == d.FromLocationId))
+                .ToList();
+
+            if (!filteredDocs.Any())
+                throw new KeyNotFoundException($"Không tìm thấy chứng từ PurchaseOrder với status {status} trong warehouse/location của manager/user {effectiveManagerId}");
+
+            return filteredDocs;
+        }
+
+
     }
 }

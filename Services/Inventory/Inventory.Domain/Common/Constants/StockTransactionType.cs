@@ -10,6 +10,8 @@ namespace Inventory.Application.DTOs
     {
         Adjustment,
         Receipt,
-        PurchaseOrder
+        PurchaseOrder,
+        SaleOrder,
+        TransferOrder
     }
 }

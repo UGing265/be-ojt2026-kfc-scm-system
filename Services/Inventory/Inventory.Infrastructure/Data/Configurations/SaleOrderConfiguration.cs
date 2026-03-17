@@ -25,6 +25,13 @@ public class SaleOrderConfiguration : IEntityTypeConfiguration<SaleOrder>
         entity.Property(e => e.TotalAmount)
             .HasColumnType("decimal(18, 2)")
             .HasColumnName("total_amount");
+        entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
+        entity.Property(e => e.CreatedByName)
+            .HasMaxLength(255)
+            .HasColumnName("created_by_name");
+        entity.Property(e => e.Note)
+            .HasMaxLength(500)
+            .HasColumnName("note");
         entity.Property(e => e.CreatedAt).HasColumnName("created_at");
         entity.Property(e => e.ConfirmedAt).HasColumnName("confirmed_at");
         entity.Property(e => e.CompletedAt).HasColumnName("completed_at");

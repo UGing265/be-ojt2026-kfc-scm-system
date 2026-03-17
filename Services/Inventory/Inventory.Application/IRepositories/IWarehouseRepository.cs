@@ -11,6 +11,7 @@ public interface IWarehouseRepository
     Task<Warehouse?> GetByIdAsync(int id);
 
     Task<Warehouse?> GetByCodeAsync(string warehouseCode);
+    Task<Warehouse?> GetByCodeWithLocationsAsync(string warehouseCode);
 
     Task<IEnumerable<Warehouse>> GetByManagerIdAsync(int managerId);
 

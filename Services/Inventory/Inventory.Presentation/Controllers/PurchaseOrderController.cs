@@ -1,9 +1,10 @@
-﻿using Inventory.Application.IServices;
+﻿using Inventory.Application.DTOs.PurchaseOrder;
+using Inventory.Application.IServices;
 using Inventory.Application.Services;
 using Inventory.Domain.Entities;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using Inventory.Application.DTOs.PurchaseOrder;
+using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Inventory.Presentation.Controllers
 {
@@ -90,32 +91,95 @@ namespace Inventory.Presentation.Controllers
             return Ok("Status updated successfully.");
         }
         //
+        //private int? GetManagerId()
+        //{
+
+        //    var managerIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+        //                         ?? User.FindFirst("sub")?.Value;
+        //    if (string.IsNullOrEmpty(managerIdClaim))
+        //        throw new UnauthorizedAccessException("ManagerId not found in token");
+
+        //    //return int.Parse(managerIdClaim);
+        //    return null;
+        //}
+        //private int GetUserId()
+        //{
+        //    var claim = User.Claims.FirstOrDefault(c => c.Type == "userId");
+        //    if (claim == null)
+        //        throw new UnauthorizedAccessException("Không tìm thấy claim userId trong token");
+
+        //    if (int.TryParse(claim.Value, out var userId))
+        //        return 3;
+
+        //    throw new UnauthorizedAccessException("Claim userId không hợp lệ");
+
+        //}
+        private int? GetManagerId()
+        {
+            
+            return null;
+        }
+
+        private int GetUserId()
+        {
+
+            return 3;
+        }
+
+
 
         [HttpPost("draft")]
         public async Task<IActionResult> CreateDraftPurchaseOrder([FromBody] CreateDraftPurchaseOrderInputDto input)
         {
-            if (input == null) return BadRequest("Invalid input");
+            if (input == null) return BadRequest("Dữ liệu đầu vào không hợp lệ");
 
-            var poId = await _purchaseOrderOrchestrate.CreateDraftPurchaseOrderAsync(input);
-            return Ok(new { PurchaseOrderId = poId });
+            var managerId = GetManagerId();
+            var userId = GetUserId();       
+            var result = await _purchaseOrderOrchestrate.CreateDraftPurchaseOrderAsync(input, managerId, userId);
+            return Ok(result);
         }
 
         [HttpPost("confirm")]
-        public async Task<IActionResult> ConfirmPurchaseOrder([FromBody] CreateConfirmPurchaseOrderInputDto input)
+        public async Task<IActionResult> ConfirmPurchaseOrder([FromBody] CreateConfirmInventoryAdjustmentDto input)
         {
-            if (input == null) return BadRequest("Invalid input");
+            if (input == null)
+                return BadRequest("Dữ liệu đầu vào không hợp lệ");
 
-            var poId = await _purchaseOrderOrchestrate.ConfirmPurchaseOrderAsync(input);
-            return Ok(new { PurchaseOrderId = poId });
+            var managerId = GetManagerId();  
+            var userId = GetUserId();       
+
+            var result = await _purchaseOrderOrchestrate.ConfirmPurchaseOrderAsync(input, managerId, userId);
+            return Ok(result);
         }
-        [HttpPost("completed/{poNo}")]
-        public async Task<IActionResult> CompletePurchaseOrder(string poNo)
+
+
+        //[HttpPost("completed/{docId}")]
+        //public async Task<IActionResult> CompletePurchaseOrder(int docId)
+        //{
+        //    if (docId <= 0) return BadRequest("DocId là bắt buộc");
+
+        //    var managerId = GetManagerId();
+        //    var input = new CreateCompletePurchaseOrderInputDto { DocId = docId };
+        //    var result = await _purchaseOrderOrchestrate.CompletePurchaseOrderAsync(input, managerId);
+        //    return Ok(result);
+        //}
+
+        [HttpPost("completed")]
+        public async Task<IActionResult> CompletePurchaseOrder([FromBody] CreateCompletePurchaseOrderInputDto input)
         {
-            if (string.IsNullOrWhiteSpace(poNo)) return BadRequest("PoNo is required");
+            if (input == null)
+                return BadRequest("Dữ liệu đầu vào không hợp lệ");
 
-            var poId = await _purchaseOrderOrchestrate.CompletePurchaseOrderAsync(poNo);
-            return Ok(new { PurchaseOrderId = poId });
+            var managerId = GetManagerId();  
+            var userId = GetUserId();       
+
+            var result = await _purchaseOrderOrchestrate.CompletePurchaseOrderAsync(input, managerId, userId);
+            return Ok(result);
         }
+
+
+
     }
 }
+
 

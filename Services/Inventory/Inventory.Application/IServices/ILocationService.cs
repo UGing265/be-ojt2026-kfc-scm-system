@@ -22,7 +22,7 @@ namespace Inventory.Application.IServices
         Task ActivateAsync(int id);
 
         Task DeleteAsync(int id);
-
+        
         Task<List<Location>> GetLocationByWarehouseIdAsync(int warehouseId);
     }
 }

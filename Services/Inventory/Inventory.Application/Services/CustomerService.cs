@@ -1,3 +1,5 @@
+﻿using BuildingBlocks.Exceptions;
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.Common;
 using Inventory.Application.DTOs.Customer;
 using Inventory.Application.IRepositories;
@@ -20,12 +22,12 @@ public class CustomerService : ICustomerService
         //check if customer phone already exists
         var existingCustomerByPhone = await _unitOfWork.Customer.CustomerPhoneExistAsync(request.phone);
         if (existingCustomerByPhone != null)
-            throw new InvalidOperationException($"Customer with phone {request.phone} already exists.");
+            throw new InvalidOperationException($"Số điện thoại {request.phone} đã tồn tại trong hệ thống");
 
         //check if customer email already exists
         var existingCustomerByEmail = await _unitOfWork.Customer.CustomerEmailExistAsync(request.email);
         if (existingCustomerByEmail != null)
-            throw new InvalidOperationException($"Customer with email {request.email} already exists.");
+            throw new InvalidOperationException($"Email {request.email} đã tồn tại trong hệ thống");
 
 
         var customer = new Customer 
@@ -59,7 +61,7 @@ public class CustomerService : ICustomerService
     {
         var customer = await _unitOfWork.Customer.ReactivateCustomerAsync(id);
         if (customer == null)
-            throw new KeyNotFoundException($"Customer with id {id} not found.");
+            throw new KeyNotFoundException($"Không tìm thấy khách hàng với ID {id}");
 
         await _unitOfWork.SaveChangesAsync();
         return await Task.FromResult(true);
@@ -69,7 +71,7 @@ public class CustomerService : ICustomerService
     {
         var customer = await _unitOfWork.Customer.SoftDeleteCustomerAsync(id);
         if (customer == null)
-            throw new KeyNotFoundException($"Customer with id {id} not found.");
+            throw new KeyNotFoundException($"Không tìm thấy khách hàng với ID {id}");
 
         await _unitOfWork.SaveChangesAsync();
         return await Task.FromResult(true);
@@ -77,16 +79,16 @@ public class CustomerService : ICustomerService
 
     public async Task<CustomerDto> UpdateCustomerAsync(UpdateCustomerRequest request, int id)
     {
-        var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(id) ?? throw new KeyNotFoundException($"Customer with id {id} not found.");
+        var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(id) ?? throw new KeyNotFoundException($"Không tìm thấy khách hàng với ID {id}");
 
         //check if new phone already exists
         var existingCustomerByPhone = await _unitOfWork.Customer.CustomerPhoneExistAsync(request.phone);
         if (existingCustomerByPhone != null && existingCustomerByPhone.Id != customer.Id)
-            throw new InvalidOperationException($"Customer with phone {request.phone} already exists.");
+            throw new InvalidOperationException($"Số điện thoại {request.phone} đã tồn tại trong hệ thống");
         //check if new email already exists
         var existingCustomerByEmail = await _unitOfWork.Customer.CustomerEmailExistAsync(request.email);
         if (existingCustomerByEmail != null && existingCustomerByEmail.Id != customer.Id)
-            throw new InvalidOperationException($"Customer with email {request.email} already exists.");
+            throw new InvalidOperationException($"Email {request.email} đã tồn tại trong hệ thống");
 
         customer.CustomerName = request.customerName;
         customer.Phone = request.phone;
@@ -114,7 +116,7 @@ public class CustomerService : ICustomerService
     {
         var customer = await _unitOfWork.Customer.GetCustomerByEmailAsync(request);
         if (customer == null)
-            throw new KeyNotFoundException($"Customer with email {request} not found.");
+            throw new KeyNotFoundException($"Không tìm thấy khách hàng với email {request}");
 
         return new CustomerDto
             {
@@ -129,11 +131,16 @@ public class CustomerService : ICustomerService
         };
     }
 
-    public async Task<PagedResponse<CustomerDto>> GetCustomersPaginatedAsync(int pageIndex, int pageSize)
+    public async Task<PagedResultDto<CustomerDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null)
     {
-        var (customers, totalCount) = await _unitOfWork.Customer.GetCustomersPaginatedAsync(pageIndex, pageSize);
+        if (page < 1)
+            throw new BadRequestException("Page must be greater than 0.");
+        if (pageSize < 1 || pageSize > 100)
+            throw new BadRequestException("PageSize must be between 1 and 100.");
 
-        var mappedCustomers = customers.Select(customer => new CustomerDto
+        var (customers, totalCount) = await _unitOfWork.Customer.GetPaginatedAsync(page, pageSize, isActive, search);
+        
+        var data = customers.Select(customer => new CustomerDto
         {
             Id = customer.Id,
             CustomerName = customer.CustomerName,
@@ -145,12 +152,17 @@ public class CustomerService : ICustomerService
             UpdatedAt = customer.UpdatedAt
         }).ToList();
 
-        return new PagedResponse<CustomerDto>
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResultDto<CustomerDto>
         {
-            Data = mappedCustomers,
-            PageIndex = pageIndex,
+            Items = data,
+            Page = page,
             PageSize = pageSize,
-            TotalCount = totalCount
+            TotalItems = totalCount,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalCount > 0
         };
     }
 }

@@ -23,6 +23,13 @@ public class TransferOrderConfiguration : IEntityTypeConfiguration<TransferOrder
         entity.Property(e => e.Status)
             .HasMaxLength(30)
             .HasColumnName("status");
+        entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
+        entity.Property(e => e.CreatedByName)
+            .HasMaxLength(255)
+            .HasColumnName("created_by_name");
+        entity.Property(e => e.Note)
+            .HasMaxLength(500)
+            .HasColumnName("note");
         entity.Property(e => e.CreatedAt).HasColumnName("created_at");
         entity.Property(e => e.ConfirmedAt).HasColumnName("confirmed_at");
         entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
