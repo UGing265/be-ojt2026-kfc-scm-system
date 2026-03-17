@@ -102,46 +102,49 @@ public class WarehousesController : ControllerBase
             return int.TryParse(claim?.Value, out var userId) ? userId : null;
         }
 
-       
-        [HttpGet("all/warehouse/managerId")]
-        public async Task<IActionResult> GetWarehousesForCurrentUser()
+
+    [HttpGet("all/warehouse/managerId")]
+    public async Task<IActionResult> GetWarehousesForCurrentUser()
+    {
+        var managerId = GetManagerIdFromClaims();
+        var userId = GetUserIdFromClaims();
+
+        if (!managerId.HasValue || !userId.HasValue)
+            return BadRequest("Không tìm thấy thông tin managerId hoặc userId trong claims");
+
+        try
         {
-            var managerId = GetManagerIdFromClaims();
-            var userId = GetUserIdFromClaims();
+            var warehouses = managerId.HasValue
+                ? await _warehouseService.GetWarehousesByManagerIdAsync(managerId.Value)
+                : await _warehouseService.GetWarehousesByManagerIdAsync(userId.Value);
 
-            if (!managerId.HasValue && !userId.HasValue)
-                return BadRequest("Không tìm thấy thông tin managerId hoặc userId trong claims");
+            if (warehouses == null || !warehouses.Any())
+                return NotFound("Không tìm thấy kho nào cho user/manager hiện tại");
 
-            try
+            var response = warehouses.Select(w => new
             {
-                var warehouses = managerId.HasValue
-                    ? await _warehouseService.GetWarehousesByManagerIdAsync(managerId.Value)
-                    : await _warehouseService.GetWarehousesByManagerIdAsync(userId.Value);
+                w.Id,
+                w.Name,
+                w.ManagerId,
+                w.Address
+            });
 
-                if (warehouses == null || !warehouses.Any())
-                    return NotFound("Không tìm thấy kho nào cho user/manager hiện tại");
-
-                var response = warehouses.Select(w => new
-                {
-                    w.Id,
-                    w.Name,
-                    w.ManagerId,
-                    w.Address
-                });
-
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
-            }
+            return Ok(response);
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+        }
+
+
+    }
+       
     } 

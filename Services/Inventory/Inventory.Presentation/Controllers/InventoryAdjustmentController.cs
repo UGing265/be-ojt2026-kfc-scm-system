@@ -28,7 +28,6 @@ namespace Inventory.Presentation.Controllers
                 return managerId;
             }
 
-            // Nếu muốn fallback mặc định thì return 3, còn không thì return null
             return null;
         }
 
@@ -154,7 +153,49 @@ namespace Inventory.Presentation.Controllers
                 return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
             }
         }
+        [HttpGet("current")]
+        public async Task<IActionResult> GetCurrentInventories([FromQuery] int? warehouseId = null)
+        {
+            try
+            {
+                var managerId = GetManagerIdFromClaims();
+                var userId = GetUserIdFromClaims();
 
+                var inventories = await _voucherService.GetCurrentInventoriesByManagerOrUser(managerId, userId, warehouseId);
+
+                if (inventories == null || !inventories.Any())
+                    return NotFound("Không tìm thấy inventory nào");
+
+                var response = inventories.Select(inv => new
+                {
+                    inv.Id,
+                    inv.ProductId,
+                    inv.Quantity,
+                    inv.ReservedQuantity,
+                    inv.LotId,
+                    Location = new
+                    {
+                        inv.Location.Id,
+                        inv.Location.Name,
+                        inv.Location.WarehouseId
+                    }
+                });
+
+                return Ok(response);
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
+        }
     }
 }
 
