@@ -20,5 +20,4 @@ public interface ILocationRepository
 
     Task DeleteAsync(Location location);
     Task<List<Location>> GetLocationByWarehouseIdAsync(int warehouseId);
-
 }

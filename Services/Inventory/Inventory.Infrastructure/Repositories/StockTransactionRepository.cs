@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs;
+﻿using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
@@ -112,6 +112,43 @@ namespace Inventory.Infrastructure.Repositories
         {
             _context.StockTransactions.Update(transaction);
             await Task.CompletedTask;
+        }
+        public async Task<IEnumerable<StockTransaction>> GetByInventoryIdsAsync(List<int> inventoryIds)
+        {
+            if (inventoryIds == null || !inventoryIds.Any())
+                throw new ArgumentException("Danh sách inventory không được rỗng");
+
+            var inventories = await _context.CurrentInventories
+                .Where(ci => inventoryIds.Contains(ci.Id))
+                .ToListAsync();
+
+            if (inventories == null || !inventories.Any())
+                throw new KeyNotFoundException("Không tìm thấy dữ liệu inventory");
+
+            var transactions = await _context.StockTransactions
+                .Where(tx => inventories.Any(inv =>
+                    inv.ProductId == tx.ProductId &&
+                    inv.LocationId == tx.FromLocationId &&
+                    inv.LotId == tx.LotId))
+                .ToListAsync();
+
+            return transactions;
+        }
+        public async Task<StockTransaction?> GetByProductLocationLotAsync(int productId, int locationId, int? lotId)
+        {
+            if (productId <= 0 || locationId <= 0)
+                throw new ArgumentException("ProductId và LocationId phải hợp lệ");
+
+            var query = _context.StockTransactions
+                .Where(tx => tx.ProductId == productId &&
+                             tx.FromLocationId == locationId);
+
+            if (lotId.HasValue)
+            {
+                query = query.Where(tx => tx.LotId == lotId.Value);
+            }
+
+            return await query.FirstOrDefaultAsync();
         }
     }
 }

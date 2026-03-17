@@ -1,7 +1,8 @@
-using Inventory.Application.DTOs;
+﻿using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Inventory.Presentation.Controllers;
 
@@ -86,4 +87,67 @@ public class WarehousesController : ControllerBase
         await _warehouseService.DeleteAsync(id);
         return Ok(new { message = $"Warehouse with ID {id} has been deleted successfully." });
     }
-}
+ 
+    private int? GetManagerIdFromClaims()
+        {
+            var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
+            if (int.TryParse(claim?.Value, out var managerId))
+                return managerId;
+
+            return null;
+        }
+
+    private int? GetUserIdFromClaims()
+    {
+        var claim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+        return int.TryParse(claim?.Value, out var userId) ? userId : null;
+    }
+
+
+
+    [HttpGet("all/warehouse/managerId")]
+    public async Task<IActionResult> GetWarehousesForCurrentUser()
+    {
+        var managerId = GetManagerIdFromClaims();
+        var userId = GetUserIdFromClaims();
+
+        if (!managerId.HasValue && !userId.HasValue)
+            return BadRequest("Không tìm thấy thông tin managerId hoặc userId trong claims");
+
+
+        try
+        {
+            var warehouses = managerId.HasValue
+                ? await _warehouseService.GetWarehousesByManagerIdAsync(managerId.Value)
+                : await _warehouseService.GetWarehousesByManagerIdAsync(userId.Value);
+
+            if (warehouses == null || !warehouses.Any())
+                return NotFound("Không tìm thấy kho nào cho user/manager hiện tại");
+
+            var response = warehouses.Select(w => new
+            {
+                w.Id,
+                w.Name,
+                w.ManagerId,
+                w.Address
+            });
+
+            return Ok(response);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+        }
+
+
+    }
+       
+    } 

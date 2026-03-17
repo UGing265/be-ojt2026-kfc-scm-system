@@ -1,4 +1,4 @@
-using Inventory.Application.IRepositories;
+﻿using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 
@@ -64,6 +64,39 @@ namespace Inventory.Application.Services
         {
             await _unitOfWork.CurrentInventory.UpdateCurrentInventory(inventory);
             await _unitOfWork.SaveChangesAsync();
+        }
+
+        public async Task<IEnumerable<CurrentInventory>> GetCurrentInventoryByIds(List<int> ids)
+        {
+            if (ids == null || !ids.Any())
+                throw new ArgumentException("Danh sách Id inventory không được rỗng");
+
+            return await _unitOfWork.CurrentInventory.GetByIdsAsync(ids);
+        }
+        public async Task<List<CurrentInventory>> GetCurrentInventoriesByLocationIds(List<int> locationIds)
+        {
+            if (locationIds == null || !locationIds.Any())
+                throw new ArgumentException("Danh sách locationId không hợp lệ");
+
+            var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLocationIdsAsync(locationIds);
+
+            if (inventories == null || !inventories.Any())
+                throw new KeyNotFoundException("Không tìm thấy inventory nào cho các location đã chọn");
+
+            // Validate từng inventory
+            foreach (var inv in inventories)
+            {
+                if (!inv.ProductId.HasValue)
+                    throw new InvalidOperationException($"Inventory {inv.Id} thiếu ProductId");
+
+                if (!inv.LocationId.HasValue)
+                    throw new InvalidOperationException($"Inventory {inv.Id} thiếu LocationId");
+
+                if (inv.Quantity < 0)
+                    throw new InvalidOperationException($"Inventory {inv.Id} có số lượng không hợp lệ");
+            }
+
+            return inventories;
         }
     }
 }

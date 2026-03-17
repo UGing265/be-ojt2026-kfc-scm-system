@@ -9,5 +9,6 @@ namespace Inventory.Application.IRepositories
         Task<InventoryAdjustment> AddInventoryAdjustment();
         Task CompletedInventoryAdjustmentStatus(int id);
         Task<IEnumerable<InventoryAdjustment>> GetAdjustmentsByLocationAsync(int locationId);
+        Task<InventoryAdjustment?> GetByIdAsync(int id);
     }
 }

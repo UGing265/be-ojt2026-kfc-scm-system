@@ -105,6 +105,7 @@ namespace Inventory.Infrastructure.Repositories
             _context.Locations.Remove(location);
             return Task.CompletedTask;
         }
+
         public async Task<List<Location>> GetLocationByWarehouseIdAsync(int warehouseId)
         {
             return await _context.Locations
