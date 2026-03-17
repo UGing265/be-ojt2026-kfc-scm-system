@@ -22,19 +22,18 @@ namespace Inventory.Presentation.Controllers
 
             private int? GetManagerIdFromClaims()
             {
-                var claim = User.Claims.FirstOrDefault(c => c.Type == "managerId");
+                var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
                 if (int.TryParse(claim?.Value, out var managerId))
                     return managerId;
 
-                return 3;
+                return null;
             }
 
 
         private int? GetUserIdFromClaims()
         {
-            var claim = User.Claims.FirstOrDefault(c => c.Type == "userId");
-            //return int.TryParse(claim?.Value, out var userId) ? userId : null;
-            return null;
+            var claim = User.Claims.FirstOrDefault(c => c.Type == "nameid");
+            return int.TryParse(claim?.Value, out var userId) ? userId : null;
         }
 
         [HttpPost("create")]

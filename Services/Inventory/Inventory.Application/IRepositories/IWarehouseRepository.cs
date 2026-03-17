@@ -22,4 +22,5 @@ public interface IWarehouseRepository
 
     Task DeleteAsync(Warehouse warehouse);
     Task<Warehouse?> GetWarehouseByManagerIdAsync(int managerId);
+    Task<List<Warehouse>> GetWarehousesByManagerIdAsync(int managerId);
 }

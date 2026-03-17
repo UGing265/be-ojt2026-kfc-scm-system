@@ -38,52 +38,107 @@ namespace Inventory.Application.Services
             _locationService = locationService;
         }
 
-        public async Task<List<Location>> GetLocationsByManagerId(int? managerId, int? userId)
+        public async Task<List<Location>> GetLocationsByManagerId(int? managerId, int? userId, int? warehouseId = null)
         {
-    
             if (!managerId.HasValue && (!userId.HasValue || userId.Value <= 0))
                 throw new ArgumentException("Phải có managerId hoặc userId hợp lệ");
 
-            Warehouse warehouse;
+            List<Warehouse> warehouses;
+
             if (managerId.HasValue && managerId.Value > 0)
             {
-                warehouse = await _warehouse.GetWarehouseByManagerIdAsync(managerId.Value)
-                            ?? throw new KeyNotFoundException($"Không tìm thấy kho cho manager {managerId}");
+                warehouses = await _warehouse.GetWarehousesByManagerIdAsync(managerId.Value);
+                if (warehouses == null || !warehouses.Any())
+                    throw new KeyNotFoundException($"Không tìm thấy kho nào cho manager {managerId}");
             }
             else
             {
-                warehouse = await _warehouse.GetWarehouseByManagerIdAsync(userId.Value)
-                            ?? throw new KeyNotFoundException($"Không tìm thấy kho cho user {userId}");
+                warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId.Value);
+                if (warehouses == null || !warehouses.Any())
+                    throw new KeyNotFoundException($"Không tìm thấy kho nào cho user {userId}");
             }
 
-            var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
-            if (locations == null || !locations.Any())
-                throw new KeyNotFoundException($"Kho {warehouse.Id} không có vị trí nào");
+            if (warehouseId.HasValue)
+            {
+                var warehouse = warehouses.FirstOrDefault(w => w.Id == warehouseId.Value)
+                                ?? throw new KeyNotFoundException($"Manager/User không quản lý kho {warehouseId}");
+                var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+                if (locations == null || !locations.Any())
+                    throw new KeyNotFoundException($"Kho {warehouse.Id} không có vị trí nào");
+                return locations.ToList();
+            }
+            else
+            {
+                var allLocations = new List<Location>();
+                foreach (var wh in warehouses)
+                {
+                    var locs = await _locationService.GetLocationByWarehouseIdAsync(wh.Id);
+                    if (locs != null && locs.Any())
+                        allLocations.AddRange(locs);
+                }
 
-            return locations.ToList();
+                if (!allLocations.Any())
+                    throw new KeyNotFoundException("Không tìm thấy vị trí nào trong các kho manager quản lý");
+
+                return allLocations;
+            }
         }
-        public async Task<List<CurrentInventory>> GetCurrentInventoriesByManagerOrUser(int? managerId, int? userId)
+
+        public async Task<List<CurrentInventory>> GetCurrentInventoriesByManagerOrUser(
+       int? managerId, int? userId, int? warehouseId = null)
         {
             if (!managerId.HasValue && (!userId.HasValue || userId.Value <= 0))
                 throw new ArgumentException("Phải có managerId hoặc userId hợp lệ");
 
-            Warehouse? warehouse = managerId.HasValue
-                ? await _warehouse.GetWarehouseByManagerIdAsync(managerId.Value)
-                : await _warehouse.GetWarehouseByManagerIdAsync(userId.Value);
+            List<Warehouse> warehouses;
 
-            if (warehouse == null)
-                throw new KeyNotFoundException("Không tìm thấy kho cho user/manager");
+            if (managerId.HasValue && managerId.Value > 0)
+            {
+                warehouses = await _warehouse.GetWarehousesByManagerIdAsync(managerId.Value);
+                if (warehouses == null || !warehouses.Any())
+                    throw new KeyNotFoundException($"Không tìm thấy kho nào cho manager {managerId}");
+            }
+            else
+            {
+                warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId.Value);
+                if (warehouses == null || !warehouses.Any())
+                    throw new KeyNotFoundException($"Không tìm thấy kho nào cho user {userId}");
+            }
 
-            var locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
-            if (locations == null || !locations.Any())
-                throw new InvalidOperationException($"Kho {warehouse.Id} không có vị trí nào");
+            List<Location> locations;
 
-            var inventories = await _currentInventoryService.GetCurrentInventoriesByLocationIds(locations.Select(l => l.Id).ToList());
+            if (warehouseId.HasValue)
+            {
+                var warehouse = warehouses.FirstOrDefault(w => w.Id == warehouseId.Value)
+                                ?? throw new KeyNotFoundException($"Manager/User không quản lý kho {warehouseId}");
+
+                locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+                if (locations == null || !locations.Any())
+                    throw new KeyNotFoundException($"Kho {warehouse.Id} không có vị trí nào");
+            }
+            else
+            {
+                locations = new List<Location>();
+                foreach (var wh in warehouses)
+                {
+                    var locs = await _locationService.GetLocationByWarehouseIdAsync(wh.Id);
+                    if (locs != null && locs.Any())
+                        locations.AddRange(locs);
+                }
+
+                if (!locations.Any())
+                    throw new KeyNotFoundException("Không tìm thấy vị trí nào trong các kho manager quản lý");
+            }
+
+            var inventories = await _currentInventoryService.GetCurrentInventoriesByLocationIds(
+                locations.Select(l => l.Id).ToList());
+
             if (inventories == null || !inventories.Any())
                 throw new KeyNotFoundException("Không tìm thấy inventory nào");
 
             return inventories.ToList();
         }
+
 
         public async Task<List<CreateVoucherResponse>> CreateInventoryVoucher(
        List<int> currentInventoryIds, int? managerId, int? userId)
@@ -275,6 +330,6 @@ namespace Inventory.Application.Services
             return responseList;
         }
 
-
+        
     }
 }      

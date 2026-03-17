@@ -98,7 +98,12 @@ namespace Inventory.Infrastructure.Repositories
         {
             return await _context.Warehouses.FirstOrDefaultAsync(w => w.ManagerId == managerId);
         }
+        public async Task<List<Warehouse>> GetWarehousesByManagerIdAsync(int managerId)
+        {
+            return await _context.Warehouses
+                .Where(w => w.ManagerId == managerId)
+                .ToListAsync();
+        }
 
-        
     }
 }
