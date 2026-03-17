@@ -36,17 +36,9 @@ public class CustomerRepository : ICustomerRepository
             .FirstOrDefaultAsync();
     }
 
-    public async Task<Customer?> GetCustomerByEmailAsync(string email)
-    {
-        return await _context.Customers
-            .Where(c => c.Email == email)
-            .Where(c => c.IsActive)
-            .FirstOrDefaultAsync();
-    }
-
     public async Task<Customer?> GetCustomerByIdAsync(int id)
     {
-        return await _context.Customers.FindAsync(id);
+        return await _context.Customers.FirstOrDefaultAsync(x => x.Id == id && x.IsActive == true);
     }
 
     public async Task<(IEnumerable<Customer> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null)
@@ -107,8 +99,4 @@ public class CustomerRepository : ICustomerRepository
          return await Task.FromResult(request);
     }
 
-    public async Task<Customer?> GetByIdAsync(int id)
-    {
-        return await _context.Customers.FirstOrDefaultAsync(x => x.Id == id);
-    }
 }
