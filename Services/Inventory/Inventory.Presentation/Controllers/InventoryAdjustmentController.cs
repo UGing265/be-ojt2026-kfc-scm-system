@@ -20,20 +20,26 @@ namespace Inventory.Presentation.Controllers
         }
 
 
-            private int? GetManagerIdFromClaims()
+        private int? GetManagerIdFromClaims()
+        {
+            var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
+            if (claim != null && int.TryParse(claim.Value, out var managerId) && managerId > 0)
             {
-                var claim = User.Claims.FirstOrDefault(c => c.Type == "managerId");
-                if (int.TryParse(claim?.Value, out var managerId))
-                    return managerId;
-
-                throw new KeyNotFoundException("Không tìm thấy managerId trong claims.");
+                return managerId;
             }
 
+            // Nếu muốn fallback mặc định thì return 3, còn không thì return null
+            return null;
+        }
 
         private int? GetUserIdFromClaims()
         {
-            var claim = User.Claims.FirstOrDefault(c => c.Type == "userId");
-            //return int.TryParse(claim?.Value, out var userId) ? userId : null;
+            var claim = User.Claims.FirstOrDefault(c => c.Type == "nameid");
+            if (claim != null && int.TryParse(claim.Value, out var userId) && userId > 0)
+            {
+                return userId;
+            }
+
             return null;
         }
 
@@ -77,7 +83,7 @@ namespace Inventory.Presentation.Controllers
         [HttpPost("complete")]
         public async Task<IActionResult> CompleteVoucher([FromBody] CompleteAdjustmentDto request)
         {
-            if (request == null  || request.CompleteAdjustmentLists == null || !request.CompleteAdjustmentLists.Any())
+            if (request == null || request.CompleteAdjustmentLists == null || !request.CompleteAdjustmentLists.Any())
                 return BadRequest("Dữ liệu hoàn tất kiểm kê không hợp lệ");
 
             try
@@ -117,7 +123,6 @@ namespace Inventory.Presentation.Controllers
             {
                 var managerId = GetManagerIdFromClaims();
                 var userId = GetUserIdFromClaims();
-
                 var locations = await _voucherService.GetLocationsByManagerId(managerId, userId);
                 var inventories = await _voucherService.GetCurrentInventoriesByManagerOrUser(managerId, userId);
 
