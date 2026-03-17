@@ -106,7 +106,6 @@ namespace Inventory.Infrastructure.Repositories
             return Task.CompletedTask;
         }
 
-
         public async Task<List<Location>> GetLocationByWarehouseIdAsync(int warehouseId)
         {
             return await _context.Locations

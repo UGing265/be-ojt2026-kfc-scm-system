@@ -1,3 +1,4 @@
+using System;
 using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
@@ -25,18 +26,45 @@ namespace Inventory.Application.Services
 
         // ===== QUERY =====
 
-        public async Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(string? status, int page, int pageSize)
+        public async Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(
+            string? status, 
+            string? transferNo, 
+            string? locationName, 
+            string? createdBy, 
+            int page, 
+            int pageSize)
         {
             if (page <= 0) throw new BadRequestException("page must be greater than 0.");
             if (pageSize <= 0) throw new BadRequestException("pageSize must be greater than 0.");
 
             var all = await _unitOfWork.TransferOrder.GetAllAsync();
-            var list = all.AsQueryable();
+            var list = all;
 
             if (!string.IsNullOrWhiteSpace(status))
             {
                 var normalized = status.Trim().ToLowerInvariant();
                 list = list.Where(x => x.Status == normalized);
+            }
+
+            if (!string.IsNullOrWhiteSpace(transferNo))
+            {
+                var term = transferNo.Trim();
+                list = list.Where(x => x.TransferNo.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (!string.IsNullOrWhiteSpace(locationName))
+            {
+                var term = locationName.Trim();
+                list = list.Where(x => 
+                    (x.FromLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (x.ToLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+                );
+            }
+
+            if (!string.IsNullOrWhiteSpace(createdBy))
+            {
+                var term = createdBy.Trim();
+                list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
             }
 
             var filtered = list.ToList();
@@ -82,9 +110,8 @@ namespace Inventory.Application.Services
 
         // ===== CREATE =====
 
-        public async Task<TransferOrderDetailDto> CreateAsync(int managerId, CreateTransferOrderDto dto)
+        public async Task<TransferOrderDetailDto> CreateAsync(int? managerId, int userId, string? userName, CreateTransferOrderDto dto)
         {
-            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
             if (dto.FromLocationId <= 0) throw new BadRequestException("FromLocationId is required.");
             if (dto.ToLocationId <= 0) throw new BadRequestException("ToLocationId is required.");
             if (dto.FromLocationId == dto.ToLocationId)
@@ -94,19 +121,23 @@ namespace Inventory.Application.Services
             if (dto.PlannedDate == default || dto.PlannedDate.Date < now.Date)
                 throw new BadRequestException("PlannedDate must be provided and cannot be in the past.");
 
-            // 1. Lấy danh sách kho cùng manager
-            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
-            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            if (!managerWarehouseIds.Any())
-                throw new BadRequestException("No warehouses found for this manager.");
+            // 1. Xác định ManagerId hiệu dụng
+            int effectiveManagerId = managerId ?? userId;
 
-            // 2. Validate FromLocation phải thuộc kho cùng manager
+            // 2. Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager/user.");
+
+            // 3. Validate FromLocation phải thuộc kho cùng manager
             var fromLoc = await _unitOfWork.Location.GetByIdAsync(dto.FromLocationId);
             if (fromLoc == null) throw new NotFoundException("From location not found.");
             if (!fromLoc.WarehouseId.HasValue || !managerWarehouseIds.Contains(fromLoc.WarehouseId.Value))
                 throw new BadRequestException("From location must belong to one of the warehouses managed by the staff's manager.");
 
-            // 3. Validate ToLocation phải thuộc kho cùng manager
+            // 4. Validate ToLocation phải thuộc kho cùng manager
             var toLoc = await _unitOfWork.Location.GetByIdAsync(dto.ToLocationId);
             if (toLoc == null) throw new NotFoundException("To location not found.");
             if (!toLoc.WarehouseId.HasValue || !managerWarehouseIds.Contains(toLoc.WarehouseId.Value))
@@ -131,7 +162,10 @@ namespace Inventory.Application.Services
                 FromLocationId = dto.FromLocationId,
                 ToLocationId = dto.ToLocationId,
                 Status = Draft,
-                CreatedAt = now
+                CreatedAt = now,
+                CreatedById = userId,
+                CreatedByName = userName,
+                Note = dto.Note
             };
 
             await _unitOfWork.TransferOrder.AddAsync(order);
@@ -153,8 +187,8 @@ namespace Inventory.Application.Services
             var stockDoc = new StockDocument
             {
                 DocumentNo = $"SD/{order.Id:D5}",
-                DocumentType = "transfer_order",
-                ReferenceType = "transfer_order",
+                DocumentType = StockDocumentType.TransferOrder.ToString(),
+                ReferenceType = StockDocumentReferenceType.TransferOrder.ToString(),
                 ReferenceId = order.Id,
                 Origin = $"Transfer Order {transferNo}",
                 FromLocationId = dto.FromLocationId,
@@ -182,7 +216,7 @@ namespace Inventory.Application.Services
                     FromLocationId = dto.FromLocationId,
                     ToLocationId = dto.ToLocationId,
                     LotId = selectedLot?.Id,
-                    TransactionType = "transfer_order",
+                    TransactionType = StockTransactionType.TransferOrder.ToString(),
                     Status = StockPending,
                     CreatedAt = now,
                     PlannedDate = dto.PlannedDate.Date
@@ -196,18 +230,20 @@ namespace Inventory.Application.Services
 
         // ===== UPDATE HEADER =====
 
-        public async Task<TransferOrderDetailDto> UpdateAsync(int managerId, int id, UpdateTransferOrderDto dto)
+        public async Task<TransferOrderDetailDto> UpdateAsync(int? managerId, int userId, int id, UpdateTransferOrderDto dto)
         {
             var order = await GetOrderOrThrow(id);
             EnsureDraft(order.Status);
 
-            if (managerId <= 0) throw new BadRequestException("ManagerId is required from context.");
+            // 1. Xác định ManagerId hiệu dụng
+            int effectiveManagerId = managerId ?? userId;
 
-            // Lấy danh sách kho cùng manager
-            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(managerId)).ToList();
+            // 2. Lấy danh sách kho cùng manager
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            
             if (!managerWarehouseIds.Any())
-                throw new BadRequestException("No warehouses found for this manager.");
+                throw new BadRequestException("No warehouses found for this manager/user.");
 
             if (dto.FromLocationId.HasValue)
             {
@@ -233,6 +269,7 @@ namespace Inventory.Application.Services
             if (order.ToLocationId <= 0)
                 throw new BadRequestException("ToLocationId is required.");
 
+            order.Note = dto.Note;
             await _unitOfWork.TransferOrder.UpdateAsync(order);
 
             // Đồng bộ location vào StockDocument + StockTransactions
@@ -338,7 +375,7 @@ namespace Inventory.Application.Services
                     FromLocationId = order.FromLocationId,
                     ToLocationId = order.ToLocationId,
                     LotId = selectedLot?.Id,
-                    TransactionType = "transfer_order",
+                    TransactionType = StockTransactionType.TransferOrder.ToString(),
                     Status = stockDoc.Status,
                     CreatedAt = DateTime.UtcNow,
                     PlannedDate = existingTx?.PlannedDate ?? DateTime.UtcNow.Date
@@ -802,14 +839,14 @@ namespace Inventory.Application.Services
 
         private async Task<StockDocument?> FindLinkedStockDocument(int orderId)
         {
-            var allDocs = await _unitOfWork.StockDocument.GetAllAsync();
+            var allDocs = await _unitOfWork.StockDocument.GetAllWithLocationsAsync();
             return allDocs.FirstOrDefault(d =>
-                d.ReferenceType == "transfer_order" && d.ReferenceId == orderId);
+                d.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString() && d.ReferenceId == orderId);
         }
 
         // ===== MAPPING =====
 
-        private static TransferOrderListItemDto MapListItem(TransferOrder o)
+        private TransferOrderListItemDto MapListItem(TransferOrder o)
         {
             return new TransferOrderListItemDto
             {
@@ -820,13 +857,15 @@ namespace Inventory.Application.Services
                 ToLocationId = o.ToLocationId,
                 ToLocationName = o.ToLocation?.Name,
                 Status = o.Status,
+                CreatedByName = o.CreatedByName,
+                Note = o.Note,
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt
             };
         }
 
-        private static TransferOrderDetailDto MapDetail(TransferOrder o, int? stockDocumentId)
+        private TransferOrderDetailDto MapDetail(TransferOrder o, int? stockDocumentId)
         {
             return new TransferOrderDetailDto
             {
@@ -837,6 +876,8 @@ namespace Inventory.Application.Services
                 ToLocationId = o.ToLocationId,
                 ToLocationName = o.ToLocation?.Name,
                 Status = o.Status,
+                CreatedByName = o.CreatedByName,
+                Note = o.Note,
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt,

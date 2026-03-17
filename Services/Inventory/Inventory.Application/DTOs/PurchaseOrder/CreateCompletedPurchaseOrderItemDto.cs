@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 
 namespace Inventory.Application.DTOs.PurchaseOrder
 {
-    public class CreateConfirmPurchaseOrderItemDto
+    public class CreateCompletedPurchaseOrderItemDto
     {
         public int ProductId { get; set; }
         public int LotId { get; set; }

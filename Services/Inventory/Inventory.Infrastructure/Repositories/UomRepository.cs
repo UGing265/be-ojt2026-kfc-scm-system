@@ -1,4 +1,5 @@
 using Inventory.Application.IRepositories;
+using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -104,5 +105,37 @@ public class UomRepository : IUomRepository
             .AnyAsync(s => s.UomId == uomId);
         return usedByStockTransactions;
     }
+
+   
+
+    public async Task<decimal> ValidateUomAsync(int uomBaseId, int purchaseUomId)
+    {
+        var baseUom = await _context.Uoms.FindAsync(uomBaseId);
+        var purchaseUom = await _context.Uoms.FindAsync(purchaseUomId);
+
+        if (baseUom == null)
+            throw new ArgumentException($"Base UOM {uomBaseId} not found");
+
+        if (purchaseUom == null)
+            throw new ArgumentException($"Purchase UOM {purchaseUomId} not found");
+
+        if (baseUom.IsBaseUnit != true)
+            throw new InvalidOperationException("Base UOM must be marked as IsBaseUnit = true");
+
+        if (purchaseUom.IsBaseUnit == true)
+            throw new InvalidOperationException("Purchase UOM must be marked as IsBaseUnit = false");
+
+        if (baseUom.Category != purchaseUom.Category)
+            throw new InvalidOperationException("Base UOM and Purchase UOM must belong to the same category");
+
+     
+        if (purchaseUom.ConversionRatio == null || purchaseUom.ConversionRatio <= 0)
+            throw new InvalidOperationException("Purchase UOM must have a valid ConversionRatio");
+
+        return purchaseUom.ConversionRatio.Value;
+    }
+
+
+
 
 }

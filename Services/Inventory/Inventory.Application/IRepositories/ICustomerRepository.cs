@@ -11,7 +11,7 @@ public interface ICustomerRepository
     Task<Customer?> ReactivateCustomerAsync(int id);
     Task <Customer?> GetCustomerByEmailAsync(string email);
     Task<Customer?> GetCustomerByIdAsync(int id);
-    Task<(List<Customer> Customers, int TotalCount)> GetCustomersPaginatedAsync(int pageIndex, int pageSize);
+    Task<(IEnumerable<Customer> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null);
 
 
     //misc

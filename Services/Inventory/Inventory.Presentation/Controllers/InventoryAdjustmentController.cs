@@ -9,7 +9,7 @@ namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize]
+    [Authorize]
     public class InventoryAdjustmentController : ControllerBase
     {
         private readonly IInventoryVoucherService _voucherService;
@@ -20,15 +20,17 @@ namespace Inventory.Presentation.Controllers
         }
 
 
-            private int? GetManagerIdFromClaims()
+        private int? GetManagerIdFromClaims()
+        {
+            var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
+            if (claim != null && int.TryParse(claim.Value, out var managerId) && managerId > 0)
             {
-                var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
-                if (int.TryParse(claim?.Value, out var managerId))
-                    return managerId;
-
-                return null;
+                return managerId;
             }
 
+            // Nếu muốn fallback mặc định thì return 3, còn không thì return null
+            return null;
+        }
 
         private int? GetUserIdFromClaims()
         {
@@ -76,7 +78,7 @@ namespace Inventory.Presentation.Controllers
         [HttpPost("complete")]
         public async Task<IActionResult> CompleteVoucher([FromBody] CompleteAdjustmentDto request)
         {
-            if (request == null  || request.CompleteAdjustmentLists == null || !request.CompleteAdjustmentLists.Any())
+            if (request == null || request.CompleteAdjustmentLists == null || !request.CompleteAdjustmentLists.Any())
                 return BadRequest("Dữ liệu hoàn tất kiểm kê không hợp lệ");
 
             try
@@ -116,7 +118,6 @@ namespace Inventory.Presentation.Controllers
             {
                 var managerId = GetManagerIdFromClaims();
                 var userId = GetUserIdFromClaims();
-
                 var locations = await _voucherService.GetLocationsByManagerId(managerId, userId);
                 var inventories = await _voucherService.GetCurrentInventoriesByManagerOrUser(managerId, userId);
 
