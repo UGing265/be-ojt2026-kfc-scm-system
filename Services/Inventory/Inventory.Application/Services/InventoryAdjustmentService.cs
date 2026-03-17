@@ -1,4 +1,4 @@
-using Inventory.Application.IRepositories;
+﻿using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 
@@ -39,6 +39,15 @@ namespace Inventory.Application.Services
                 throw new ArgumentException("Invalid location id");
 
             return await _unitOfWork.InventoryAdjustment.GetAdjustmentsByLocationAsync(locationId);
+        }
+        public async Task<InventoryAdjustment?> GetById(int id)
+        {
+            var adjustment = await _unitOfWork.InventoryAdjustment.GetByIdAsync(id);
+
+            if (adjustment == null)
+                throw new KeyNotFoundException($"Không tìm thấy Adjustment {id}");
+
+            return adjustment;
         }
     }
 }

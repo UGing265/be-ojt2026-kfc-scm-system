@@ -403,5 +403,16 @@ namespace Inventory.Application.Services
 
             return warehouse;
         }
+        public async Task<List<Warehouse>> GetWarehousesByManagerIdAsync(int managerId)
+        {
+            if (managerId <= 0)
+                throw new ArgumentException("ManagerId không hợp lệ");
+
+            var warehouses = await _unitOfWork.Warehouse.GetWarehousesByManagerIdAsync(managerId);
+            if (warehouses == null || !warehouses.Any())
+                throw new KeyNotFoundException($"Manager {managerId} không quản lý kho nào");
+
+            return warehouses;
+        }
     }
 }

@@ -1,0 +1,18 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Inventory.Application.DTOs.InventoryAdjustment
+{
+    public class CreateVoucherResponse
+    {
+        public int InventoryId { get; set; }
+        public int ProductId { get; set; }
+        public int TransactionId { get; set; }
+        public decimal SystemQty { get; set; }
+        public decimal CountQty { get; set; }
+        public decimal Different { get; set; }
+    }
+}

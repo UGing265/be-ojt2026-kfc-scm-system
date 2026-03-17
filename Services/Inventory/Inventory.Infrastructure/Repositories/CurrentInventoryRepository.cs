@@ -1,4 +1,4 @@
-using Inventory.Application.IRepositories;
+﻿using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -108,6 +108,23 @@ namespace Inventory.Infrastructure.Repositories
         {
             _context.CurrentInventories.Update(inventory);
             await Task.CompletedTask;
+        }
+        public async Task<IEnumerable<CurrentInventory>> GetByIdsAsync(List<int> ids)
+        {
+            return await _context.CurrentInventories
+                .Where(ci => ids.Contains(ci.Id))
+                .ToListAsync();
+        }
+        public async Task<List<CurrentInventory>> GetCurrentInventoriesByLocationIdsAsync(List<int> locationIds)
+        {
+            if (locationIds == null || !locationIds.Any())
+                throw new ArgumentException("Danh sách locationId không được rỗng");
+
+            var inventories = await _context.CurrentInventories
+                .Where(inv => inv.LocationId.HasValue && locationIds.Contains(inv.LocationId.Value))
+                .ToListAsync();
+
+            return inventories;
         }
     }
 }

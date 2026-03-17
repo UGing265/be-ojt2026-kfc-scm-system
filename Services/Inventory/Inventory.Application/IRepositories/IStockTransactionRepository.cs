@@ -16,7 +16,8 @@ namespace Inventory.Application.IRepositories
         Task<StockTransaction> CreateStockTransactionPurchase(StockTransaction transaction);
         Task<List<StockTransaction>> GetByDocumentId(int documentId);
        Task UpdateStockTransaction(StockTransaction transaction);
-       
 
+        Task<IEnumerable<StockTransaction>> GetByInventoryIdsAsync(List<int> inventoryIds);
+        Task<StockTransaction?> GetByProductLocationLotAsync(int productId, int locationId, int? lotId);
     }
 }
