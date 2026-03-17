@@ -1,4 +1,4 @@
-﻿using Inventory.Application.IServices;
+using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -115,6 +115,13 @@ namespace Inventory.Presentation.Controllers
         {
             await _service.UpdateUnitPrice(id, unitPrice);
             return NoContent();
+        }
+
+        [HttpGet("{id}/lots")]
+        public async Task<ActionResult<List<ProductLot>>> GetLots(int id)
+        {
+            var lots = await _service.GetProductLotsByItemIdAsync(id);
+            return Ok(lots);
         }
     }
 }

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Domain.Entities;
 
@@ -21,4 +23,6 @@ public interface IPurchaseOrderRepository
 
     Task<PurchaseOrder> CreatePurchaseOrder(PurchaseOrder order);
     Task UpdatePurchaseOrder(PurchaseOrder po);
+    Task<(List<PurchaseOrderResponseDto> Items, int TotalCount)> SearchAsync(PurchaseOrderSearchDto searchDto);
+    Task<PurchaseOrderResponseDto?> GetDetailByIdAsync(int id);
 }

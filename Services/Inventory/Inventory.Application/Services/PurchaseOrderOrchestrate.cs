@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
@@ -84,8 +84,8 @@ namespace Inventory.Application.Services
             }
 
 
-            if (input.PlannedDate <= DateTime.UtcNow.Date)
-                throw new ArgumentException("Ngày kế hoạch phải từ ngày mai trở đi");
+            if (input.PlannedDate < DateTime.UtcNow.Date)
+                throw new ArgumentException("Ngày kế hoạch không được là ngày trong quá khứ");
 
             PurchaseOrder po;
 
@@ -246,8 +246,8 @@ namespace Inventory.Application.Services
                     throw new InvalidOperationException("Manager không có quyền nhập hàng ở kho này");
             }
 
-            if (input.PlannedDate <= DateTime.UtcNow.Date)
-                throw new ArgumentException("Ngày kế hoạch phải từ ngày mai trở đi");
+            if (input.PlannedDate < DateTime.UtcNow.Date)
+                throw new ArgumentException("Ngày kế hoạch (Hoàn thành) không được là ngày trong quá khứ");
 
             PurchaseOrder po;
             StockDocument doc;
@@ -301,7 +301,7 @@ namespace Inventory.Application.Services
             foreach (var item in input.Items)
             {
                 if (item.RealQuantity <= 0)
-                    throw new InvalidOperationException($"Bạn phải nhập RealQuantity cho sản phẩm {item.ProductId}");
+                    continue;
 
                 var product = await _productService.GetByIdAsync(item.ProductId)
                               ?? throw new ArgumentException($"Không tìm thấy sản phẩm {item.ProductId}");
@@ -332,10 +332,10 @@ namespace Inventory.Application.Services
                     var totalReceived = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
                  
                     if (item.RealQuantity > planRemaining)
-                        throw new InvalidOperationException("Số lượng thực tế không được vượt quá số lượng kế hoạch còn lại");
+                        throw new InvalidOperationException($"Số lượng thực nhập ({item.RealQuantity}) vượt quá số lượng còn lại ({planRemaining}) cho SP {item.ProductId}");
 
                     if (totalReceived > poItem.OrderedQty)
-                        throw new InvalidOperationException("Tổng số lượng đã nhận không được vượt quá số lượng đã đặt");
+                        throw new InvalidOperationException($"Tổng nhận ({totalReceived}) vượt quá số lượng đã đặt ({poItem.OrderedQty}) cho SP {item.ProductId}");
 
                     poItem.ReceivedQty = totalReceived;
                     poItem.Subtotal = poItem.UnitPrice * poItem.OrderedQty;
@@ -345,7 +345,8 @@ namespace Inventory.Application.Services
                 var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
                     item.ProductId, item.LotId, (int)input.ToLocationId);
                 var reservedQty = inventory?.ReservedQuantity ?? 0;
-                var ratio = await _uomService.ValidateUomAsync(product.BaseUomId, product.PurchaseUomId.Value);
+                var effectivePurchaseUomId = product.PurchaseUomId ?? product.BaseUomId;
+                var ratio = await _uomService.ValidateUomAsync(product.BaseUomId, effectivePurchaseUomId);
 
                 if (item.RealQuantity == planRemaining)
                 {
@@ -569,9 +570,6 @@ namespace Inventory.Application.Services
 
                 if (item.Quantity <= 0)
                     throw new ArgumentException($"Số lượng đặt cho sản phẩm {item.ProductId} phải lớn hơn 0");
-
-                if (item.RealQuantity <= 0)
-                    throw new InvalidOperationException($"Bạn phải nhập số lượng thực tế cho sản phẩm {item.ProductId}");
             }
 
             var effectiveManagerId = managerId ?? userId;
