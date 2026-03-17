@@ -10,5 +10,7 @@ namespace Inventory.Domain.Common.Constants
     {
         PurchaseOrder,
         InventoryAdjustment,
+        SaleOrder,
+        TransferOrder
     }
 }

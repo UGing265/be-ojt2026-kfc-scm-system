@@ -1,9 +1,11 @@
-using Authentication.Application.DTOs.Common;
+﻿using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
+using Authentication.Domain.Exceptions;
+using BuildingBlocks.Exceptions;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 
@@ -37,14 +39,14 @@ namespace Authentication.Application.Services
             var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
             if (existingEmail != null)
             {
-                throw new InvalidOperationException($"Email/Username already exists");
+                throw new EmailAlreadyExistsException("Email đã tồn tại trong hệ thống");
             }
 
             // Check if username already exists
             var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
             if (existingUsername != null)
             {
-                throw new InvalidOperationException($"Email/Username already exists");
+                throw new UsernameAlreadyExistsException("Username đã tồn tại trong hệ thống");
             }
 
             var user = new User
@@ -86,7 +88,7 @@ namespace Authentication.Application.Services
             var user = await _userrepository.GetUserByIdAsync(id);
             if (user == null)
             {
-                throw new Exception("User not found");
+                throw new UserNotFoundException("Không tìm thấy người dùng");
             }
 
             //update user properties
@@ -107,11 +109,16 @@ namespace Authentication.Application.Services
             };
 
         }
-        public async Task<PagedResponse<GetAllUsersResponse>> GetUsersPaginatedAsync(int pageIndex, int pageSize)
+        public async Task<PagedResultDto<GetAllUsersResponse>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null)
         {
-            var (users, totalCount) = await _userrepository.GetUsersPaginatedAsync(pageIndex, pageSize);
+            if (page < 1)
+                throw new BadRequestException("Page must be greater than 0.");
+            if (pageSize < 1 || pageSize > 100)
+                throw new BadRequestException("PageSize must be between 1 and 100.");
 
-            var mappedUsers = users.Select(user => new GetAllUsersResponse
+            var (users, totalCount) = await _userrepository.GetPaginatedAsync(page, pageSize, isActive, search, roleId);
+            
+            var data = users.Select(user => new GetAllUsersResponse
             {
                 Id = user.Id,
                 Username = user.Username,
@@ -124,12 +131,17 @@ namespace Authentication.Application.Services
                 ManagerId = user.ManagerId
             }).ToList();
 
-            return new PagedResponse<GetAllUsersResponse>
+            var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+            return new PagedResultDto<GetAllUsersResponse>
             {
-                Data = mappedUsers,
-                PageIndex = pageIndex,
+                Items = data,
+                Page = page,
                 PageSize = pageSize,
-                TotalCount = totalCount
+                TotalItems = totalCount,
+                TotalPages = totalPages,
+                HasNext = page < totalPages,
+                HasPrevious = page > 1 && totalCount > 0
             };
         }
 
@@ -139,7 +151,7 @@ namespace Authentication.Application.Services
 
             if (user == null)
             {
-                throw new Exception("User not found");
+                throw new UserNotFoundException("Không tìm thấy người dùng");
             }
 
             return new GetUserByIdResponse
@@ -183,13 +195,13 @@ namespace Authentication.Application.Services
             var existingUser = await _userrepository.GetUserByIdAsync(id);
             if (existingUser == null)
             {
-                throw new Exception("User not found");
+                throw new NotFoundException("Không tìm thấy người dùng");
             }
 
             //check current password
             if (!_passwordHasher.VerifyPassword(existingUser.PasswordHash, user.CurrentPassword))
             {
-                throw new Exception("Current password is incorrect");
+                throw new BadRequestException("Mật khẩu hiện tại không đúng");
             }
 
             //update password
@@ -207,7 +219,7 @@ namespace Authentication.Application.Services
             var user = await _userrepository.GetUserByIdAsync(id);
             if (user == null)
             {
-                throw new Exception("User not found");
+                throw new KeyNotFoundException("Không tìm thấy người dùng");
             }
 
             //update user properties
@@ -223,25 +235,25 @@ namespace Authentication.Application.Services
         {
             if(staffId == managerId)
             {
-                throw new Exception("A user cannot be their own manager.");
+                throw new BadRequestException("Người dùng không thể tự quản lý chính mình");
             }
 
             var staff = await _userrepository.GetUserByIdAsync(staffId);
             if(staff == null)
             {
-                throw new Exception("Staff user not found.");
+                throw new NotFoundException("Không tìm thấy Staff");
             }
 
             var manager = await _userrepository.GetUserByIdAsync(managerId);
             if (manager == null)
             {
-                throw new Exception("Manager user not found");
+                throw new NotFoundException("Không tìm thấy Manager");
             }
 
             //map Role.name -> registerrole
             if(!Enum.TryParse<RegisterRole>(manager.Role.Name, out var managerRole))
             {
-                throw new Exception($"Unknown role '{manager.Role.Name}' for manager.");
+                throw new BadRequestException($"Role '{manager.Role.Name}' cho Manager không tồn tại");
             }
 
             //the user with the right role that allow to use this func
@@ -253,8 +265,7 @@ namespace Authentication.Application.Services
 
             if(!allowRole.Contains(managerRole))
             {
-                throw new Exception("Selected user does not have permission to manage staff.");
-
+                throw new ForbiddenException("User không có quyền assign manager");
             }
 
             staff.ManagerId = managerId;
@@ -268,17 +279,17 @@ namespace Authentication.Application.Services
             var staff = await _userrepository.GetUserByIdAsync(staffId);
             if (staff == null)
             {
-                throw new Exception("Staff user not found.");
+                throw new NotFoundException("Không tìm thấy Staff");
             }
 
             if (staff.ManagerId == null)
             {
-                throw new InvalidOperationException("This staff does not have a manager assigned.");
+                throw new InvalidOperationException("Staff này hiện đang không được manager nào quản lý");
             }
 
             if (!Enum.TryParse<RegisterRole>(requestUserName, out var requestRole))
             {
-                throw new Exception($"Unknown role '{requestUserName}'.");
+                throw new BadRequestException($"Role '{requestUserName}' không tồn tại.");
             }
 
             var isAdmin = requestRole == RegisterRole.Administrator;
@@ -286,12 +297,12 @@ namespace Authentication.Application.Services
 
             if (!isAdmin && !isManager)
             {
-                throw new InvalidOperationException("You do not have permission to unassign managers.");
+                throw new ForbiddenException("User không có quyền unassign");
             }
 
             if (isManager && staff.ManagerId != requestUserId)
             {
-                throw new InvalidOperationException("You can only unassign staff that you manage.");
+                throw new ForbiddenException("Manager ID không khớp");
             }
 
             staff.ManagerId = null;
@@ -308,10 +319,10 @@ namespace Authentication.Application.Services
         {
             var user = await _userrepository.GetUserByEmailAsync(email);
             if (user == null)
-                throw new Exception("Email not found");
+                throw new NotFoundException("Không tìm thấy email trong hệ thống");
 
             if (user.isActiveMail == true)
-                throw new Exception("Email is already verified");
+                throw new BadRequestException("Email đã được xác thực trước đó");
 
             string otp = GenerateOtp(); // You need to add this method
             var utcNow = DateTime.UtcNow;
@@ -324,6 +335,7 @@ namespace Authentication.Application.Services
             };
 
             await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
+            await _unitOfWork.SaveChangesAsync();
 
             string systemUrl = "http://localhost:5001/verify-email";
             await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);

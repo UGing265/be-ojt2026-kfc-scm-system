@@ -1,4 +1,4 @@
-using Inventory.Application.DTOs.Common;
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.Customer;
 
 namespace Inventory.Application.IServices;
@@ -10,5 +10,5 @@ public interface ICustomerService
     Task<bool> SoftDeleteCustomerAsync(int id);
     Task<bool> ReactivateCustomerAsync(int id);
     Task<CustomerDto> GetCustomerByEmailAsync(string request);
-    Task<PagedResponse<CustomerDto>> GetCustomersPaginatedAsync(int pageIndex, int pageSize);
+    Task<PagedResultDto<CustomerDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null);
 }

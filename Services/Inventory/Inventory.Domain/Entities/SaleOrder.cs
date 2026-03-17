@@ -15,6 +15,12 @@ public partial class SaleOrder
 
     public decimal? TotalAmount { get; set; }
 
+    public int? CreatedById { get; set; }
+
+    public string? CreatedByName { get; set; }
+
+    public string? Note { get; set; }
+
     public DateTime? CreatedAt { get; set; }
 
     public DateTime? ConfirmedAt { get; set; }

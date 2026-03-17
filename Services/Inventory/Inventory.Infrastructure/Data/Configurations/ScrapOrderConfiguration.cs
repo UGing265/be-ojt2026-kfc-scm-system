@@ -18,12 +18,17 @@ public class ScrapOrderConfiguration : IEntityTypeConfiguration<ScrapOrder>
             .HasColumnName("scrap_no");
         entity.Property(e => e.WarehouseId).HasColumnName("warehouse_id");
         entity.Property(e => e.LocationId).HasColumnName("location_id");
+        entity.Property(e => e.ToLocationId).HasColumnName("to_location_id");
         entity.Property(e => e.Status)
             .HasMaxLength(255)
             .HasColumnName("status");
         entity.Property(e => e.CreatedAt).HasColumnName("created_at");
         entity.Property(e => e.ConfirmedAt).HasColumnName("confirmed_at");
         entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
+        entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
+        entity.Property(e => e.CreatedByName)
+            .HasMaxLength(255)
+            .HasColumnName("created_by_name");
 
         entity.HasOne(d => d.Warehouse).WithMany()
             .HasForeignKey(d => d.WarehouseId)
@@ -34,5 +39,10 @@ public class ScrapOrderConfiguration : IEntityTypeConfiguration<ScrapOrder>
             .HasForeignKey(d => d.LocationId)
             .OnDelete(DeleteBehavior.ClientSetNull)
             .HasConstraintName("FK_scrap_orders_locations");
+
+        entity.HasOne(d => d.ToLocation).WithMany()
+            .HasForeignKey(d => d.ToLocationId)
+            .OnDelete(DeleteBehavior.ClientSetNull)
+            .HasConstraintName("FK_scrap_orders_to_locations");
     }
 }

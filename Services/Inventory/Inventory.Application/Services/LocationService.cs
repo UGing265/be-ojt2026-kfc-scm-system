@@ -378,6 +378,16 @@ namespace Inventory.Application.Services
             await _unitOfWork.Location.DeleteAsync(location);
             await _unitOfWork.SaveChangesAsync();
         }
+        public async Task<List<Location>> GetLocationByWarehouseIdAsync(int warehouseId)
+        {
+            if (warehouseId <= 0)
+                throw new ArgumentException("Mã kho phải lớn hơn 0");
+            var warehouse = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouseId);
 
+            if (warehouse == null || !warehouse.Any())
+                throw new KeyNotFoundException($"Không tìm thấy vị trí nào thuộc kho có mã {warehouseId}");
+
+            return warehouse;
+        }
     }
 }

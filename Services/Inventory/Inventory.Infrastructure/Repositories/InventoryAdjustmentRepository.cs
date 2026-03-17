@@ -62,7 +62,11 @@ namespace Inventory.Infrastructure.Repositories
                                  .ToListAsync();
         }
 
-
+        public async Task<InventoryAdjustment?> GetByIdAsync(int id)
+        {
+            return await _context.Set<InventoryAdjustment>()
+                                 .FirstOrDefaultAsync(a => a.Id == id);
+        }
 
     }
 }

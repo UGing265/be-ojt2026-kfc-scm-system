@@ -63,6 +63,13 @@ namespace Inventory.Infrastructure.Repositories
                 .FirstOrDefaultAsync(w => w.WarehouseCode.ToLower() == warehouseCode.ToLower());
         }
 
+        public async Task<Warehouse?> GetByCodeWithLocationsAsync(string warehouseCode)
+        {
+            return await _context.Warehouses
+                .Include(w => w.Locations)
+                .FirstOrDefaultAsync(w => w.WarehouseCode.ToLower() == warehouseCode.ToLower());
+        }
+
         public async Task<IEnumerable<Warehouse>> GetByManagerIdAsync(int managerId)
         {
             return await _context.Warehouses
@@ -93,5 +100,17 @@ namespace Inventory.Infrastructure.Repositories
             _context.Warehouses.Remove(warehouse);
             return Task.CompletedTask;
         }
+
+        public async Task<Warehouse?> GetWarehouseByManagerIdAsync(int managerId)
+        {
+            return await _context.Warehouses.FirstOrDefaultAsync(w => w.ManagerId == managerId);
+        }
+        public async Task<List<Warehouse>> GetWarehousesByManagerIdAsync(int managerId)
+        {
+            return await _context.Warehouses
+                .Where(w => w.ManagerId == managerId)
+                .ToListAsync();
+        }
+
     }
 }

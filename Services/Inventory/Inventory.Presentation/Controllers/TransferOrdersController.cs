@@ -21,17 +21,22 @@ public class TransferOrdersController : ControllerBase
     }
 
     [HttpGet]
-    [SwaggerOperation("Get a paginated list of transfer orders.", "Requires authentication. Optionally filter by status.")]
+    [SwaggerOperation(
+        Summary = "Get a paginated list of transfer orders.", 
+        Description = "Requires authentication. Supports partial matching (case-insensitive) for transferNo, createdBy, and locationName (matches both From and To Location names).")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<PagedResultDto<TransferOrderListItemDto>>> GetTransferOrders(
         [FromQuery] string? status,
+        [FromQuery] string? transferNo,
+        [FromQuery] string? locationName,
+        [FromQuery] string? createdBy,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
         if (pageSize > 20) pageSize = 20;
-        var result = await _transferOrderService.GetAllAsync(status, page, pageSize);
+        var result = await _transferOrderService.GetAllAsync(status, transferNo, locationName, createdBy, page, pageSize);
         return Ok(result);
     }
 
@@ -64,12 +69,21 @@ public class TransferOrdersController : ControllerBase
     public async Task<IActionResult> CreateTransferOrder([FromBody] CreateTransferOrderDto dto)
     {
         var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
+        int? managerId = null;
+        if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                     ?? User.FindFirst("sub")?.Value 
+                     ?? User.FindFirst("UserId")?.Value;
+
+        if (!int.TryParse(userIdStr, out var userId))
         {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+            return Unauthorized(new { message = "Invalid or missing UserId claim in token." });
         }
 
-        await _transferOrderService.CreateAsync(managerId, dto);
+        var userName = User.FindFirst("Fullname")?.Value ?? User.Identity?.Name ?? User.FindFirst("name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "Unknown";
+
+        await _transferOrderService.CreateAsync(managerId, userId, userName, dto);
         return StatusCode(201, new { message = "Transfer order created successfully" });
     }
 
@@ -82,12 +96,19 @@ public class TransferOrdersController : ControllerBase
     public async Task<IActionResult> UpdateTransferOrderHeader(int id, [FromBody] UpdateTransferOrderDto dto)
     {
         var managerIdStr = User.FindFirst("ManagerId")?.Value;
-        if (!int.TryParse(managerIdStr, out var managerId))
+        int? managerId = null;
+        if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
+                     ?? User.FindFirst("sub")?.Value 
+                     ?? User.FindFirst("UserId")?.Value;
+
+        if (!int.TryParse(userIdStr, out var userId))
         {
-            return Unauthorized(new { message = "Invalid or missing ManagerId claim in token." });
+            return Unauthorized(new { message = "Invalid or missing UserId claim in token." });
         }
 
-        await _transferOrderService.UpdateAsync(managerId, id, dto);
+        await _transferOrderService.UpdateAsync(managerId, userId, id, dto);
         return Ok(new { message = "Transfer order updated successfully" });
     }
 

@@ -36,10 +36,6 @@ namespace Authentication.Infrastructure.Data.Configurations
                    .HasColumnName("created_at")
                    .HasDefaultValueSql("GETDATE()");
 
-            entity.HasOne<User>()
-                   .WithMany(u => u.EmailVerificationTokens)
-                   .HasForeignKey(p => p.UserId)
-                   .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

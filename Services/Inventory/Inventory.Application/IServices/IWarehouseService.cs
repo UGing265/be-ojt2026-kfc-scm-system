@@ -20,4 +20,7 @@ public interface IWarehouseService
     Task<WarehouseDto> CreateAsync(CreateWarehouseDto dto);
 
     Task DeleteAsync(int id);
+    Task<Warehouse?> GetWarehouseByManagerIdAsync(int managerId);
+    Task<List<Warehouse>> GetWarehousesByManagerIdAsync(int managerId);
+
 }
