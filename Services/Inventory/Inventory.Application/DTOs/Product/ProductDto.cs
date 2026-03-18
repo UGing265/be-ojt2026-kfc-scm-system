@@ -11,6 +11,7 @@ public class ProductDto
     public int? PurchaseUomId { get; set; }
     public string? PurchaseUomName { get; set; }
     public int? CategoryId { get; set; }
+    public string? CategoryName { get; set; }
     public decimal? SalePrice { get; set; }
     public decimal? StockPrice { get; set; }
     public bool? IsActive { get; set; }

@@ -30,7 +30,8 @@ public class ProductsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetAll(
         [FromQuery] string? search = null,
-        [FromQuery] bool? isActive = true,
+        [FromQuery] string? searchField = null,
+        [FromQuery] bool? isActive = null,
         [FromQuery] int? categoryId = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 5)
@@ -40,8 +41,8 @@ public class ProductsController : ControllerBase
             pageSize = 20;
         }
 
-        var products = await _productService.GetAllAsync(search, isActive, categoryId, page, pageSize);
-        return Ok(products);
+        var result = await _productService.GetAllAsync(search, searchField, isActive, categoryId, page, pageSize);
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]
@@ -127,5 +128,18 @@ public class ProductsController : ControllerBase
     {
         await _productService.RestoreAsync(id);
         return Ok(new { message = "Product restored successfully" });
+    }
+
+    [HttpPost("calculate-price")]
+    [SwaggerOperation(
+        Summary = "Tính toán giá bán gợi ý",
+        Description = "Tính toán giá bán dựa trên giá nhập, đơn vị tính và phần trăm lợi nhuận (tùy chọn).")]
+    [ProducesResponseType(typeof(PriceCalculationResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> CalculatePrice([FromBody] PriceCalculationDto dto)
+    {
+        var result = await _productService.CalculatePriceAsync(dto);
+        return Ok(result);
     }
 }
