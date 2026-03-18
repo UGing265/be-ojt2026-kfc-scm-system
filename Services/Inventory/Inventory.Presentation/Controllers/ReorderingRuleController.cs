@@ -9,7 +9,7 @@ namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [Authorize]
+    [AllowAnonymous]
     public class ReorderingRuleController : ControllerBase
     {
         private readonly IReorderingRuleService _reorderingRuleService;
@@ -36,8 +36,8 @@ namespace Inventory.Presentation.Controllers
             {
                 var result = await _reorderingRuleService.CreateReOrderingRuleAsync(request);
                 return CreatedAtAction(
-                    nameof(GetReorderingRuleById),
-                    new {id = result.Id },
+                    nameof(GetReorderingRules),
+                    new { },
                     result);
             }
             catch (KeyNotFoundException ex)
@@ -56,7 +56,7 @@ namespace Inventory.Presentation.Controllers
 
         [HttpGet("{locationId}")]
         [SwaggerOperation(Summary = "Get reordering rule base on location")]
-        public async Task<IActionResult> GetReorderingRuleById(int locationId)
+        public async Task<IActionResult> GetReorderingRuleByLocationId(int locationId)
         {
             try
             {
