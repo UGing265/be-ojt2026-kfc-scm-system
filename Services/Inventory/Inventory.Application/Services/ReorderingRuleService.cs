@@ -1,11 +1,9 @@
 using Inventory.Application.DTOs;
-using Inventory.Application.DTOs.Common;
 using Inventory.Application.DTOs.ReorderingRule;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
-using StackExchange.Redis;
 
 namespace Inventory.Application.Services
 {

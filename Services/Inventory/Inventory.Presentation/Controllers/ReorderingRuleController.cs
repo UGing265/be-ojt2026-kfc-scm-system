@@ -9,7 +9,7 @@ namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    [AllowAnonymous]
+    [Authorize]
     public class ReorderingRuleController : ControllerBase
     {
         private readonly IReorderingRuleService _reorderingRuleService;

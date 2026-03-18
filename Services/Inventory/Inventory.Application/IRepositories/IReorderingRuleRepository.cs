@@ -1,5 +1,4 @@
 using Inventory.Domain.Entities;
-using System.Collections.Generic;
 
 namespace Inventory.Application.IRepositories
 {
