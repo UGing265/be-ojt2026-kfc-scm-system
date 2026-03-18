@@ -1,4 +1,4 @@
-using Inventory.Application.IRepositories;
+﻿using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -111,6 +111,18 @@ namespace Inventory.Infrastructure.Repositories
                 .Where(w => w.ManagerId == managerId)
                 .ToListAsync();
         }
+        public async Task<Warehouse?> GetWarehouseByLocationIdAsync(int locationId)
+        {
+            if (locationId <= 0)
+                throw new ArgumentException("LocationId không hợp lệ");
 
+            var location = await _context.Locations.FindAsync(locationId);
+            if (location == null)
+                return null;
+
+            var warehouse = await _context.Warehouses.FindAsync(location.WarehouseId);
+            return warehouse;
+        }
+
+        }
     }
-}

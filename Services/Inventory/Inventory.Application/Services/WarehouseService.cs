@@ -414,5 +414,15 @@ namespace Inventory.Application.Services
 
             return warehouses;
         }
+
+        public async Task<Warehouse> GetWarehouseByLocationIdAsync(int locationId)
+        {          
+
+            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByLocationIdAsync(locationId);
+            if (warehouse == null)
+                throw new KeyNotFoundException($"Không tìm thấy Warehouse cho Location {locationId}");
+
+            return warehouse;
+        }
     }
 }

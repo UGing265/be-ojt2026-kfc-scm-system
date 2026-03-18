@@ -8,5 +8,7 @@ namespace Inventory.Application.IServices
         Task CompleteAdjustment(int id);
         Task<IEnumerable<InventoryAdjustment>> GetAdjustmentsByLocation(int locationId);
         Task<InventoryAdjustment?> GetById(int id);
+        Task<List<InventoryAdjustment>> GetInventoryAdjustmentByAssigneeIdAsync(int assigneeId);
+        Task<List<InventoryAdjustment>> GetAllAdjustment();
     }
 }

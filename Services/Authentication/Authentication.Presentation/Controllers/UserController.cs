@@ -1,6 +1,7 @@
 using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
+using Authentication.Application.Services;
 using Authentication.Application.Validations.User;
 using Authentication.Domain.Exceptions;
 using BuildingBlocks.Exceptions;
@@ -282,5 +283,41 @@ namespace Authentication.Presentation.Controllers
                 return StatusCode(500, new ErrorResponse { Message = "Lỗi hủy gán quản lý" });
             }
         }
+
+
+
+        [HttpGet("employees")]
+        public async Task<IActionResult> GetEmployees()
+        {
+            var userId = GetUserIdFromClaims();
+
+            try
+            {
+                var employees = await _userservice.GetEmployeesByManagerIdAsync(userId);
+                return Ok(employees);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+        }
+
+        private int GetUserIdFromClaims()
+        {
+            var claim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+            if (claim == null || !int.TryParse(claim.Value, out var userId))
+            {
+                throw new UnauthorizedAccessException("Không tìm thấy userId trong claims");
+            }
+            return userId;
+        }
+
     }
 }
+
+
+

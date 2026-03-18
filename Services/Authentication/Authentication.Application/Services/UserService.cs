@@ -348,5 +348,24 @@ namespace Authentication.Application.Services
             int code = BitConverter.ToInt32(bytes, 0);
             return Math.Abs(code % 1000000).ToString("D6");
         }
+        public async Task<List<User>> GetEmployeesByManagerIdAsync(int userId)
+        {
+            var manager = await _userrepository.GetUserByIdAsync(userId);
+
+            if (manager.ManagerId != null)
+            {
+                throw new UnauthorizedAccessException("Bạn không phải là manager nên không có quyền xem danh sách nhân viên");
+            }
+
+            var employees = await _unitOfWork.UserRepository.GetEmployeesByManagerIdAsync(userId);
+            if (employees == null || !employees.Any())
+                throw new KeyNotFoundException($"Manager {userId} không có nhân viên nào");
+
+            return employees;
+        }
+
+
+
+
     }
 }

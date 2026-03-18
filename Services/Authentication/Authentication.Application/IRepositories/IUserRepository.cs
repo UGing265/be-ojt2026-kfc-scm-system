@@ -25,5 +25,9 @@ namespace Authentication.Application.IRepositories
         Task<bool> SoftDeleteUserAsync(int id);
         Task<bool> ReactivateUserAsync(int id);
 
+
+        Task<User?> GetByIdAsync(int id);
+        Task<List<User>> GetEmployeesByManagerIdAsync(int managerId);
+
     }
 }

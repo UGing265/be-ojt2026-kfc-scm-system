@@ -17,7 +17,7 @@ namespace Inventory.Infrastructure.Repositories
             _context = context;
         }
 
-        public async Task<IEnumerable<InventoryAdjustment>> GetAllAsync()
+        public async Task<List<InventoryAdjustment>> GetAllAsync()
         {
             return await _context.InventoryAdjustments.ToListAsync();
         }
@@ -68,5 +68,13 @@ namespace Inventory.Infrastructure.Repositories
                                  .FirstOrDefaultAsync(a => a.Id == id);
         }
 
+        public async Task<List<InventoryAdjustment>> GetInventoryAdjustmentByAssigneeIdAsync(int assigneeId)
+        {
+            return await _context.InventoryAdjustments
+                .Where(adj => adj.AssigneeId == assigneeId)
+                .ToListAsync();
+        }
+       
+
+        }
     }
-}

@@ -21,5 +21,7 @@ public class InventoryAdjustmentConfiguration : IEntityTypeConfiguration<Invento
         entity.Property(e => e.Status)
             .HasMaxLength(255)
             .HasColumnName("status");
+        entity.Property(e => e.AssigneeId).HasColumnName("assignee_id");
+
     }
 }

@@ -6,10 +6,9 @@ using System.Threading.Tasks;
 
 namespace Inventory.Application.DTOs.InventoryAdjustment
 {
-    public class CompleteAdjustmentList
+    public class CreateVoucherItemDto
     {
         public int InventoryId { get; set; }
-        public int Quantity { get; set; }
-        public int TransactionId { get; set; }  
+        public decimal? CountedQty { get; set; } 
     }
 }

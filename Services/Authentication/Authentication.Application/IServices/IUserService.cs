@@ -21,6 +21,7 @@ namespace Authentication.Application.IServices
         Task<User> UpdateUserForAdminAsync(UpdateUserForAdminRequest user, int id);
         Task AssignManagerIdAsync(int staffId, int managerId);
         Task UnAssignManagerAsync(int staffId, int requestUserId, string requestUserName);
+        Task<List<User>> GetEmployeesByManagerIdAsync(int userId);
 
     }
 }

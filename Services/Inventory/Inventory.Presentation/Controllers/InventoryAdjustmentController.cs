@@ -1,5 +1,4 @@
 ﻿using Inventory.Application.DTOs.InventoryAdjustment;
-using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
@@ -20,16 +19,10 @@ namespace Inventory.Presentation.Controllers
             _voucherService = voucherService;
         }
 
-
         private int? GetManagerIdFromClaims()
         {
             var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
-            if (claim != null && int.TryParse(claim.Value, out var managerId) && managerId > 0)
-            {
-                return managerId;
-            }
-
-            return null;
+            return int.TryParse(claim?.Value, out var managerId) && managerId > 0 ? managerId : null;
         }
 
         private int? GetUserIdFromClaims()
@@ -41,33 +34,25 @@ namespace Inventory.Presentation.Controllers
         [HttpPost("create")]
         public async Task<IActionResult> CreateVoucher([FromBody] CreateVoucherRequest request)
         {
-            if (request?.CurrentInventoryIds == null || !request.CurrentInventoryIds.Any())
-                return BadRequest("Danh sách inventory id không hợp lệ");
+            if (request == null || request.Items == null || !request.Items.Any())
+                return BadRequest("Danh sách kiểm kê không hợp lệ");
 
             try
             {
                 var managerId = GetManagerIdFromClaims();
                 var userId = GetUserIdFromClaims();
 
-                var createdVouchers = await _voucherService.CreateInventoryVoucher(
-                    request.CurrentInventoryIds, managerId, userId);
+                var createdVouchers = await _voucherService.CreateInventoryVoucher(request, managerId, userId);
 
-                var response = new
+                return Ok(new
                 {
                     Message = "Tạo voucher thành công",
-                    InventoryIds = request.CurrentInventoryIds,
                     Vouchers = createdVouchers
-                };
-
-                return Ok(response);
+                });
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException)
             {
                 return BadRequest(ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
             }
             catch (Exception ex)
             {
@@ -86,24 +71,17 @@ namespace Inventory.Presentation.Controllers
                 var managerId = GetManagerIdFromClaims();
                 var userId = GetUserIdFromClaims();
 
-                var completedVouchers = await _voucherService.CompleteInventoryVoucher(
-                    request, managerId, userId);
+                var completedVouchers = await _voucherService.CompleteInventoryVoucher(request, managerId, userId);
 
-                var response = new
+                return Ok(new
                 {
                     Message = "Hoàn tất kiểm kê thành công",
                     CompletedVouchers = completedVouchers
-                };
-
-                return Ok(response);
+                });
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException)
             {
                 return BadRequest(ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
             }
             catch (Exception ex)
             {
@@ -112,56 +90,14 @@ namespace Inventory.Presentation.Controllers
         }
 
         [HttpGet("inventories")]
-        public async Task<IActionResult> GetInventories()
-        {
-            try
-            {
-                var managerId = GetManagerIdFromClaims();
-                var userId = GetUserIdFromClaims();
-                var locations = await _voucherService.GetLocationsByManagerId(managerId, userId);
-                var inventories = await _voucherService.GetCurrentInventoriesByManagerOrUser(managerId, userId);
-
-                if (inventories == null || !inventories.Any())
-                    return NotFound("Không tìm thấy inventory nào");
-
-                var response = inventories.Select(inv => new
-                {
-                    inv.Id,
-                    inv.ProductId,
-                    inv.Quantity,
-                    inv.ReservedQuantity,
-                    inv.LotId,
-                    Location = new
-                    {
-                        inv.Location.Id,
-                        inv.Location.Name,
-                        inv.Location.WarehouseId
-                    }
-                });
-
-                return Ok(response);
-            }
-            catch (ArgumentException ex)
-            {
-                return BadRequest(ex.Message);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(ex.Message);
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
-            }
-        }
-        [HttpGet("current")]
-        public async Task<IActionResult> GetCurrentInventories([FromQuery] int? warehouseId = null)
+        public async Task<IActionResult> GetInventories([FromQuery] int? warehouseId = null)
         {
             try
             {
                 var managerId = GetManagerIdFromClaims();
                 var userId = GetUserIdFromClaims();
 
+                var locations = await _voucherService.GetLocationsByManagerId(managerId, userId, warehouseId);
                 var inventories = await _voucherService.GetCurrentInventoriesByManagerOrUser(managerId, userId, warehouseId);
 
                 if (inventories == null || !inventories.Any())
@@ -184,13 +120,88 @@ namespace Inventory.Presentation.Controllers
 
                 return Ok(response);
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException)
             {
                 return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
+        }
+
+        [HttpGet("adjustments/assignee/{assigneeId}")]
+        public async Task<IActionResult> GetAdjustmentsByAssignee(
+            int assigneeId, [FromQuery] string? status = null, [FromQuery] int? lotId = null,
+            [FromQuery] int? locationId = null, [FromQuery] int? warehouseId = null)
+        {
+            try
+            {
+                var adjustments = await _voucherService.GetInventoryAdjustmentByAssigneeIdAsync(
+                    assigneeId, status, lotId, locationId, warehouseId);
+
+                return Ok(adjustments);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
+        }
+
+        [HttpGet("adjustments/manager")]
+        public async Task<IActionResult> GetAdjustmentsForManager(
+            [FromQuery] string? status = null, [FromQuery] int? lotId = null,
+            [FromQuery] int? locationId = null, [FromQuery] int? warehouseId = null)
+        {
+            try
+            {
+                var managerId = GetManagerIdFromClaims();
+                var userId = GetUserIdFromClaims();
+
+                var adjustments = await _voucherService.GetInventoryAdjustmentsForManagerAsync(
+                    userId ?? 0, managerId, status, lotId, locationId, warehouseId);
+
+                return Ok(adjustments);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
+        }
+        [HttpPut("transaction/{transactionId}/clear")]
+        public async Task<IActionResult> ClearByTransaction(int transactionId)
+        {
+            try
+            {
+                await _voucherService.ClearByTransactionAsync(transactionId);
+                return Ok(new { Message = $"Đã clear số đếm cho Transaction {transactionId}" });
             }
             catch (KeyNotFoundException ex)
             {
                 return NotFound(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
+        }
+
+     
+        [HttpPut("draft/clear")]
+        public async Task<IActionResult> ClearAllDraftAdjustments()
+        {
+            try
+            {
+                await _voucherService.ClearAllDraftAdjustmentsAsync();
+                return Ok(new { Message = "Đã clear toàn bộ số đếm của các phiếu kiểm kê Draft" });
             }
             catch (Exception ex)
             {

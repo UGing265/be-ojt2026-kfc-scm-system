@@ -325,7 +325,17 @@ namespace Inventory.Application.Services
 
             return filteredDocs;
         }
+        public async Task<StockDocument> GetStockDocumentByReferenceId(int adjustmentId)
+        {
+            if (adjustmentId <= 0)
+                throw new ArgumentException("AdjustmentId không hợp lệ");
 
+            var stockDoc = await _unitOfWork.StockDocument.GetStockDocumentByReferenceId(adjustmentId);
+            if (stockDoc == null)
+                throw new KeyNotFoundException($"Không tìm thấy StockDocument cho Adjustment {adjustmentId}");
+
+            return stockDoc;
+        }
 
     }
 }
