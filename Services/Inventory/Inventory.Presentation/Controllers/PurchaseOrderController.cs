@@ -1,4 +1,5 @@
-﻿using Inventory.Application.DTOs.PurchaseOrder;
+using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IServices;
 using Inventory.Application.Services;
 using Inventory.Domain.Entities;
@@ -21,6 +22,14 @@ namespace Inventory.Presentation.Controllers
             _purchaseOrderOrchestrate = purchaseOrderOrchestrate;
         }
 
+        // GET /api/PurchaseOrders/search?search=abc&status=Draft&page=1&pageSize=10
+        [HttpGet("search")]
+        public async Task<ActionResult<PagedResultDto<PurchaseOrderResponseDto>>> Search([FromQuery] PurchaseOrderSearchDto searchDto)
+        {
+            var result = await _purchaseOrderService.SearchAsync(searchDto);
+            return Ok(result);
+        }
+
         [HttpGet]
         public async Task<ActionResult<IEnumerable<PurchaseOrder>>> GetAll()
         {
@@ -33,6 +42,16 @@ namespace Inventory.Presentation.Controllers
         {
             var order = await _purchaseOrderService.GetByIdAsync(id);
             return Ok(order);
+        }
+
+        // GET /api/PurchaseOrders/{id}/detail
+        // Trả về: documentNo, origin, supplierName, toLocationName, status
+        [HttpGet("{id}/detail")]
+        public async Task<ActionResult<PurchaseOrderResponseDto>> GetDetailById(int id)
+        {
+            var result = await _purchaseOrderService.GetDetailByIdAsync(id);
+            if (result == null) return NotFound($"Không tìm thấy Purchase Order với Id {id}.");
+            return Ok(result);
         }
 
         [HttpGet("supplier/{supplierId}")]

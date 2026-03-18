@@ -169,5 +169,21 @@ namespace Inventory.Infrastructure.Repositories
             _context.PurchaseOrderItems.Update(item);
             await Task.CompletedTask;
         }
+
+        public async Task<List<ProductLot>> GetProductLotsByItemIdAsync(int itemId)
+        {
+            var poi = await _context.PurchaseOrderItems.FindAsync(itemId);
+            if (poi == null) return new List<ProductLot>();
+
+            var query = from sd in _context.StockDocuments
+                        join st in _context.StockTransactions on sd.Id equals st.DocumentId
+                        join pl in _context.ProductLots on st.LotId equals pl.Id
+                        where sd.ReferenceId == poi.PurchaseOrderId
+                           && sd.ReferenceType == "PurchaseOrder"
+                           && st.ProductId == poi.ProductId
+                        select pl;
+
+            return await query.Distinct().ToListAsync();
+        }
     }
 }

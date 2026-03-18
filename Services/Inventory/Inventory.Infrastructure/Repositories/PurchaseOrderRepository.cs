@@ -4,6 +4,7 @@ using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using System.Linq;
 
 
 namespace Inventory.Infrastructure.Repositories
@@ -125,6 +126,98 @@ namespace Inventory.Infrastructure.Repositories
         {
             _context.PurchaseOrders.Update(po);
             await Task.CompletedTask;
+        }
+
+        public async Task<(List<PurchaseOrderResponseDto> Items, int TotalCount)> SearchAsync(PurchaseOrderSearchDto searchDto)
+        {
+            var query = from po in _context.PurchaseOrders
+                            .Include(p => p.Supplier)
+                            .Include(p => p.ToLocation)
+                        join sd in _context.StockDocuments
+                            on new { RefId = (int?)po.Id, RefType = "PurchaseOrder" }
+                            equals new { RefId = sd.ReferenceId, RefType = sd.ReferenceType } into sdGroup
+                        from sd in sdGroup.DefaultIfEmpty()
+                        select new { po, sd };
+
+            // Tìm theo từ khoá: match supplierName HOẶC toLocationName
+            if (!string.IsNullOrWhiteSpace(searchDto.Search))
+            {
+                var kw = searchDto.Search.Trim().ToLower();
+                query = query.Where(x =>
+                    (x.po.Supplier  != null && x.po.Supplier.Name.ToLower().Contains(kw)) ||
+                    (x.po.ToLocation != null && x.po.ToLocation.Name.ToLower().Contains(kw)));
+            }
+
+            // Lọc theo trạng thái
+            if (!string.IsNullOrWhiteSpace(searchDto.Status))
+                query = query.Where(x => x.po.Status == searchDto.Status);
+
+            // Lọc theo khoảng ngày tạo
+            if (searchDto.FromDate.HasValue)
+                query = query.Where(x => x.po.CreatedAt >= searchDto.FromDate);
+
+            if (searchDto.ToDate.HasValue)
+                query = query.Where(x => x.po.CreatedAt <= searchDto.ToDate);
+
+            // Sắp xếp mới nhất lên đầu
+            query = query.OrderByDescending(x => x.po.CreatedAt);
+
+            var totalCount = await query.CountAsync();
+
+            var items = await query
+                .Skip((searchDto.Page - 1) * searchDto.PageSize)
+                .Take(searchDto.PageSize)
+                .Select(x => new PurchaseOrderResponseDto
+                {
+                    Id             = x.po.Id,
+                    DocumentNo     = x.sd != null ? x.sd.DocumentNo : null,
+                    Origin         = x.sd != null ? x.sd.Origin : null,
+                    SupplierId     = x.po.SupplierId,
+                    SupplierName   = x.po.Supplier != null ? x.po.Supplier.Name : null,
+                    ToLocationId   = x.po.ToLocationId,
+                    ToLocationName = x.po.ToLocation != null ? x.po.ToLocation.Name : null,
+                    Status         = x.po.Status,
+                    CreatedAt      = x.po.CreatedAt,
+                    ConfirmedAt    = x.po.ConfirmedAt,
+                    CompletedAt    = x.po.CompletedAt,
+                    ItemCount      = x.po.PurchaseOrderItems.Count(),
+                    TotalQuantity  = x.po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
+                })
+                .ToListAsync();
+
+            return (items, totalCount);
+        }
+
+        public async Task<PurchaseOrderResponseDto?> GetDetailByIdAsync(int id)
+        {
+            var result = await (
+                from po in _context.PurchaseOrders
+                    .Include(p => p.Supplier)
+                    .Include(p => p.ToLocation)
+                join sd in _context.StockDocuments
+                    on new { RefId = (int?)po.Id, RefType = "PurchaseOrder" }
+                    equals new { RefId = sd.ReferenceId, RefType = sd.ReferenceType } into sdGroup
+                from sd in sdGroup.DefaultIfEmpty()
+                where po.Id == id
+                select new PurchaseOrderResponseDto
+                {
+                    Id             = po.Id,
+                    DocumentNo     = sd != null ? sd.DocumentNo : null,
+                    Origin         = sd != null ? sd.Origin : null,
+                    SupplierId     = po.SupplierId,
+                    SupplierName   = po.Supplier != null ? po.Supplier.Name : null,
+                    ToLocationId   = po.ToLocationId,
+                    ToLocationName = po.ToLocation != null ? po.ToLocation.Name : null,
+                    Status         = po.Status,
+                    CreatedAt      = po.CreatedAt,
+                    ConfirmedAt    = po.ConfirmedAt,
+                    CompletedAt    = po.CompletedAt,
+                    ItemCount      = po.PurchaseOrderItems.Count(),
+                    TotalQuantity  = po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
+                }
+            ).FirstOrDefaultAsync();
+
+            return result;
         }
 
     }

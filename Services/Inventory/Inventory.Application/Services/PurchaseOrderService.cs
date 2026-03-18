@@ -1,3 +1,4 @@
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
@@ -145,6 +146,32 @@ namespace Inventory.Application.Services
 
             await _unitOfWork.PurchaseOrder.UpdatePurchaseOrder(po);
             await _unitOfWork.SaveChangesAsync();
+        }
+
+        public async Task<PagedResultDto<PurchaseOrderResponseDto>> SearchAsync(PurchaseOrderSearchDto searchDto)
+        {
+            if (searchDto == null) throw new ArgumentNullException(nameof(searchDto));
+            
+            var (items, totalCount) = await _unitOfWork.PurchaseOrder.SearchAsync(searchDto);
+            
+            var totalPages = (int)Math.Ceiling(totalCount / (double)searchDto.PageSize);
+            
+            return new PagedResultDto<PurchaseOrderResponseDto>
+            {
+                Items = items,
+                Page = searchDto.Page,
+                PageSize = searchDto.PageSize,
+                TotalItems = totalCount,
+                TotalPages = totalPages,
+                HasNext = searchDto.Page < totalPages,
+                HasPrevious = searchDto.Page > 1 && totalCount > 0
+            };
+        }
+
+        public async Task<PurchaseOrderResponseDto?> GetDetailByIdAsync(int id)
+        {
+            if (id <= 0) throw new ArgumentException("Id must be greater than zero.");
+            return await _unitOfWork.PurchaseOrder.GetDetailByIdAsync(id);
         }
     }
 }
