@@ -50,12 +50,12 @@ namespace Inventory.Application.Services
             _locationService = locationService;
         }
 
-        public async Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int? managerId , int userId)
+        public async Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int? managerId, int userId)
         {
             var effectiveManagerId = managerId ?? userId;
             if (effectiveManagerId <= 0)
                 throw new ArgumentException("ManagerId hoặc UserId hợp lệ là bắt buộc");
-           
+
 
             if (input.ToLocationId == null || input.ToLocationId == 0)
                 throw new ArgumentException("Kho nhận hàng là bắt buộc và không được để trống hoặc bằng 0");
@@ -69,7 +69,6 @@ namespace Inventory.Application.Services
                     throw new InvalidOperationException("Không thể tạo mới từ chứng từ đã hoàn tất");
 
                 var authLocations = await GetAuthorizedLocationIdsAsync(effectiveManagerId);
-
                 if (existingDoc.ToLocationId.HasValue && !authLocations.Contains(existingDoc.ToLocationId.Value) &&
                     existingDoc.FromLocationId.HasValue && !authLocations.Contains(existingDoc.FromLocationId.Value))
                     throw new InvalidOperationException("Manager không có quyền quản lý chứng từ này");
@@ -82,21 +81,17 @@ namespace Inventory.Application.Services
                     throw new InvalidOperationException("Manager không có quyền nhập hàng ở kho này");
             }
 
-
             if (input.PlannedDate < DateTime.UtcNow.Date)
                 throw new ArgumentException("Ngày kế hoạch không được là ngày trong quá khứ");
 
             PurchaseOrder po;
 
-
             StockDocument doc = null;
-         
-
 
             if (existingDoc != null)
             {
                 po = await _purchaseOrderService.GetByIdAsync(existingDoc.ReferenceId.Value);
-                input.DocId = existingDoc.Id; 
+                input.DocId = existingDoc.Id;
                 doc = existingDoc;
                 doc.Origin = input.Origin; // Update origin
                 po.PlannedDate = input.PlannedDate;
@@ -203,7 +198,7 @@ namespace Inventory.Application.Services
                     });
                 }
 
-                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(item.ProductId, item.LotId,(int) input.ToLocationId);
+                var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(item.ProductId, item.LotId, (int)input.ToLocationId);
                 var reservedQty = inventory?.ReservedQuantity ?? 0;
 
                 await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
@@ -227,8 +222,8 @@ namespace Inventory.Application.Services
             return input;
 
         }
-        
-       
+
+
 
         public async Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(
         CreateCompletePurchaseOrderInputDto input, int? managerId, int userId)
@@ -248,7 +243,6 @@ namespace Inventory.Application.Services
                     throw new InvalidOperationException("Không thể Completed chứng từ đã hoàn tất");
 
                 var authLocations = await GetAuthorizedLocationIdsAsync(effectiveManagerId);
-
                 if (existingDoc.ToLocationId.HasValue && !authLocations.Contains(existingDoc.ToLocationId.Value) &&
                     existingDoc.FromLocationId.HasValue && !authLocations.Contains(existingDoc.FromLocationId.Value))
                     throw new InvalidOperationException("Manager không có quyền quản lý chứng từ này");
@@ -256,7 +250,6 @@ namespace Inventory.Application.Services
             else
             {
                 var authLocations = await GetAuthorizedLocationIdsAsync(effectiveManagerId);
-
                 if (input.ToLocationId.HasValue && !authLocations.Contains(input.ToLocationId.Value))
                     throw new InvalidOperationException("Manager không có quyền nhập hàng ở kho này");
             }
@@ -266,7 +259,7 @@ namespace Inventory.Application.Services
 
             var groupedItems = input.Items
                 .GroupBy(i => new { i.ProductId, i.LotId, i.LotName })
-                .Select(g => new CreateCompletedPurchaseOrderItemDto 
+                .Select(g => new CreateCompletedPurchaseOrderItemDto
                 {
                     ProductId = g.Key.ProductId,
                     LotId = g.Key.LotId,
@@ -350,7 +343,7 @@ namespace Inventory.Application.Services
                         PurchaseOrderId = po.Id,
                         ProductId = item.ProductId,
                         LotId = item.LotId,
-                        OrderedQty = item.Quantity, 
+                        OrderedQty = item.Quantity,
                         ReceivedQty = item.RealQuantity,
                         UnitPrice = product.StockPrice,
                         Subtotal = product.StockPrice * item.Quantity
@@ -359,7 +352,7 @@ namespace Inventory.Application.Services
                 else
                 {
                     var totalReceived = (poItem.ReceivedQty ?? 0) + item.RealQuantity;
-                 
+
                     if (item.RealQuantity > planRemaining)
                         throw new InvalidOperationException($"Số lượng thực nhập ({item.RealQuantity}) vượt quá số lượng còn lại ({planRemaining}) cho SP {item.ProductId}");
 
@@ -522,7 +515,7 @@ namespace Inventory.Application.Services
                             });
                         }
 
-                     
+
                         if (inventory == null)
                         {
                             await _currentInventoryService.CreateCurrentInventory(new CurrentInventory
@@ -688,6 +681,25 @@ namespace Inventory.Application.Services
 
             foreach (var item in groupedItems)
             {
+                var lot = await _lotService.GetByIdAsync(item.LotId);
+                if (lot == null)
+                {
+                    if (string.IsNullOrWhiteSpace(item.LotName))
+                        throw new ArgumentException($"Không tìm thấy lô {item.LotId} và LotName là bắt buộc để tạo mới lô");
+
+                    if (item.ExpirationDate == default)
+                        throw new ArgumentException("Ngày hết hạn là bắt buộc khi tạo mới lô");
+
+                    var newLot = await _lotService.CreateProductLot(new ProductLot
+                    {
+                        ProductId = item.ProductId,
+                        LotNumber = item.LotName,
+                        ExpirationDate = item.ExpirationDate,
+                    });
+
+                    item.LotId = newLot.Id;
+                }
+
                 var product = await _productService.GetByIdAsync(item.ProductId);
                 if (product == null) throw new ArgumentException($"Product {item.ProductId} not found");
 
@@ -759,7 +771,7 @@ namespace Inventory.Application.Services
         }
 
 
-        private async Task<HashSet<int>> GetAuthorizedLocationIdsAsync(int effectiveId)
+        public async Task<HashSet<int>> GetAuthorizedLocationIdsAsync(int effectiveId)
         {
             var warehouses = await _warehouseService.GetWarehousesByManagerIdAsync(effectiveId);
             if (warehouses == null || !warehouses.Any()) return new HashSet<int>();

@@ -166,6 +166,10 @@ namespace Inventory.Infrastructure.Repositories
             if (searchDto.ToPlannedDate.HasValue)
                 query = query.Where(x => x.po.PlannedDate <= searchDto.ToPlannedDate);
 
+            // Lọc theo danh sách kho được phép (cho Manager/Staff)
+            if (searchDto.AuthorizedLocationIds != null && searchDto.AuthorizedLocationIds.Any())
+                query = query.Where(x => x.po.ToLocationId.HasValue && searchDto.AuthorizedLocationIds.Contains(x.po.ToLocationId.Value));
+
             // Sắp xếp mới nhất lên đầu
             query = query.OrderByDescending(x => x.po.CreatedAt);
 

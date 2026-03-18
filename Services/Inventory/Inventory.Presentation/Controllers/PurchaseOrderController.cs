@@ -24,8 +24,14 @@ namespace Inventory.Presentation.Controllers
 
         // GET /api/PurchaseOrders/search?search=abc&status=Draft&page=1&pageSize=10
         [HttpGet("search")]
-        public async Task<ActionResult<PagedResultDto<PurchaseOrderResponseDto>>> Search([FromQuery] PurchaseOrderSearchDto searchDto)
+        public async Task<ActionResult<PagedResultDto<PurchaseOrderResponseDto>>> Search([FromQuery] PurchaseOrderSearchDto searchDto, [FromQuery] int? managerId)
         {
+            if (managerId.HasValue && managerId > 0)
+            {
+                var authLocationIds = await _purchaseOrderOrchestrate.GetAuthorizedLocationIdsAsync(managerId.Value);
+                searchDto.AuthorizedLocationIds = authLocationIds.ToList();
+            }
+
             var result = await _purchaseOrderService.SearchAsync(searchDto);
             return Ok(result);
         }
@@ -135,14 +141,20 @@ namespace Inventory.Presentation.Controllers
         //}
         private int? GetManagerId()
         {
-            
+            var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
+            if (claim != null && int.TryParse(claim.Value, out var managerId) && managerId > 0)
+                return managerId;
             return null;
         }
 
         private int GetUserId()
         {
+            var claim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier);
+            if (claim != null && int.TryParse(claim.Value, out var userId))
+                return userId;
 
-            return 3;
+            // Nếu không đăng nhập hoặc không có token (ví dụ test), thì báo lỗi hoặc lấy tạm 3 tùy bạn, tôi sẽ throw lỗi cho chuẩn:
+            throw new UnauthorizedAccessException("Không tìm thấy thông tin đăng nhập trong Token");
         }
 
 
