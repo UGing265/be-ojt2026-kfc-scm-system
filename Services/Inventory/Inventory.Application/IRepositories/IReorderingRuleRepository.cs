@@ -11,7 +11,6 @@ namespace Inventory.Application.IRepositories
         Task<ReorderingRule?> DeleteReorderingRuleAsync(int locationId, int productId);
         Task<ReorderingRule?> ReActivateReOrderingRuleAsync(int locationId, int productId);
         Task<List<ReorderingRule>> GetReOrderingRuleByLocationIdAsync(int locationId);
-        Task<List<ReorderingRule>> GetInActiveReOrderingRuleAsync();
         Task<ReorderingRule?> CheckExistingReorderRuleAsync(int locationId, int productId);
         Task<ReorderingRule?> GetActiveReorderingRuleAsync(int locationId, int productId);
     }
