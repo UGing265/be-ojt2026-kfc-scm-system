@@ -1,4 +1,5 @@
-﻿using Inventory.Application.IRepositories;
+﻿using Inventory.Application.DTOs.InventoryAdjustment;
+using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
 
@@ -48,6 +49,24 @@ namespace Inventory.Application.Services
                 throw new KeyNotFoundException($"Không tìm thấy Adjustment {id}");
 
             return adjustment;
+
         }
+        public async Task<List<InventoryAdjustment>> GetInventoryAdjustmentByAssigneeIdAsync(int assigneeId)
+        {
+            if (assigneeId <= 0)
+                throw new ArgumentException("AssigneeId không hợp lệ");
+
+            var adjustments = await _unitOfWork.InventoryAdjustment.GetInventoryAdjustmentByAssigneeIdAsync(assigneeId);
+
+            if (adjustments == null || !adjustments.Any())
+                throw new KeyNotFoundException($"Không tìm thấy phiếu kiểm kê nào cho assignee {assigneeId}");
+
+            return adjustments;
+        }
+        public async Task<List<InventoryAdjustment>> GetAllAdjustment()
+        {
+            return await _unitOfWork.InventoryAdjustment.GetAllAsync();
+        }
+
     }
 }

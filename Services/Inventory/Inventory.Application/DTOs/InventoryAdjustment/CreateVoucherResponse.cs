@@ -14,5 +14,11 @@ namespace Inventory.Application.DTOs.InventoryAdjustment
         public decimal SystemQty { get; set; }
         public decimal CountQty { get; set; }
         public decimal Different { get; set; }
+        public string Status { get; set; }
+        public int AssigneeId { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public string DocNo { get; set; }
+        public int warehouseCode { get; set; }
+
     }
 }

@@ -7,15 +7,19 @@ namespace Inventory.Application.IServices
 {
     public interface IInventoryVoucherService
     {
-        //Task<List<Location>> GetLocationsByManagerId(int? managerId, int? userId);
         Task<List<CurrentInventory>> GetCurrentInventoriesByManagerOrUser(
        int? managerId, int? userId, int? warehouseId = null);
         Task<List<CreateVoucherResponse>> CreateInventoryVoucher(
-      List<int> currentInventoryIds, int? managerId, int? userId);
+          CreateVoucherRequest request, int? managerId, int? userId);
 
         Task<List<CompleteVoucherResponse>> CompleteInventoryVoucher(
             CompleteAdjustmentDto request, int? managerId, int? userId);
         Task<List<Location>> GetLocationsByManagerId(int? managerId, int? userId, int? warehouseId = null);
-       
+        Task<List<DocumentVoucherResponse>> GetInventoryAdjustmentsForManagerAsync(
+       int userId, int? managerId, string? status = null, int? lotId = null, int? locationId = null, int? warehouseId = null);
+        Task<List<DocumentVoucherResponse>> GetInventoryAdjustmentByAssigneeIdAsync(
+        int assigneeId, string? status = null, int? lotId = null, int? locationId = null, int? warehouseId = null);
+        Task ClearAllDraftAdjustmentsAsync();
+        Task ClearByTransactionAsync(int transactionId);
     }
 }

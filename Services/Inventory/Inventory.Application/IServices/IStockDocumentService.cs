@@ -20,5 +20,6 @@ namespace Inventory.Application.IServices
         Task UpdateStockDocument(StockDocument doc);
         Task<List<StockDocument>> GetStockDocumentsByTypeAsync(string type, int? managerId, int userId);
         Task<List<StockDocument>> GetPurchaseOrderDocumentsByStatusAsync(string status, int? managerId, int userId);
+        Task<StockDocument> GetStockDocumentByReferenceId(int adjustmentId);
     }
 }

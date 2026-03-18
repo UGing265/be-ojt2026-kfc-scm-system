@@ -8,8 +8,9 @@ namespace Inventory.Application.DTOs.InventoryAdjustment
 {
     public class CreateVoucherRequest
     {
-        public List<int> CurrentInventoryIds { get; set; }
-        
+        public List<CreateVoucherItemDto> Items { get; set; } = new();
+        public int? AssigneeId { get; set; }
+
     }
 
 }

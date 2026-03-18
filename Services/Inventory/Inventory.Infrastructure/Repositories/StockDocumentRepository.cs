@@ -162,7 +162,7 @@ namespace Inventory.Infrastructure.Repositories
                 ReferenceId = dto.ReferenceId,
                 FromLocationId = dto.FromLocationId,
                 ToLocationId = dto.ToLocationId,
-                Status = StockDocumentStatus.Pending.ToString(),
+                Status = StockDocumentStatus.Draft.ToString(),
                 CreatedAt = DateTime.UtcNow,
             };
 
@@ -227,6 +227,13 @@ namespace Inventory.Infrastructure.Repositories
                 .ThenByDescending(x => x.Id)
                 .ToListAsync();
         }
+        public async Task<StockDocument?> GetStockDocumentByReferenceId(int adjustmentId)
+        {
+            if (adjustmentId <= 0)
+                throw new ArgumentException("AdjustmentId không hợp lệ");
 
+            return await _context.StockDocuments
+                .FirstOrDefaultAsync(doc => doc.ReferenceId == adjustmentId);
+        }
     }
 }

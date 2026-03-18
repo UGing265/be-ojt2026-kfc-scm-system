@@ -129,5 +129,19 @@ namespace Authentication.Infrastructure.Repositories
                 .Where(u => u.isActiveMail == true)
                 .FirstOrDefaultAsync();
         }
+
+
+        public async Task<List<User>> GetEmployeesByManagerIdAsync(int managerId)
+        {
+            return await _context.Users
+                .Where(u => u.ManagerId == managerId && u.Status == "Active")
+                .ToListAsync();
+        }
+    
+        public async Task<User?> GetByIdAsync(int id)
+        {
+            return await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
+        }
+        
     }
 }
