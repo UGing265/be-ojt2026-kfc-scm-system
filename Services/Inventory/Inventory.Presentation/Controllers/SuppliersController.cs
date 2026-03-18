@@ -32,7 +32,7 @@ public class SuppliersController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { Message = ex.Message });
+            return Conflict(new { Message = ex.Message });
         }
         catch (Exception ex)
         {

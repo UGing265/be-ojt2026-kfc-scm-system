@@ -26,30 +26,37 @@ public class CustomersController : ControllerBase
     public async Task<IActionResult> GetAllCustomer([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
         [FromQuery] bool? isActive = null, [FromQuery] string? search = null)
     {
-        var customers = await _customerService.GetPaginatedAsync(page, pageSize, isActive, search);
-        return Ok(customers);
-    }
-
-
-    //get customer by email
-    [HttpGet("{email}")]
-    public async Task<IActionResult> GetCustomerByEmail([FromRoute] string email)
-    {
         try
         {
-            var customer = await _customerService.GetCustomerByEmailAsync(email);
-            return Ok(customer);
+            var customers = await _customerService.GetPaginatedAsync(page, pageSize, isActive, search);
+            return Ok(customers);
         }
-        catch (KeyNotFoundException)
+        catch (InvalidOperationException ex)
         {
-            return NotFound(new { Message = "Customer not found" });
+            return Conflict(new { Message = ex.Message });
         }
         catch (Exception ex)
         {
-            return BadRequest(new
-            {
-                message = ex.Message
-            });
+            return BadRequest(new { Message = ex.Message });
+        }
+    }
+
+    //get customer by id
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetCustomerById([FromRoute] int id)
+    {
+        try
+        {
+            var customer = await _customerService.GetCustomerByIdAsync(id);
+            return Ok(customer);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Message = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { Message = ex.Message });
         }
     }
 
@@ -68,16 +75,17 @@ public class CustomersController : ControllerBase
         {
             var createdCustomer = await _customerService.CreateCustomerAsync(request);
             return CreatedAtAction(
-                nameof(GetCustomerByEmail),
-                new { email = createdCustomer.Email },
+                nameof(GetCustomerById),
+                new { id = createdCustomer.Id },
                 createdCustomer);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { Message = ex.Message });
         }
         catch (Exception ex)
         {
-            return BadRequest(new 
-            { 
-                message = ex.Message 
-            });
+            return BadRequest(new { Message = ex.Message });
         }
 
      }
@@ -99,12 +107,17 @@ public class CustomersController : ControllerBase
             var updatedCustomer = await _customerService.UpdateCustomerAsync(request, id);
             return Ok(updatedCustomer);
         }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { Message = ex.Message });
+        }
         catch (Exception ex)
         {
-            return BadRequest(new 
-            { 
-                message = ex.Message 
-            });
+            return BadRequest(new { Message = ex.Message });
         }
     }
 
@@ -117,16 +130,13 @@ public class CustomersController : ControllerBase
             await _customerService.SoftDeleteCustomerAsync(id);
             return NoContent();
         }
-        catch (KeyNotFoundException)
+        catch (KeyNotFoundException ex)
         {
-            return NotFound(new { Message = "Customer not found" });
+            return NotFound(new { Message = ex.Message });
         }
         catch (Exception ex)
         {
-            return BadRequest(new 
-            { 
-                message = ex.Message 
-            });
+            return BadRequest(new { Message = ex.Message });
         }
     }
 
@@ -140,16 +150,13 @@ public class CustomersController : ControllerBase
             await _customerService.ReactivateCustomerAsync(id);
             return NoContent();
         }
-        catch (KeyNotFoundException)
+        catch (KeyNotFoundException ex)
         {
-            return NotFound(new { Message = "Customer not found" });
+            return NotFound(new { Message = ex.Message });
         }
         catch (Exception ex)
         {
-            return BadRequest(new 
-            { 
-                message = ex.Message 
-            });
+            return BadRequest(new { Message = ex.Message });
         }
     }
 }

@@ -9,6 +9,6 @@ public interface ICustomerService
     Task<CustomerDto> UpdateCustomerAsync(UpdateCustomerRequest request, int id);
     Task<bool> SoftDeleteCustomerAsync(int id);
     Task<bool> ReactivateCustomerAsync(int id);
-    Task<CustomerDto> GetCustomerByEmailAsync(string request);
+    Task<CustomerDto> GetCustomerByIdAsync(int id );
     Task<PagedResultDto<CustomerDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null);
 }

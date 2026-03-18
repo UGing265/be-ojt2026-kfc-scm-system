@@ -112,31 +112,12 @@ public class CustomerService : ICustomerService
         };
     }
 
-    public async Task<CustomerDto> GetCustomerByEmailAsync(string request)
-    {
-        var customer = await _unitOfWork.Customer.GetCustomerByEmailAsync(request);
-        if (customer == null)
-            throw new KeyNotFoundException($"Không tìm thấy khách hàng với email {request}");
-
-        return new CustomerDto
-            {
-            Id = customer.Id,
-            CustomerName = customer.CustomerName,
-            Phone = customer.Phone,
-            Email = customer.Email,
-            Address = customer.Address,
-            IsActive = customer.IsActive,
-            CreatedAt = customer.CreatedAt,
-            UpdatedAt = customer.UpdatedAt
-        };
-    }
-
     public async Task<PagedResultDto<CustomerDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null)
     {
         if (page < 1)
-            throw new BadRequestException("Page must be greater than 0.");
+            throw new InvalidOperationException("Page must be greater than 0.");
         if (pageSize < 1 || pageSize > 100)
-            throw new BadRequestException("PageSize must be between 1 and 100.");
+            throw new InvalidOperationException("PageSize must be between 1 and 100.");
 
         var (customers, totalCount) = await _unitOfWork.Customer.GetPaginatedAsync(page, pageSize, isActive, search);
         
@@ -163,6 +144,25 @@ public class CustomerService : ICustomerService
             TotalPages = totalPages,
             HasNext = page < totalPages,
             HasPrevious = page > 1 && totalCount > 0
+        };
+    }
+
+    public async Task<CustomerDto> GetCustomerByIdAsync(int id)
+    {
+        var customer = await _unitOfWork.Customer.GetCustomerByIdAsync(id);
+        if (customer == null)
+            throw new KeyNotFoundException($"Không tìm thấy khách hàng với id {id}");
+
+        return new CustomerDto
+        {
+            Id = customer.Id,
+            CustomerName = customer.CustomerName,
+            Phone = customer.Phone,
+            Email = customer.Email,
+            Address = customer.Address,
+            IsActive = customer.IsActive,
+            CreatedAt = customer.CreatedAt,
+            UpdatedAt = customer.UpdatedAt
         };
     }
 }

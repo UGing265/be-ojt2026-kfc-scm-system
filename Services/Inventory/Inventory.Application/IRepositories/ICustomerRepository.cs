@@ -9,7 +9,6 @@ public interface ICustomerRepository
     Task<Customer> UpdateCustomerAsync(Customer request);
     Task<Customer?> SoftDeleteCustomerAsync(int id);
     Task<Customer?> ReactivateCustomerAsync(int id);
-    Task <Customer?> GetCustomerByEmailAsync(string email);
     Task<Customer?> GetCustomerByIdAsync(int id);
     Task<(IEnumerable<Customer> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null);
 
