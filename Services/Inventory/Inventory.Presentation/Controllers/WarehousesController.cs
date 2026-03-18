@@ -2,6 +2,7 @@
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace Inventory.Presentation.Controllers;
 
@@ -87,7 +88,7 @@ public class WarehousesController : ControllerBase
         return Ok(new { message = $"Warehouse with ID {id} has been deleted successfully." });
     }
  
-        private int? GetManagerIdFromClaims()
+    private int? GetManagerIdFromClaims()
         {
             var claim = User.Claims.FirstOrDefault(c => c.Type == "ManagerId");
             if (int.TryParse(claim?.Value, out var managerId))
@@ -96,11 +97,12 @@ public class WarehousesController : ControllerBase
             return null;
         }
 
-        private int? GetUserIdFromClaims()
-        {
-            var claim = User.Claims.FirstOrDefault(c => c.Type == "nameid");
-            return int.TryParse(claim?.Value, out var userId) ? userId : null;
-        }
+    private int? GetUserIdFromClaims()
+    {
+        var claim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+        return int.TryParse(claim?.Value, out var userId) ? userId : null;
+    }
+
 
 
     [HttpGet("all/warehouse/managerId")]
@@ -109,8 +111,9 @@ public class WarehousesController : ControllerBase
         var managerId = GetManagerIdFromClaims();
         var userId = GetUserIdFromClaims();
 
-        if (!managerId.HasValue || !userId.HasValue)
+        if (!managerId.HasValue && !userId.HasValue)
             return BadRequest("Không tìm thấy thông tin managerId hoặc userId trong claims");
+
 
         try
         {
