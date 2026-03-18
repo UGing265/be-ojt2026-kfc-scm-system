@@ -1,11 +1,9 @@
 using Inventory.Application.DTOs;
-using Inventory.Application.DTOs.Common;
 using Inventory.Application.DTOs.ReorderingRule;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
-using StackExchange.Redis;
 
 namespace Inventory.Application.Services
 {
@@ -37,7 +35,7 @@ namespace Inventory.Application.Services
              var existingRule = await _unitOfWork.ReorderingRule.CheckExistingReorderRuleAsync(request.LocationId, request.ProductId);
              if (existingRule != null) 
              {
-                throw new InvalidOperationException($"Quy tắc đặt hàng lại đã tồn tại cho sản phẩm ID {request.ProductId} và địa điểm ID {request.LocationId}");
+                throw new InvalidOperationException($"Quy tắc đặt hàng đã tồn tại cho sản phẩm ID {request.ProductId} và địa điểm ID {request.LocationId}");
              }
 
 
@@ -100,7 +98,7 @@ namespace Inventory.Application.Services
             var reorderRule = await _unitOfWork.ReorderingRule.DeleteReorderingRuleAsync(locationId, productId);
             if (reorderRule == null)
             {
-                throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng lại");
+                throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng này");
             }
             await _unitOfWork.SaveChangesAsync();
             return true;
@@ -146,7 +144,7 @@ namespace Inventory.Application.Services
             var reorderRules = await _unitOfWork.ReorderingRule.GetReOrderingRuleByLocationIdAsync(locationId);
             if (reorderRules == null || !reorderRules.Any())
             {
-                throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng lại cho địa điểm này.");
+                throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng cho địa điểm này.");
             }
 
             return reorderRules.Select(reorderRule => new ReOrderingRuleDto
@@ -167,7 +165,7 @@ namespace Inventory.Application.Services
             var reorderRule = await _unitOfWork.ReorderingRule.ReActivateReOrderingRuleAsync(locationId, productId);
             if (reorderRule == null)
             {
-                throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng lại");
+                throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng này");
             }
             await _unitOfWork.SaveChangesAsync();
             return true;
@@ -178,7 +176,7 @@ namespace Inventory.Application.Services
             var reorderRule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(locationId, productId);
             if (reorderRule == null)
             {
-                throw new KeyNotFoundException("Quy tắc đặt hàng lại không tồn tại.");
+                throw new KeyNotFoundException("Quy tắc đặt hàng này không tồn tại.");
             }
 
             // Validate trigger type

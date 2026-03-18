@@ -37,13 +37,6 @@ namespace Inventory.Infrastructure.Repositories
             return reOrder;
         }
 
-        public async Task<List<ReorderingRule>> GetInActiveReOrderingRuleAsync()
-        {
-            return await _context.ReorderingRules
-                .Where(r => r.IsActive == false)
-                .ToListAsync();
-        }
-
         public async Task<List<ReorderingRule>> GetReOrderingRuleByLocationIdAsync(int locationId)
         {
             return await _context.ReorderingRules
