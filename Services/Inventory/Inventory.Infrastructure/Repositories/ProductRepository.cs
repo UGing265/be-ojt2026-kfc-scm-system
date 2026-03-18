@@ -19,6 +19,7 @@ public class ProductRepository : IProductRepository
         return await _context.Products
             .Include(p => p.BaseUom)
             .Include(p => p.PurchaseUom)
+            .Include(p => p.Category)
             .ToListAsync();
     }
 
@@ -27,6 +28,7 @@ public class ProductRepository : IProductRepository
         return await _context.Products
             .Include(p => p.BaseUom)
             .Include(p => p.PurchaseUom)
+            .Include(p => p.Category)
             .Where(p => p.IsActive == true)
             .ToListAsync();
     }
@@ -36,6 +38,7 @@ public class ProductRepository : IProductRepository
         return await _context.Products
             .Include(p => p.BaseUom)
             .Include(p => p.PurchaseUom)
+            .Include(p => p.Category)
             .Where(p => p.IsActive == false)
             .ToListAsync();
     }
@@ -45,6 +48,7 @@ public class ProductRepository : IProductRepository
         return await _context.Products
             .Include(p => p.BaseUom)
             .Include(p => p.PurchaseUom)
+            .Include(p => p.Category)
             .FirstOrDefaultAsync(p => p.Id == id);
     }
 
@@ -53,6 +57,7 @@ public class ProductRepository : IProductRepository
         return await _context.Products
             .Include(p => p.BaseUom)
             .Include(p => p.PurchaseUom)
+            .Include(p => p.Category)
             .FirstOrDefaultAsync(p => p.Code.ToLower() == code.ToLower());
     }
 
@@ -66,6 +71,11 @@ public class ProductRepository : IProductRepository
         _context.Products.Update(product);
     }
 
-
-    
+    public async Task<int> GetNextSequenceAsync(string productType, string categoryCode)
+    {
+        var prefix = $"KFC-{productType}-{categoryCode}-";
+        var count = await _context.Products
+            .CountAsync(p => p.Code.StartsWith(prefix));
+        return count + 1;
+    }
 }

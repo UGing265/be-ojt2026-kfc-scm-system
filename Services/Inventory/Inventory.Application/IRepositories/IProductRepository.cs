@@ -9,6 +9,7 @@ public interface IProductRepository
     Task<IEnumerable<Product>> GetAllArchivedAsync();
     Task<Product?> GetByIdAsync(int id);
     Task<Product?> GetByCodeAsync(string code);
+    Task<int> GetNextSequenceAsync(string productType, string categoryCode);
     Task AddAsync(Product product);
     void Update(Product product);
 }
