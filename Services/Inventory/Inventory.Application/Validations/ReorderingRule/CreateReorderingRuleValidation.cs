@@ -27,13 +27,13 @@ public class CreateReorderingRuleValidation : AbstractValidator<CreateReordering
 
         RuleFor(x => x.TriggerType)
             .NotEmpty().WithMessage("Loại kích hoạt là bắt buộc")
-            .Must(BeValidTriggerType).WithMessage("Loại kích hoạt không hợp lệ (phải là 'Quantity' hoặc 'Time')")
+            .Must(BeValidTriggerType).WithMessage("Loại kích hoạt không hợp lệ (phải là 'Automatic' hoặc 'Manual')")
             .When(x => !string.IsNullOrEmpty(x.TriggerType));
     }
 
     private bool BeValidTriggerType(string triggerType)
     {
-        return triggerType.Equals("Quantity", StringComparison.OrdinalIgnoreCase) ||
-               triggerType.Equals("Time", StringComparison.OrdinalIgnoreCase);
+        return triggerType.Equals("Automatic", StringComparison.OrdinalIgnoreCase) ||
+               triggerType.Equals("Manual", StringComparison.OrdinalIgnoreCase);
     }
 }
