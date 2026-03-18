@@ -33,6 +33,7 @@ namespace Inventory.Infrastructure.Repositories
         {
             var allOrders = await _context.PurchaseOrderItems
                 .AsNoTracking()
+                .Include(p => p.Lot)
                 .Where(p => p.PurchaseOrderId == id)
                 .ToListAsync();
             return allOrders;
@@ -94,6 +95,7 @@ namespace Inventory.Infrastructure.Repositories
                 OrderedQty = dto.OrderedQty,
                 ReceivedQty = dto.ReceivedQty,
                 UnitPrice = dto.UnitPrice,
+                LotId = dto.LotId,
                 Subtotal = dto.OrderedQty * dto.UnitPrice
             };
             await _context.PurchaseOrderItems.AddAsync(purchaseOrderItem);
@@ -158,10 +160,10 @@ namespace Inventory.Infrastructure.Repositories
         }
 
 
-        public async Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductId(int purchaseOrderId, int productId)
+        public async Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductIdAndLotId(int purchaseOrderId, int productId, int lotId)
         {
             return await _context.PurchaseOrderItems
-                .FirstOrDefaultAsync(x => x.PurchaseOrderId == purchaseOrderId && x.ProductId == productId);
+                .FirstOrDefaultAsync(x => x.PurchaseOrderId == purchaseOrderId && x.ProductId == productId && x.LotId == lotId);
         }
 
         public async Task UpdatePurchaseOrderItem(PurchaseOrderItem item)

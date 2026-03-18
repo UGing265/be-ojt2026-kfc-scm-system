@@ -10,6 +10,8 @@ public partial class PurchaseOrderItem
 
     public int? ProductId { get; set; }
 
+    public int? LotId { get; set; }
+
     public decimal? OrderedQty { get; set; }
 
     public decimal? ReceivedQty { get; set; }
@@ -23,4 +25,6 @@ public partial class PurchaseOrderItem
 
     [JsonIgnore]
     public virtual PurchaseOrder? PurchaseOrder { get; set; }
+
+    public virtual ProductLot? Lot { get; set; }
 }

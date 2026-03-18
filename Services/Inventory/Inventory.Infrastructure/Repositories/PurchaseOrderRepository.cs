@@ -159,6 +159,13 @@ namespace Inventory.Infrastructure.Repositories
             if (searchDto.ToDate.HasValue)
                 query = query.Where(x => x.po.CreatedAt <= searchDto.ToDate);
 
+            // Lọc theo khoảng ngày dự kiến giao
+            if (searchDto.FromPlannedDate.HasValue)
+                query = query.Where(x => x.po.PlannedDate >= searchDto.FromPlannedDate);
+
+            if (searchDto.ToPlannedDate.HasValue)
+                query = query.Where(x => x.po.PlannedDate <= searchDto.ToPlannedDate);
+
             // Sắp xếp mới nhất lên đầu
             query = query.OrderByDescending(x => x.po.CreatedAt);
 
@@ -180,6 +187,7 @@ namespace Inventory.Infrastructure.Repositories
                     CreatedAt      = x.po.CreatedAt,
                     ConfirmedAt    = x.po.ConfirmedAt,
                     CompletedAt    = x.po.CompletedAt,
+                    PlannedDate    = x.po.PlannedDate,
                     ItemCount      = x.po.PurchaseOrderItems.Count(),
                     TotalQuantity  = x.po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
                 })
@@ -212,6 +220,7 @@ namespace Inventory.Infrastructure.Repositories
                     CreatedAt      = po.CreatedAt,
                     ConfirmedAt    = po.ConfirmedAt,
                     CompletedAt    = po.CompletedAt,
+                    PlannedDate    = po.PlannedDate,
                     ItemCount      = po.PurchaseOrderItems.Count(),
                     TotalQuantity  = po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
                 }
