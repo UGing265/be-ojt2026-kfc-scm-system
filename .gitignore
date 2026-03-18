@@ -490,3 +490,6 @@ Samples/samples_loaded.flag
 # Application configurations
 appsettings.json
 appsettings.*.json
+
+# Agents
+.agents/
