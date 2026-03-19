@@ -21,6 +21,7 @@ public class PurchaseOrderConfiguration : IEntityTypeConfiguration<PurchaseOrder
             .HasColumnName("status");
         entity.Property(e => e.SupplierId).HasColumnName("supplier_id");
         entity.Property(e => e.ToLocationId).HasColumnName("to_location_id");
+        entity.Property(e => e.PlannedDate).HasColumnName("planned_date");
 
         entity.HasOne(d => d.Supplier).WithMany(p => p.PurchaseOrders)
             .HasForeignKey(d => d.SupplierId)

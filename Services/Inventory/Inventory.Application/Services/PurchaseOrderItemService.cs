@@ -145,12 +145,13 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
             return dto;
         }
-        public async Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductId(int purchaseOrderId, int productId)
+        public async Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductIdAndLotId(int purchaseOrderId, int productId, int lotId)
         {
             if (purchaseOrderId <= 0) throw new ArgumentException("Invalid purchase order id");
             if (productId <= 0) throw new ArgumentException("Invalid product id");
+            if (lotId < 0) throw new ArgumentException("Invalid lot id");
 
-            return await _unitOfWork.PurchaseOrderItem.GetByPurchaseOrderIdAndProductId(purchaseOrderId, productId);
+            return await _unitOfWork.PurchaseOrderItem.GetByPurchaseOrderIdAndProductIdAndLotId(purchaseOrderId, productId, lotId);
         }
 
         public async Task UpdatePurchaseOrderItem(PurchaseOrderItem item)

@@ -25,7 +25,7 @@ public interface IPurchaseOrderItemService
 
 
     Task<PurchaseOrderItem> CreatePurchaseOrderItem(PurchaseOrderItem dto);
-    Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductId(int purchaseOrderId, int productId);
+    Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductIdAndLotId(int purchaseOrderId, int productId, int lotId);
 
 
     Task UpdatePurchaseOrderItem(PurchaseOrderItem item);
