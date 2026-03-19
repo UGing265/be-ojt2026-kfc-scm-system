@@ -16,6 +16,14 @@ namespace Inventory.Infrastructure.Repositories
         {
             _context = context;
         }
+        public async Task UpdateAdjustment(InventoryAdjustment adjustment)
+        {
+            if (adjustment == null)
+                throw new ArgumentNullException(nameof(adjustment));
+
+            _context.InventoryAdjustments.Update(adjustment);
+            await _context.SaveChangesAsync();
+        }
 
         public async Task<List<InventoryAdjustment>> GetAllAsync()
         {
@@ -51,6 +59,7 @@ namespace Inventory.Infrastructure.Repositories
             {
                 adjustment.Status = InventoryAdjustmentStatus.Completed.ToString();
                 adjustment.CompletedAt = DateTime.UtcNow;
+                adjustment.AssigneeId = null;
                 _context.InventoryAdjustments.Update(adjustment);
             }
         }

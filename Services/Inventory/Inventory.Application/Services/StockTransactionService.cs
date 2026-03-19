@@ -203,5 +203,24 @@ namespace Inventory.Application.Services
 
             return transaction;
         }
+        public async Task<List<StockTransaction>> GetByProductLocationLotAllAsync(int productId, int locationId, int? lotId)
+        {
+            if (productId <= 0)
+                throw new ArgumentException("ProductId không hợp lệ");
+
+            if (locationId <= 0)
+                throw new ArgumentException("LocationId không hợp lệ");
+
+            var transactions = await _unitOfWork.StockTransaction.GetByProductLocationLotAll(productId, locationId, lotId);
+
+            if (transactions == null || !transactions.Any())
+                throw new KeyNotFoundException(
+                    $"Không tìm thấy StockTransaction cho ProductId={productId}, LocationId={locationId}, LotId={lotId}");
+
+           
+
+            return transactions;
+        }
+
     }
 }
