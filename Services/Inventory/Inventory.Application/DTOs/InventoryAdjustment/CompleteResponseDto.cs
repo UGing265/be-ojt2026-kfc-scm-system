@@ -6,19 +6,21 @@ using System.Threading.Tasks;
 
 namespace Inventory.Application.DTOs.InventoryAdjustment
 {
-    public class CreateVoucherResponse
+    public class CompleteResponseDto
     {
         public int InventoryId { get; set; }
+        public int WarehouseId { get; set; }
+        public int? AssigneeId { get; set; }
         public int ProductId { get; set; }
-        public int TransactionId { get; set; }
+        public int LocationId { get; set; }
+        public int? LotId { get; set; }
+        public int TranId { get; set; }
+        public DateTime PlanDate { get; set; }
         public decimal SystemQty { get; set; }
         public decimal CountQty { get; set; }
-        public decimal Different { get; set; }
+        public decimal DifferenceQty { get; set; }
         public string Status { get; set; }
-        public int AssigneeId { get; set; }
-        public DateTime CreatedAt { get; set; }
-        public string DocNo { get; set; }
-        public int warehouseCode { get; set; }
-
+        public DateTime CompletedAt { get; set; }
     }
+
 }

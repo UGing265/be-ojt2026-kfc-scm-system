@@ -68,8 +68,9 @@ namespace Inventory.Infrastructure.Repositories
                 ReservedQty = stock.ReservedQty,
                 LotId = stock.LotId,
                 TransactionType = StockTransactionType.Adjustment.ToString(),
-                Status = StockTransactionStatus.Pending.ToString(),
+                Status = StockTransactionStatus.Draft.ToString(),
                 CreatedAt = DateTime.UtcNow,
+                PlannedDate = stock.PlannedDate  
             };
 
             await _context.StockTransactions.AddAsync(stockTransaction);
@@ -150,5 +151,14 @@ namespace Inventory.Infrastructure.Repositories
 
             return await query.FirstOrDefaultAsync();
         }
+        public async Task<List<StockTransaction>> GetByProductLocationLotAll(int productId, int locationId, int? lotId)
+        {
+            return await _context.StockTransactions
+                .Where(s => s.ProductId == productId
+                         && s.FromLocationId == locationId
+                         && s.LotId == lotId)
+                .ToListAsync();
+        }
+
     }
 }
