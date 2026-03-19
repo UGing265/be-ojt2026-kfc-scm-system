@@ -97,4 +97,18 @@ public class ProductLotRepository : IProductLotRepository
         var inStockTransactions = await _context.StockTransactions.AnyAsync(t => t.LotId == lotId);
         return inStockTransactions;
     }
+
+    public async Task<IEnumerable<ProductLot>> GetLotsByLocationIdAsync(int locationId)
+    {
+        var lotIds = await _context.CurrentInventories
+            .Where(ci => ci.LocationId == locationId && ci.LotId != null)
+            .Select(ci => ci.LotId.Value)
+            .Distinct()
+            .ToListAsync();
+
+        return await _context.ProductLots
+            .Where(pl => lotIds.Contains(pl.Id))
+            .Include(pl => pl.Product)
+            .ToListAsync();
+    }
 }

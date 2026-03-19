@@ -1,4 +1,4 @@
-﻿using Inventory.Domain.Entities;
+using Inventory.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +20,6 @@ namespace Inventory.Application.DTOs.PurchaseOrder
 
         public decimal? UnitPrice { get; set; }
 
-       
+        public int? LotId { get; set; }
     }
 }

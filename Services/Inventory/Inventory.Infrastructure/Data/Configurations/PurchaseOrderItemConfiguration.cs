@@ -27,6 +27,7 @@ public class PurchaseOrderItemConfiguration : IEntityTypeConfiguration<PurchaseO
         entity.Property(e => e.Subtotal)
             .HasColumnType("decimal(18, 2)")
             .HasColumnName("subtotal");
+        entity.Property(e => e.LotId).HasColumnName("lot_id");
 
         entity.HasOne(d => d.Product).WithMany(p => p.PurchaseOrderItems)
             .HasForeignKey(d => d.ProductId)
@@ -35,5 +36,9 @@ public class PurchaseOrderItemConfiguration : IEntityTypeConfiguration<PurchaseO
         entity.HasOne(d => d.PurchaseOrder).WithMany(p => p.PurchaseOrderItems)
             .HasForeignKey(d => d.PurchaseOrderId)
             .HasConstraintName("FK__purchase___purch__00200768");
+
+        entity.HasOne(d => d.Lot).WithMany()
+            .HasForeignKey(d => d.LotId)
+            .HasConstraintName("FK_purchase_order_items_product_lots_lot_id");
     }
 }

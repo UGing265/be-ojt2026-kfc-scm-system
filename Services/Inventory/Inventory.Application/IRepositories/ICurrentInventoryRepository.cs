@@ -19,6 +19,7 @@ namespace Inventory.Application.IRepositories
         Task UpdateCurrentInventory(CurrentInventory inventory);
         Task<IEnumerable<CurrentInventory>> GetByIdsAsync(List<int> ids);
         Task<List<CurrentInventory>> GetCurrentInventoriesByLocationIdsAsync(List<int> locationIds);
-
+        Task<List<CurrentInventory>> GetCurrentInventoriesByLotIdAsync(int lotId);
+        Task<List<CurrentInventory>> GetCurrentInventoriesByLotIdsAsync(List<int> lotIds);
     }
 }

@@ -19,6 +19,7 @@ public partial class PurchaseOrder
     public DateTime? CompletedAt { get; set; }
 
     public int? ToLocationId { get; set; }
+    public DateTime? PlannedDate { get; set; }
 
     [JsonIgnore]
     public virtual ICollection<PurchaseOrderItem> PurchaseOrderItems { get; set; } = new List<PurchaseOrderItem>();

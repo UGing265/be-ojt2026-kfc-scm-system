@@ -1,4 +1,4 @@
-﻿using Inventory.Application.IRepositories;
+using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -125,6 +125,25 @@ namespace Inventory.Infrastructure.Repositories
                 .ToListAsync();
 
             return inventories;
+        }
+
+        public async Task<List<CurrentInventory>> GetCurrentInventoriesByLotIdAsync(int lotId)
+        {
+            return await _context.CurrentInventories
+                .Include(ci => ci.Location)
+                .Where(ci => ci.LotId == lotId)
+                .ToListAsync();
+        }
+
+        public async Task<List<CurrentInventory>> GetCurrentInventoriesByLotIdsAsync(List<int> lotIds)
+        {
+            if (lotIds == null || !lotIds.Any())
+                return new List<CurrentInventory>();
+
+            return await _context.CurrentInventories
+                .Include(ci => ci.Location)
+                .Where(ci => ci.LotId.HasValue && lotIds.Contains(ci.LotId.Value))
+                .ToListAsync();
         }
     }
 }

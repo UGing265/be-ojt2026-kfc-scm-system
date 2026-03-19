@@ -24,4 +24,6 @@ public interface IProductLotRepository
     Task DeleteAsync(ProductLot productLot);
 
     Task<bool> IsLotReferencedAsync(int lotId);
+
+    Task<IEnumerable<ProductLot>> GetLotsByLocationIdAsync(int locationId);
 }
