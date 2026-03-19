@@ -45,6 +45,13 @@ public class ProductLotsController : ControllerBase
         return Ok(lot);
     }
 
+    [HttpGet("location/{locationId:int}")]
+    public async Task<IActionResult> GetByLocationId(int locationId)
+    {
+        var lots = await _productLotService.GetByLocationIdAsync(locationId);
+        return Ok(lots);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateProductLotDto dto)
     {
