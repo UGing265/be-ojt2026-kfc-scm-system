@@ -29,7 +29,6 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
             .HasColumnName("name");
         entity.Property(e => e.ProductType)
             .HasMaxLength(255)
-            .HasDefaultValue("storable")
             .HasColumnName("product_type");
         entity.Property(e => e.PurchaseUomId).HasColumnName("purchase_uom_id");
         entity.Property(e => e.SalePrice)

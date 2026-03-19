@@ -6,7 +6,8 @@ public interface IProductService
 {
     Task<PagedResultDto<ProductDto>> GetAllAsync(
         string? search = null,
-        bool? isActive = true,
+        string? searchField = null,
+        bool? isActive = null,
         int? categoryId = null,
         int page = 1,
         int pageSize = 5);
@@ -16,4 +17,5 @@ public interface IProductService
     Task UpdateAsync(int id, UpdateProductDto dto);
     Task SoftDeleteAsync(int id);
     Task RestoreAsync(int id);
+    Task<PriceCalculationResponseDto> CalculatePriceAsync(PriceCalculationDto dto);
 }

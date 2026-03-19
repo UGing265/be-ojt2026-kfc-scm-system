@@ -1,6 +1,7 @@
 using FluentValidation;
 using Inventory.Application.DTOs;
 using Inventory.Application.Validations;
+using Inventory.Domain.Common.Constants;
 
 namespace Inventory.Application.Validations.Product;
 
@@ -13,15 +14,10 @@ public class UpdateProductDtoValidator : AbstractValidator<UpdateProductDto>
             .MaximumLength(ValidationRules.MaxTextLength).WithMessage(ValidationRules.NameMaxLength)
             .When(x => x.Name is not null);
 
-        RuleFor(x => x.Code)
-            .NotEmpty().WithMessage(ValidationRules.CodeRequired)
-            .MaximumLength(ValidationRules.MaxTextLength).WithMessage(ValidationRules.CodeMaxLength)
-            .When(x => x.Code is not null);
-
         RuleFor(x => x.ProductType)
-            .MaximumLength(ValidationRules.MaxTextLength)
-            .When(x => x.ProductType is not null && !string.IsNullOrWhiteSpace(x.ProductType))
-            .WithMessage(ValidationRules.ProductTypeMaxLength);
+            .Must(v => ProductTypeCode.IsValid(v))
+            .WithMessage($"ProductType must be one of: {string.Join(", ", ProductTypeCode.AllowedTypes)}.")
+            .When(x => x.ProductType is not null);
 
         RuleFor(x => x.BaseUomId)
             .Must(v => !v.HasValue || v.Value > 0)
@@ -35,10 +31,10 @@ public class UpdateProductDtoValidator : AbstractValidator<UpdateProductDto>
             .Must(v => !v.HasValue || v.Value > 0)
             .WithMessage(ValidationRules.CategoryInvalid);
 
-        RuleFor(x => x.SalePrice)
+        RuleFor(x => x.StockPrice)
             .MoneyRule();
 
-        RuleFor(x => x.StockPrice)
+        RuleFor(x => x.SalePrice)
             .MoneyRule();
     }
 }
