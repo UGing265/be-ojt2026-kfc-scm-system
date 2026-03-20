@@ -27,6 +27,8 @@ namespace Inventory.Application.Services
         // ===== QUERY =====
 
         public async Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(
+            int? managerId,
+            int? userId,
             string? status, 
             string? orderNo, 
             string? locationName, 
@@ -39,6 +41,30 @@ namespace Inventory.Application.Services
 
             var all = await _unitOfWork.SaleOrder.GetAllAsync();
             var list = all;
+
+            int? effectiveManagerId = managerId;
+            if (!effectiveManagerId.HasValue && userId.HasValue)
+                effectiveManagerId = userId;
+
+            if (effectiveManagerId.HasValue)  // ← ĐỔI: từ if (managerId.HasValue)
+            {
+                var managerWarehouses = await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId.Value);
+                var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+
+                // Lấy StockDocuments để join với SaleOrder
+                var saleOrderStockDocs = (await _unitOfWork.StockDocument.GetAllWithLocationsAsync())
+                    .Where(sd => sd.ReferenceType == "SaleOrder" && sd.ReferenceId.HasValue)
+                    .ToList();
+
+                // Lọc: chỉ lấy orders có FromLocation thuộc kho của manager
+                var allowedOrderIds = saleOrderStockDocs
+                    .Where(sd => sd.FromLocation?.WarehouseId.HasValue == true
+                              && managerWarehouseIds.Contains(sd.FromLocation.WarehouseId.Value))
+                    .Select(sd => sd.ReferenceId!.Value)
+                    .ToHashSet();
+
+                list = list.Where(x => allowedOrderIds.Contains(x.Id));
+            }
 
             if (!string.IsNullOrWhiteSpace(status))
             {
@@ -292,7 +318,7 @@ namespace Inventory.Application.Services
                 throw new BadRequestException("ToLocationId is required.");
             }
 
-            if (dto.CustomerId.HasValue && dto.ToLocationId.HasValue)
+            if (dto.CustomerId != dto.ToLocationId)
                 throw new BadRequestException("ToLocationId must match CustomerId.");
             
             order.Note = dto.Note;
