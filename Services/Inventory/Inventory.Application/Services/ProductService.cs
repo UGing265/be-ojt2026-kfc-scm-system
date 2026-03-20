@@ -41,21 +41,22 @@ public class ProductService : IProductService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var normalizedSearch = search.Trim();
+            var normalizedSearch = NormalizeForSearch(search);
+
             if (string.Equals(searchField, "code", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(p => p.Code.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase));
+                query = query.Where(p => NormalizeForSearch(p.Code).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else if (string.Equals(searchField, "name", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(p => p.Name.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase));
+                query = query.Where(p => NormalizeForSearch(p.Name).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else
             {
                 query = query.Where(p =>
-                    p.Name.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)
-                    || p.Code.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)
-                    || (p.Category != null && p.Category.Name.Contains(normalizedSearch, StringComparison.OrdinalIgnoreCase)));
+                    NormalizeForSearch(p.Name).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || NormalizeForSearch(p.Code).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || (p.Category != null && NormalizeForSearch(p.Category.Name).Contains(normalizedSearch, StringComparison.Ordinal)));
             }
         }
 
@@ -424,6 +425,26 @@ public class ProductService : IProductService
             throw new BadRequestException($"{fieldName} must not exceed 255 characters.");
 
         return normalized;
+    }
+
+    private static string NormalizeForSearch(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+
+        var normalized = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var stringBuilder = new StringBuilder();
+
+        foreach (var c in normalized)
+        {
+            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
+            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
+            {
+                stringBuilder.Append(c);
+            }
+        }
+
+        return stringBuilder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static void EnsureMoneyFitsDatabase(decimal? value, string fieldName)
