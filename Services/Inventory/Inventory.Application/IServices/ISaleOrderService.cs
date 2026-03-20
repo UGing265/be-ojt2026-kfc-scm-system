@@ -5,7 +5,7 @@ namespace Inventory.Application.IServices;
 public interface ISaleOrderService
 {
     // === Query ===
-    Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(int? managerId, int? userId, string? status, string? orderNo, string? locationName, string? createdBy, int page, int pageSize);
+    Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(int? managerId, int? userId, string? status, string? orderNo, string? locationName, string? createdBy, DateTime? fromDate, DateTime? toDate, DateTime? fromPlannedDate, DateTime? toPlannedDate, int page, int pageSize);
     Task<SaleOrderDetailDto> GetByIdAsync(int id);
     Task<SaleOrderStatusCountDto> GetStatusCountAsync();
 
