@@ -214,12 +214,27 @@ namespace Inventory.Application.Services
                     });
 
                     warehouseTotalCount += locationTotalCount;
+
                 }
+
+                // Calculate product type totals for each warehouse
+                var warehouseProductTypeGroups = activeInventories
+                    .Where(i => warehouseLocations.Any(l => l.Id == i.LocationId))
+                    .Where(i => !string.IsNullOrWhiteSpace(i.Product?.ProductType))
+                    .GroupBy(i => i.Product!.ProductType!)
+                    .ToDictionary(g => g.Key, g => g.Sum(i => (int)(i.Quantity ?? 0)));
+
+                var warehouseProductTypeTotals = allProductTypes.Select(productType => new ProductTypeCountDto
+                {
+                    ProductType = productType,
+                    Count = warehouseProductTypeGroups.TryGetValue(productType, out var count) ? count : 0
+                }).ToList();
 
                 result.Add(new WarehouseInventoryDto
                 {
                     WarehouseId = warehouse.Id,
                     WarehouseName = warehouse.Name,
+                    WarehouseProductTypeTotals = warehouseProductTypeTotals,
                     TotalCount = warehouseTotalCount,
                     Locations = locationData
                 });
