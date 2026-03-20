@@ -32,11 +32,33 @@ public class SaleOrdersController : ControllerBase
         [FromQuery] string? orderNo,
         [FromQuery] string? locationName,
         [FromQuery] string? createdBy,
+        [FromQuery] DateTime? fromDate,
+        [FromQuery] DateTime? toDate,
+        [FromQuery] DateTime? fromPlannedDate,
+        [FromQuery] DateTime? toPlannedDate,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20)
+        [FromQuery] int pageSize = 20,
+        [FromQuery] int? managerId = null)
     {
+        var tokenManagerIdStr = User.FindFirst("ManagerId")?.Value;
+        int? tokenManagerId = null;
+        if (!string.IsNullOrEmpty(tokenManagerIdStr) && tokenManagerIdStr != "null")
+        {
+            if (int.TryParse(tokenManagerIdStr, out var mId))
+                tokenManagerId = mId;
+        }
+
+        // Lấy UserId từ JWT (để dùng khi ManagerId = null)
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value;
+        int? userId = null;
+        if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out var uId))
+            userId = uId;
+
+        var effectiveManagerId = managerId ?? tokenManagerId;
+
         if (pageSize > 20) pageSize = 20;
-        var result = await _saleOrderService.GetAllAsync(status, orderNo, locationName, createdBy, page, pageSize);
+        var result = await _saleOrderService.GetAllAsync(effectiveManagerId, userId, status, orderNo, locationName, createdBy, fromDate, toDate, fromPlannedDate, toPlannedDate, page, pageSize);
         return Ok(result);
     }
 
