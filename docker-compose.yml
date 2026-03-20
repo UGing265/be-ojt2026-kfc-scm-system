@@ -1,0 +1,184 @@
+services:
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - backend
+
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    networks:
+      - backend
+
+  sql:
+    build:
+      context: .
+      dockerfile: Docker/sql/Dockerfile
+    environment:
+      - PASSWORD=Sql@12345678
+    ports:
+      - "1433:1433"
+    networks:
+      - backend
+    volumes:
+      - mssql:/var/opt/mssql
+
+  authentication:
+    build:
+      context: .
+      dockerfile: Services/Authentication/Authentication.Presentation/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8081
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_identity;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sql
+      - rabbitmq
+      - redis
+    ports:
+      - "8081:8081"
+    networks:
+      - backend
+
+  system:
+    build:
+      context: .
+      dockerfile: Services/System/System.Presentation/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8082
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_system;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sql
+      - rabbitmq
+      - redis
+    ports:
+      - "8082:8082"
+    networks:
+      - backend
+
+  purchase:
+    build:
+      context: .
+      dockerfile: Services/Purchase/Purchase.Presentation/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8083
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_purchase;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sql
+      - rabbitmq
+      - redis
+    ports:
+      - "8083:8083"
+    networks:
+      - backend
+
+  inventory:
+    build:
+      context: .
+      dockerfile: Services/Inventory/Inventory.Presentation/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8084
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_inventory;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sql
+      - rabbitmq
+      - redis
+    ports:
+      - "8084:8084"
+    networks:
+      - backend
+
+  finance:
+    build:
+      context: .
+      dockerfile: Services/Finance/Finance.Presentation/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8085
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_finance;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sql
+      - rabbitmq
+      - redis
+    ports:
+      - "8085:8085"
+    networks:
+      - backend
+
+  logistics:
+    build:
+      context: .
+      dockerfile: Services/Logistics/Logistics.Presentation/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8086
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_logistics;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sql
+      - rabbitmq
+      - redis
+    ports:
+      - "8086:8086"
+    networks:
+      - backend
+
+  notification:
+    build:
+      context: .
+      dockerfile: Services/Notification/Notification.Presentation/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8087
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_notification;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - Redis__ConnectionString=redis:6379
+    depends_on:
+      - sql
+      - rabbitmq
+      - redis
+    ports:
+      - "8087:8087"
+    networks:
+      - backend
+
+  gateway:
+    build:
+      context: .
+      dockerfile: GatewayAPI/Dockerfile
+    environment:
+      - ASPNETCORE_URLS=http://+:8080
+      - ASPNETCORE_ENVIRONMENT=Docker
+      - RabbitMQ__Host=rabbitmq
+    depends_on:
+      - authentication
+      - rabbitmq
+    ports:
+      - "8080:8080"
+    networks:
+      - backend
+
+networks:
+  backend:
+
+
+volumes:
+  mssql:
