@@ -288,10 +288,12 @@ namespace Inventory.Application.Services
                         adjItem = adjItemMatch;
 
                         var trans = await _stockTransactionService.GetByProductLocationLotAllAsync(
-                            adjItem.ProductId ?? 0, adjItem.LocationId ?? 0, adjItem.LotId);
+    adjItem.ProductId ?? 0, adjItem.LocationId ?? 0, adjItem.LotId);
 
-
-                        var newest = trans?.OrderByDescending(t => t.CreatedAt).FirstOrDefault();
+                        var newest = trans?
+                            .Where(t => string.Equals(t.TransactionType, "Adjustment", StringComparison.OrdinalIgnoreCase))
+                            .OrderByDescending(t => t.CreatedAt)
+                            .FirstOrDefault();
                         if (newest != null) latestTran = newest;
                     }
                 }
