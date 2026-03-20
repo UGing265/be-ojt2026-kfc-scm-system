@@ -1,36 +1,35 @@
-using Inventory.Application.DTOs.Dashboard;
+﻿using Inventory.Application.DTOs.Dashboard;
+using Inventory.Application.DTOs.DashBoard;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using Inventory.Domain.Entities;
 
 namespace Inventory.Application.Services
 {
-    public class DashboardService : IDashboardService
+    public class DashBoardService : IDashBoardService
     {
         private readonly IUnitOfWork _unitOfWork;
 
-        public DashboardService(IUnitOfWork unitOfWork)
+        public DashBoardService(
+            IUnitOfWork unitOfWork) 
         {
             _unitOfWork = unitOfWork;
         }
 
         public async Task<DashboardTrendResponseDto> GetInventoryTrendAsync(DateTime startDate, DateTime endDate, IEnumerable<int>? warehouseIds = null)
         {
-            string typeReceipt = StockDocumentType.PurchaseOrder.ToString(); 
-            string typeSale = StockDocumentType.SaleOrder.ToString();       
-            string typeScrap = "scrap_order";                                
-            string typeTransfer = StockDocumentType.TransferOrder.ToString(); 
+            string typeReceipt = StockDocumentType.PurchaseOrder.ToString();
+            string typeSale = StockDocumentType.SaleOrder.ToString();
+            string typeScrap = "scrap_order";
+            string typeTransfer = StockDocumentType.TransferOrder.ToString();
             string typeAdjustment = StockDocumentType.Adjustment.ToString(); // "Adjustment"
 
             // 1. Fetch COMPLETED documents via Repository for Trend
             var trendDocsRaw = await _unitOfWork.StockDocument.GetDashboardTrendDataAsync(startDate, endDate);
-            
+
             var completedDocs = trendDocsRaw
-                .Where(t => t.CompletedAt.HasValue && 
+                .Where(t => t.CompletedAt.HasValue &&
                            (t.Status == "Completed" || t.Status == "done" || t.Status == "Done"))
                 .Select(t => new
                 {
@@ -42,7 +41,7 @@ namespace Inventory.Application.Services
 
             // 2. Fetch PENDING & NO-DATE documents via Repository (where CompletedAt is NULL)
             var pendingRaw = await _unitOfWork.StockDocument.GetDashboardPendingDataAsync();
-            
+
             var allNullDateDocs = pendingRaw.Select(t => new
             {
                 Type = t.DocumentType,
@@ -55,20 +54,20 @@ namespace Inventory.Application.Services
             if (warehouseIds != null && warehouseIds.Any())
             {
                 var idSet = warehouseIds.ToHashSet();
-                completedDocs = completedDocs.Where(t => 
-                    (t.ToWarehouseId.HasValue && idSet.Contains(t.ToWarehouseId.Value)) || 
+                completedDocs = completedDocs.Where(t =>
+                    (t.ToWarehouseId.HasValue && idSet.Contains(t.ToWarehouseId.Value)) ||
                     (t.FromWarehouseId.HasValue && idSet.Contains(t.FromWarehouseId.Value))).ToList();
-                    
-                allNullDateDocs = allNullDateDocs.Where(t => 
-                    (t.ToWarehouseId.HasValue && idSet.Contains(t.ToWarehouseId.Value)) || 
+
+                allNullDateDocs = allNullDateDocs.Where(t =>
+                    (t.ToWarehouseId.HasValue && idSet.Contains(t.ToWarehouseId.Value)) ||
                     (t.FromWarehouseId.HasValue && idSet.Contains(t.FromWarehouseId.Value))).ToList();
             }
 
             // --- Categorization ---
             var pendingDocsData = allNullDateDocs.ToList();
-            var noDateDocsData = allNullDateDocs.Where(t => 
-                !string.IsNullOrEmpty(t.Status) && 
-                (t.Status.Trim().Equals("Confirmed", StringComparison.OrdinalIgnoreCase) || 
+            var noDateDocsData = allNullDateDocs.Where(t =>
+                !string.IsNullOrEmpty(t.Status) &&
+                (t.Status.Trim().Equals("Confirmed", StringComparison.OrdinalIgnoreCase) ||
                  t.Status.Trim().Equals("done", StringComparison.OrdinalIgnoreCase))).ToList();
 
             // Generate daily trend
@@ -129,6 +128,108 @@ namespace Inventory.Application.Services
                 Pending = pendingSummary,
                 NoDate = noDateSummary
             };
+        }
+
+        public async Task<List<ParentCategoryGroupDto>> GetProductCountByParentCategoryAsync()
+        {
+            var parentCategory = await _unitOfWork.Category.GetParentCategoriesAsync();
+            var result = new List<ParentCategoryGroupDto>();
+
+            foreach (var parent in parentCategory)
+            {
+                var subCategoryCount = await _unitOfWork.Category.GetProductCountByParentIdAsync(parent.Id);
+
+                var totalProductCount = subCategoryCount.Sum(sc => sc.ProductCount);
+
+                result.Add(new ParentCategoryGroupDto
+                {
+                    ParentCategoryId = parent.Id,
+                    ParentCategoryName = parent.Name,
+                    SubCategories = subCategoryCount,
+                    TotalProductCount = totalProductCount
+                });
+            }
+            
+            return result;
+        }
+
+        public async Task<List<WarehouseInventoryDto>> GetWarehouseInventoryAsync()
+        {
+            // Get all active warehouses with their locations
+            var warehouses = await _unitOfWork.Warehouse.GetAllAsync();
+            var activeWarehouses = warehouses.Where(w => w.IsActive == true).ToList();
+
+
+            // Get all locations for active warehouses
+            var warehouseIds = activeWarehouses.Select(w => w.Id).ToList();
+            var allLocations = new List<Location>();
+
+            foreach (var warehouseId in warehouseIds)
+            {
+                var locations = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouseId);
+                allLocations.AddRange(locations.Where(l => l.IsActive == true));
+            }
+
+
+            // Get all inventories for all locations at once
+            var locationIds = allLocations.Select(l => l.Id).ToList();
+            var allInventories = await _unitOfWork.CurrentInventory.GetByIdsAsync(locationIds);
+            var activeInventories = allInventories.Where(i => i.Product?.IsActive == true).ToList();
+
+            // Get all distinct product types to ensure all are represented
+            var allProductTypes = await _unitOfWork.CurrentInventory.GetDistinctProductTypesAsync();
+
+            var result = new List<WarehouseInventoryDto>();
+
+            foreach (var warehouse in activeWarehouses)
+            {
+                var warehouseLocations = allLocations.Where(l => l.WarehouseId == warehouse.Id).ToList();
+                var locationData = new List<LocationInventoryDto>();
+                var warehouseTotalCount = 0;
+
+                foreach (var location in warehouseLocations)
+                {
+                    var locationInventories = activeInventories.Where(i => i.LocationId == location.Id).ToList();
+
+                    // Group by product type
+                    var productTypeGroups = locationInventories
+                        .Where(i => !string.IsNullOrWhiteSpace(i.Product?.ProductType))
+                        .GroupBy(i => i.Product!.ProductType!)
+                        .ToDictionary(g => g.Key, g => g.Sum(i => (int)(i.Quantity ?? 0)));
+
+                    var productTypeCounts = allProductTypes.Select(productType => new ProductTypeCountDto
+                    {
+                        ProductType = productType,
+                        Count = productTypeGroups.TryGetValue(productType, out var count) ? count : 0
+                    }).ToList();
+
+                    var locationTotalCount = productTypeCounts.Sum(ptc => ptc.Count);
+
+                    locationData.Add(new LocationInventoryDto
+                    {
+                        LocationId = location.Id,
+                        LocationName = location.Name ?? "Unknown",
+                        Count = locationTotalCount,
+                        ProductTypeCounts = productTypeCounts
+                    });
+
+                    warehouseTotalCount += locationTotalCount;
+                }
+
+                result.Add(new WarehouseInventoryDto
+                {
+                    WarehouseId = warehouse.Id,
+                    WarehouseName = warehouse.Name,
+                    TotalCount = warehouseTotalCount,
+                    Locations = locationData
+                });
+            }
+
+            return result;
+
+
+
+
         }
     }
 }
