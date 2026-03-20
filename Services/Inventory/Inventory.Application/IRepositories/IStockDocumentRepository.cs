@@ -28,6 +28,8 @@ namespace Inventory.Application.IRepositories
         Task<List<StockDocument>> GetStockDocumentByDocumentTypeAsync(string type);
         Task<List<StockDocument>> GetPurchaseOrderDocumentByStatusAsync(string status);
         Task<StockDocument?> GetStockDocumentByReferenceId(int adjustmentId);
+        Task<IEnumerable<StockDocument>> GetDashboardTrendDataAsync(DateTime startDate, DateTime endDate);
+        Task<IEnumerable<StockDocument>> GetDashboardPendingDataAsync();
 
     }
 }
