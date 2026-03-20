@@ -3,6 +3,7 @@ namespace Inventory.Application.DTOs.PurchaseOrder
     public class PurchaseOrderResponseDto
     {
         public int Id { get; set; }
+        public int DocId { get; set; }
         public string? DocumentNo { get; set; }     // stock_document.document_no
         public string? Origin { get; set; }          // stock_document.origin
         public int SupplierId { get; set; }
