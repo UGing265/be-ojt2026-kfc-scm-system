@@ -1,4 +1,4 @@
-using Inventory.Application.IServices;
+﻿using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
@@ -86,7 +86,7 @@ namespace Inventory.Presentation.Controllers
 
 
         [HttpGet("warehouse-inventory")]
-        [SwaggerOperation(Summary = "Lấy tất cả productType của các location thuộc từng Warehouse")]
+        [SwaggerOperation(Summary = "Lấy tất cả quantity của productType từ các location thuộc Warehouse (có nhiều Warehouse)")]
         public async Task<IActionResult> GetWarehouseInventory()
         {
             try
