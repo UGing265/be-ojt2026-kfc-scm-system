@@ -11,6 +11,6 @@ namespace Authentication.Domain.Common.Constants
     {
         Staff,
         Manager,
-        Administrator
+        Admin
     }
 }

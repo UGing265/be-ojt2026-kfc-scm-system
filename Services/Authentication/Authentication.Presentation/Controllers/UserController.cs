@@ -68,7 +68,7 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPost]
-        [SwaggerOperation(Summary = "Create a new user account for Administrator (use getall-role so choose roleid / require real email)")]
+        [SwaggerOperation(Summary = "Create a new user account for Admin (use getall-role so choose roleid / require real email)")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
             var validation = new CreateUserValidation();
