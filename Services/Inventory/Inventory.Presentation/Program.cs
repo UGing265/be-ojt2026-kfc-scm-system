@@ -1,62 +1,59 @@
+using BuildingBlocks.Security;
+using BuildingBlocks.Web;
+using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using Inventory.Infrastructure.Persistence;
-var builder = WebApplication.CreateBuilder(args);
+using Inventory.Presentation.Extensions;
+using BuildingBlocks.Web.Middlewares;
+using FluentValidation;
+using FluentValidation.AspNetCore;
+using Inventory.Application.DTOs;
+using Inventory.Application.Validations.Product;
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+
+builder.Services.AddControllers();
+builder.Services.AddFluentValidationAutoValidation();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateProductDtoValidator>();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-builder.Services.AddDbContext<InventoryDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddSwaggerWithBearer();
+builder.Services.AddJwtAuthenticationFromEnv(config);
+builder.Configuration.AddUserSecrets<Program>();
+
+
+
+// database, third party 
+builder.Services.AddInfrastructureServices(config);
+
+// repositories, services, unit of work
+builder.Services.AddApplicationServices();
+
+// swagger, json
+builder.Services.AddSwaggerAndAuth(config);
+
+//presentation
+builder.Services.AddPresentationServices();
+
+
+
+builder.Services.AddCorsFromConfig(builder.Configuration);
+builder.Services.AddHealthChecks();
+
 
 var app = builder.Build();
 
-// Test database connection
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
-    try
-    {
-        var ok = await db.Database.CanConnectAsync();
-        if (ok) app.Logger.LogInformation("Database connection OK");
-        else app.Logger.LogError("Database connection FAILED");
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogError(ex, "Database connection FAILED");
-    }
-}
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docker")
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+app.UseCors("Default");
+app.UseGlobalExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

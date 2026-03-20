@@ -1,62 +1,47 @@
+using Authentication.Infrastructure.Data;
+using Authentication.Presentation.Extensions;
+using Authentication.Application.DTOs;
+using BuildingBlocks.Web;
+using BuildingBlocks.Web.Middlewares;
 using Microsoft.EntityFrameworkCore;
-using Authentication.Infrastructure.Persistence;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+// --- SERVICES ---
+builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerWithBearer();
+builder.Services.AddSwaggerAndAuth(builder.Configuration);
+builder.Configuration.AddUserSecrets<Program>();
+
+// Database
 builder.Services.AddDbContext<AuthenticationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+// Mail settings
+builder.Services.Configure<MailSetting>(builder.Configuration.GetSection("MailSettings"));
+
+// Shared configuration from BuildingBlocks
+builder.Services.AddCorsFromConfig(builder.Configuration);
+builder.Services.AddHealthChecks();
+
+// Application services
+builder.Services.AddApplicationServices();
 var app = builder.Build();
 
-// Test database connection
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AuthenticationDbContext>();
-    try
-    {
-        var ok = await db.Database.CanConnectAsync();
-        if (ok) app.Logger.LogInformation("Database connection OK");
-        else app.Logger.LogError("Database connection FAILED");
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogError(ex, "Database connection FAILED");
-    }
-}
-
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// --- PIPELINE ---
+if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docker")
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+app.UseCors("Default");
+app.UseGlobalExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

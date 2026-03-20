@@ -1,0 +1,30 @@
+using Inventory.Application.DTOs;
+using Inventory.Domain.Entities;
+
+namespace Inventory.Application.IServices;
+
+public interface IProductLotService
+{
+    Task<IEnumerable<ProductLotDto>> GetAllAsync();
+
+    Task<PagedResultDto<ProductLotDto>> GetPaginatedAsync(
+        int page,
+        int pageSize,
+        string? lotNumber = null,
+        DateTime? expirationDateFrom = null,
+        DateTime? expirationDateTo = null);
+
+    Task<ProductLotDto?> GetByIdAsync(int id);
+
+    Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId);
+
+    Task<ProductLot> CreateProductLot(ProductLot productLot);
+
+    Task<ProductLotDto> CreateAsync(CreateProductLotDto dto);
+
+    Task<ProductLotDto> UpdateAsync(int id, CreateProductLotDto dto);
+
+    Task DeleteAsync(int id);
+
+    Task<IEnumerable<ProductLotDto>> GetByLocationIdAsync(int locationId);
+}

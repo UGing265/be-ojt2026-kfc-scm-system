@@ -383,12 +383,11 @@ MigrationBackup/
 FodyWeavers.xsd
 
 # VS Code files for those working on multiple tools
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.vscode/
 *.code-workspace
+
+# Build logs
+*.txt
 
 # Local History for Visual Studio Code
 .history/
@@ -482,3 +481,15 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Database Sample Data Flag
+samples_loaded.flag
+
+Samples/samples_loaded.flag
+
+# Application configurations
+appsettings.json
+appsettings.*.json
+
+# Agents
+.agents/
