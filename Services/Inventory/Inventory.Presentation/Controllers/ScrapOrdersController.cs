@@ -33,10 +33,27 @@ public class ScrapOrdersController : ControllerBase
         [FromQuery] string? createdBy,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] int? managerId = null,
         CancellationToken cancellationToken = default)
     {
+        var tokenManagerIdStr = User.FindFirst("ManagerId")?.Value;
+        int? tokenManagerId = null;
+        if (!string.IsNullOrEmpty(tokenManagerIdStr) && tokenManagerIdStr != "null")
+        {
+            if (int.TryParse(tokenManagerIdStr, out var mId))
+                tokenManagerId = mId;
+        }
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value;
+        int? userId = null;
+        if (!string.IsNullOrEmpty(userIdStr) && int.TryParse(userIdStr, out var uId))
+            userId = uId;
+
+        var effectiveManagerId = managerId ?? tokenManagerId;
+
         if (pageSize > 20) pageSize = 20;
-        var result = await _scrapOrderService.GetAllAsync(status, page, pageSize, cancellationToken, scrapNo, locationName, createdBy);
+        var result = await _scrapOrderService.GetAllAsync(effectiveManagerId, userId, status, page, pageSize, cancellationToken, scrapNo, locationName, createdBy);
         return Ok(result);
     }
 
