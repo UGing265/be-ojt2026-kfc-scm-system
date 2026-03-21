@@ -1,4 +1,4 @@
-﻿using Authentication.Application.IRepositories;
+using Authentication.Application.IRepositories;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
 using Authentication.Domain.Entities;
@@ -17,13 +17,18 @@ namespace Authentication.Infrastructure.Repositories
         }
 
         //get all users include status inactive with pagination
-        public async Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null)
+        public async Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null)
         {
             var query = _context.Users.Include(u => u.Role).AsQueryable();
             
             if (isActive.HasValue)
             {
                 query = query.Where(u => u.Status == (isActive.Value ? "Active" : "Inactive"));
+            }
+
+            if (isActiveEmail.HasValue)
+            {
+                query = query.Where(u => u.isActiveMail == isActiveEmail.Value);
             }
 
             if (roleId.HasValue)
