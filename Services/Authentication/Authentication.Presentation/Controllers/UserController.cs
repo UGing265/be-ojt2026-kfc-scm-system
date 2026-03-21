@@ -32,11 +32,11 @@ namespace Authentication.Presentation.Controllers
         [Authorize]
         [SwaggerOperation(Summary = "Get a paginated list of all users (Logged-in users only)")]
         public async Task<IActionResult> GetAllUsers([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
-            [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? roleId = null)
+            [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? roleId = null, [FromQuery] bool? isActiveEmail = null)
         {
             try
             {
-                var pagedResult = await _userservice.GetPaginatedAsync(page, pageSize, isActive, search, roleId);
+                var pagedResult = await _userservice.GetPaginatedAsync(page, pageSize, isActive, search, roleId, isActiveEmail);
                 return Ok(pagedResult);
             }
             catch (Exception ex)
