@@ -109,14 +109,28 @@ public class ScrapOrderService : IScrapOrderService
         return MapDetail(order, stockDoc?.Id);
     }
 
-    public async Task<ScrapOrderStatusCountDto> GetStatusCountAsync(CancellationToken cancellationToken = default)
+    public async Task<ScrapOrderStatusCountDto> GetStatusCountAsync(int? managerId, int? userId, CancellationToken cancellationToken = default)
     {
+        var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
+        var list = all.AsEnumerable();
+
+        int? effectiveManagerId = managerId;
+        if (!effectiveManagerId.HasValue && userId.HasValue)
+            effectiveManagerId = userId;
+
+        if (effectiveManagerId.HasValue)
+        {
+            var managerWarehouses = await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId.Value);
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            list = list.Where(x => managerWarehouseIds.Contains(x.WarehouseId));
+        }
+
         return new ScrapOrderStatusCountDto
         {
-            Draft = await _unitOfWork.ScrapOrder.CountByStatusAsync(Draft, cancellationToken),
-            Ready = await _unitOfWork.ScrapOrder.CountByStatusAsync(Ready, cancellationToken),
-            Done = await _unitOfWork.ScrapOrder.CountByStatusAsync(Done, cancellationToken),
-            Cancelled = await _unitOfWork.ScrapOrder.CountByStatusAsync(Cancelled, cancellationToken)
+            Draft = list.Count(x => x.Status != null && x.Status.Equals(Draft, StringComparison.OrdinalIgnoreCase)),
+            Ready = list.Count(x => x.Status != null && x.Status.Equals(Ready, StringComparison.OrdinalIgnoreCase)),
+            Done = list.Count(x => x.Status != null && x.Status.Equals(Done, StringComparison.OrdinalIgnoreCase)),
+            Cancelled = list.Count(x => x.Status != null && x.Status.Equals(Cancelled, StringComparison.OrdinalIgnoreCase))
         };
     }
 
@@ -278,12 +292,14 @@ public class ScrapOrderService : IScrapOrderService
 
             var qty = item.Quantity ?? 0;
             var actualQty = inventory?.Quantity ?? 0;
+            var reservedQty = inventory?.ReservedQuantity ?? 0;
+            var availableQty = actualQty - reservedQty;
 
             if (inventory == null)
-                throw new BadRequestException($"Không đủ hàng cho sản phẩm {item.ProductId} ở lot {item.LotId}. Tồn thực tế: {actualQty}, yêu cầu: {qty}.");
+                throw new BadRequestException($"Không đủ hàng cho sản phẩm {item.ProductId} ở lot {item.LotId}. Tồn khả dụng: {availableQty}, tồn thực tế: {actualQty}, đã giữ: {reservedQty}, yêu cầu: {qty}.");
 
-            if (actualQty < qty)
-                throw new BadRequestException($"Không đủ hàng cho sản phẩm {item.ProductId} ở lot {item.LotId}. Tồn thực tế: {actualQty}, yêu cầu: {qty}.");
+            if (availableQty < qty)
+                throw new BadRequestException($"Không đủ hàng cho sản phẩm {item.ProductId} ở lot {item.LotId}. Tồn khả dụng: {availableQty}, tồn thực tế: {actualQty}, đã giữ: {reservedQty}, yêu cầu: {qty}.");
         }
 
         order.Status = Ready;
@@ -329,8 +345,9 @@ public class ScrapOrderService : IScrapOrderService
                 throw new BadRequestException($"Lot {item.LotId} does not exist for product {item.ProductId}.");
 
             var qty = item.Quantity ?? 0;
-            if ((inventory.Quantity ?? 0) < qty)
-                throw new BadRequestException($"Insufficient quantity for product {item.ProductId} in lot {item.LotId}.");
+            var availableQty = (inventory.Quantity ?? 0) - (inventory.ReservedQuantity ?? 0);
+            if (availableQty < qty)
+                throw new BadRequestException($"Insufficient available quantity for product {item.ProductId} in lot {item.LotId}. Available: {availableQty}, required: {qty}.");
 
             inventory.Quantity = (inventory.Quantity ?? 0) - qty;
             await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
