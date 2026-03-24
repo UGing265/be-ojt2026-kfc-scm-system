@@ -105,6 +105,7 @@ namespace Authentication.Infrastructure.Repositories
         {
             return await _context.Users
                 .Where(u => u.Username == username && u.Status == "Active")
+                .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
 
