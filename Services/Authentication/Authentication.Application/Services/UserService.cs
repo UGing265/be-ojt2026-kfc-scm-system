@@ -109,14 +109,14 @@ namespace Authentication.Application.Services
             };
 
         }
-        public async Task<PagedResultDto<GetAllUsersResponse>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null)
+        public async Task<PagedResultDto<GetAllUsersResponse>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null, bool? isUnassignedManager = null)
         {
             if (page < 1)
                 throw new BadRequestException("Page must be greater than 0.");
             if (pageSize < 1 || pageSize > 100)
                 throw new BadRequestException("PageSize must be between 1 and 100.");
 
-            var (users, totalCount) = await _userrepository.GetPaginatedAsync(page, pageSize, isActive, search, roleId, isActiveEmail);
+            var (users, totalCount) = await _userrepository.GetPaginatedAsync(page, pageSize, isActive, search, roleId, isActiveEmail, isUnassignedManager);
             
             var data = users.Select(user => new GetAllUsersResponse
             {
