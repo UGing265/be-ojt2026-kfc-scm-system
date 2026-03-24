@@ -1,9 +1,10 @@
-﻿using BuildingBlocks.Exceptions;
+using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
+using System.Collections.Generic;
 
 namespace Inventory.Application.Services
 {
@@ -44,10 +45,12 @@ namespace Inventory.Application.Services
             var totalItems = filteredDocs.Count;
             var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
 
+            var creatorMap = await BuildCreatorInfoMapAsync(filteredDocs);
+
             var items = filteredDocs
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(MapListItem)
+                .Select(d => MapListItem(d, creatorMap.GetValueOrDefault(d.Id)))
                 .ToList();
 
             return new PagedResultDto<StockDocumentListItemDto>
@@ -76,7 +79,8 @@ namespace Inventory.Application.Services
             if (!hasAccess)
                 throw new ForbiddenException("You do not have permission to view this stock document.");
 
-            return MapDetail(doc);
+            var creatorMap = await BuildCreatorInfoMapAsync(new List<StockDocument> { doc });
+            return MapDetail(doc, creatorMap.GetValueOrDefault(doc.Id));
         }
 
         public async Task<StockDocumentStatusCountDto> GetStatusCountAsync(int managerId, string? documentType)
@@ -151,7 +155,7 @@ namespace Inventory.Application.Services
             return doc;
         }
 
-        private static StockDocumentListItemDto MapListItem(StockDocument d)
+        private static StockDocumentListItemDto MapListItem(StockDocument d, SourceCreatorInfo? creatorInfo)
         {
             return new StockDocumentListItemDto
             {
@@ -164,12 +168,14 @@ namespace Inventory.Application.Services
                 FromLocationName = d.FromLocation?.Name,
                 ToLocationId = d.ToLocationId,
                 ToLocationName = d.ToLocation?.Name,
+                CreatedById = creatorInfo?.CreatedById,
+                CreatedByName = creatorInfo?.CreatedByName,
                 CreatedAt = d.CreatedAt,
                 CompletedAt = d.CompletedAt
             };
         }
 
-        private static StockDocumentDetailDto MapDetail(StockDocument d)
+        private static StockDocumentDetailDto MapDetail(StockDocument d, SourceCreatorInfo? creatorInfo)
         {
             return new StockDocumentDetailDto
             {
@@ -183,6 +189,8 @@ namespace Inventory.Application.Services
                 FromLocationName = d.FromLocation?.Name,
                 ToLocationId = d.ToLocationId,
                 ToLocationName = d.ToLocation?.Name,
+                CreatedById = creatorInfo?.CreatedById,
+                CreatedByName = creatorInfo?.CreatedByName,
                 Status = d.Status,
                 CreatedAt = d.CreatedAt,
                 CompletedAt = d.CompletedAt,
@@ -208,6 +216,162 @@ namespace Inventory.Application.Services
                     })
                     .ToList()
             };
+        }
+
+        private async Task<Dictionary<int, SourceCreatorInfo>> BuildCreatorInfoMapAsync(IEnumerable<StockDocument> documents)
+        {
+            var docList = documents.ToList();
+            var result = new Dictionary<int, SourceCreatorInfo>();
+
+            var docRefs = docList
+                .Where(d => d.ReferenceId.HasValue && !string.IsNullOrWhiteSpace(d.ReferenceType))
+                .Select(d => new
+                {
+                    DocumentId = d.Id,
+                    ReferenceId = d.ReferenceId!.Value,
+                    ReferenceType = NormalizeReferenceType(d.ReferenceType)
+                })
+                .Where(x => !string.IsNullOrWhiteSpace(x.ReferenceType))
+                .ToList();
+
+            if (!docRefs.Any())
+                return result;
+
+            var saleOrderIds = docRefs
+                .Where(x => x.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString())
+                .Select(x => x.ReferenceId)
+                .ToHashSet();
+
+            var transferOrderIds = docRefs
+                .Where(x => x.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString())
+                .Select(x => x.ReferenceId)
+                .ToHashSet();
+
+            var scrapOrderIds = docRefs
+                .Where(x => x.ReferenceType == "scrap_order")
+                .Select(x => x.ReferenceId)
+                .ToHashSet();
+
+            var adjustmentIds = docRefs
+                .Where(x => x.ReferenceType == StockDocumentReferenceType.InventoryAdjustment.ToString())
+                .Select(x => x.ReferenceId)
+                .ToHashSet();
+
+            var purchaseOrderIds = docRefs
+                .Where(x => x.ReferenceType == StockDocumentReferenceType.PurchaseOrder.ToString())
+                .Select(x => x.ReferenceId)
+                .ToHashSet();
+
+            var saleOrders = (await _unitOfWork.SaleOrder.GetAllAsync())
+                .Where(x => saleOrderIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            var transferOrders = (await _unitOfWork.TransferOrder.GetAllAsync())
+                .Where(x => transferOrderIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            var scrapOrders = (await _unitOfWork.ScrapOrder.GetAllAsync())
+                .Where(x => scrapOrderIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            var adjustments = (await _unitOfWork.InventoryAdjustment.GetAllAsync())
+                .Where(x => adjustmentIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            var purchaseOrders = (await _unitOfWork.PurchaseOrder.GetAllAsync())
+                .Where(x => purchaseOrderIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+
+            foreach (var docRef in docRefs)
+            {
+                if (docRef.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString()
+                    && saleOrders.TryGetValue(docRef.ReferenceId, out var sale))
+                {
+                    result[docRef.DocumentId] = new SourceCreatorInfo
+                    {
+                        CreatedById = sale.CreatedById,
+                        CreatedByName = sale.CreatedByName
+                    };
+                    continue;
+                }
+
+                if (docRef.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString()
+                    && transferOrders.TryGetValue(docRef.ReferenceId, out var transfer))
+                {
+                    result[docRef.DocumentId] = new SourceCreatorInfo
+                    {
+                        CreatedById = transfer.CreatedById,
+                        CreatedByName = transfer.CreatedByName
+                    };
+                    continue;
+                }
+
+                if (docRef.ReferenceType == "scrap_order"
+                    && scrapOrders.TryGetValue(docRef.ReferenceId, out var scrap))
+                {
+                    result[docRef.DocumentId] = new SourceCreatorInfo
+                    {
+                        CreatedById = scrap.CreatedById,
+                        CreatedByName = scrap.CreatedByName
+                    };
+                    continue;
+                }
+
+                if (docRef.ReferenceType == StockDocumentReferenceType.InventoryAdjustment.ToString()
+                    && adjustments.TryGetValue(docRef.ReferenceId, out var adjustment))
+                {
+                    result[docRef.DocumentId] = new SourceCreatorInfo
+                    {
+                        CreatedById = adjustment.AssigneeId,
+                        CreatedByName = null
+                    };
+                    continue;
+                }
+
+                if (docRef.ReferenceType == StockDocumentReferenceType.PurchaseOrder.ToString()
+                    && purchaseOrders.TryGetValue(docRef.ReferenceId, out var purchaseOrder))
+                {
+                    result[docRef.DocumentId] = new SourceCreatorInfo
+                    {
+                        CreatedById = purchaseOrder.CreatedById,
+                        CreatedByName = null
+                    };
+                }
+            }
+
+            return result;
+        }
+
+        private static string? NormalizeReferenceType(string? referenceType)
+        {
+            if (string.IsNullOrWhiteSpace(referenceType))
+                return null;
+
+            var value = referenceType.Trim();
+
+            if (value.Equals("scrap_order", StringComparison.OrdinalIgnoreCase))
+                return "scrap_order";
+
+            if (value.Equals(StockDocumentReferenceType.SaleOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+                return StockDocumentReferenceType.SaleOrder.ToString();
+
+            if (value.Equals(StockDocumentReferenceType.TransferOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+                return StockDocumentReferenceType.TransferOrder.ToString();
+
+            if (value.Equals(StockDocumentReferenceType.InventoryAdjustment.ToString(), StringComparison.OrdinalIgnoreCase))
+                return StockDocumentReferenceType.InventoryAdjustment.ToString();
+
+            if (value.Equals(StockDocumentReferenceType.PurchaseOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+                return StockDocumentReferenceType.PurchaseOrder.ToString();
+
+            return value;
+        }
+
+        private sealed class SourceCreatorInfo
+        {
+            public int? CreatedById { get; init; }
+            public string? CreatedByName { get; init; }
         }
 
         public async Task<StockDocument> CreateStockDocument(CreateStockDocumentDto dto)
