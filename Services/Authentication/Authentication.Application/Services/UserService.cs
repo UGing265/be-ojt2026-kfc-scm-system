@@ -261,7 +261,7 @@ namespace Authentication.Application.Services
             var allowRole = new[]
             {
                 RegisterRole.Manager,
-                RegisterRole.Administrator
+                RegisterRole.Admin
             };
 
             if(!allowRole.Contains(managerRole))
@@ -293,7 +293,7 @@ namespace Authentication.Application.Services
                 throw new BadRequestException($"Role '{requestUserName}' không tồn tại.");
             }
 
-            var isAdmin = requestRole == RegisterRole.Administrator;
+            var isAdmin = requestRole == RegisterRole.Admin;
             var isManager = requestRole == RegisterRole.Manager;
 
             if (!isAdmin && !isManager)
