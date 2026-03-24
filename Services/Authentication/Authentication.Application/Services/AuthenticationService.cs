@@ -1,4 +1,4 @@
-﻿using Authentication.Application.DTOs.Login;
+using Authentication.Application.DTOs.Login;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Domain.Common.Constants;
@@ -46,8 +46,14 @@ namespace Authentication.Application.Services
                 throw new NotFoundException("Email hoặc tên đăng nhập không tồn tại trong hệ thống.");
             }
 
+            //check if account is locked
+            if (user.Status != "Active")
+            {
+                throw new UnauthorizedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
+            }
+
             //check if email is active
-            if (user.isActiveMail == false || user.Status != "Active")
+            if (user.isActiveMail == false)
             {
                 throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập. Kiểm tra hộp thư để nhận mã xác thực.");
             }
@@ -224,6 +230,11 @@ namespace Authentication.Application.Services
             {
                 throw new NotFoundException("Không tìm thấy email trong hệ thống.");
             }
+
+            if (user.Status != "Active")
+            {
+                throw new UnauthorizedException("Tài khoản của bạn đã bị khóa. Không thể yêu cầu cấp lại mật khẩu.");
+            }
             string otp = GenerateOtp();
             var utcNow = DateTime.UtcNow;
             var token = new PasswordResetToken
@@ -242,6 +253,9 @@ namespace Authentication.Application.Services
             var user = await _userrepository.GetUserByEmailAsync(email);
             if (user == null)
                 throw new NotFoundException("Không tìm thấy email trong hệ thống.");
+
+            if (user.Status != "Active")
+                throw new UnauthorizedException("Tài khoản của bạn đã bị khóa. Không thể thay đổi mật khẩu.");
 
             var token = await _otpRepository.GetValidTokenAsync(user.Id, otpCode);
             if (token == null)

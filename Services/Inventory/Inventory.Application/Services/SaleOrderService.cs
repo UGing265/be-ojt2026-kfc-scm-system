@@ -1,10 +1,11 @@
-using System;
 using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
+using StackExchange.Redis;
+using System;
 
 namespace Inventory.Application.Services
 {
@@ -27,10 +28,14 @@ namespace Inventory.Application.Services
         // ===== QUERY =====
 
         public async Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(
+            int? managerId,
+            int? userId,
             string? status, 
             string? orderNo, 
             string? locationName, 
-            string? createdBy, 
+            string? createdBy,
+            DateTime? fromDate, DateTime? toDate,
+            DateTime? fromPlannedDate, DateTime? toPlannedDate,
             int page, 
             int pageSize)
         {
@@ -39,6 +44,28 @@ namespace Inventory.Application.Services
 
             var all = await _unitOfWork.SaleOrder.GetAllAsync();
             var list = all;
+
+            int? effectiveManagerId = managerId;
+            if (!effectiveManagerId.HasValue && userId.HasValue)
+                effectiveManagerId = userId;
+
+            if (effectiveManagerId.HasValue)
+            {
+                var managerWarehouses = await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId.Value);
+                var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+
+                var saleOrderStockDocs = (await _unitOfWork.StockDocument.GetAllWithLocationsAsync())
+                    .Where(sd => sd.ReferenceType == "SaleOrder" && sd.ReferenceId.HasValue)
+                    .ToList();
+
+                var allowedOrderIds = saleOrderStockDocs
+                    .Where(sd => sd.FromLocation?.WarehouseId.HasValue == true
+                              && managerWarehouseIds.Contains(sd.FromLocation.WarehouseId.Value))
+                    .Select(sd => sd.ReferenceId!.Value)
+                    .ToHashSet();
+
+                list = list.Where(x => allowedOrderIds.Contains(x.Id));
+            }
 
             if (!string.IsNullOrWhiteSpace(status))
             {
@@ -73,6 +100,32 @@ namespace Inventory.Application.Services
             {
                 var term = createdBy.Trim();
                 list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (fromDate.HasValue)
+                list = list.Where(x => x.CreatedAt >= fromDate.Value.Date);
+            if (toDate.HasValue)
+            //list = list.Where(x => x.CreatedAt <= toDate);
+            {
+                // Chỉnh toDate lên cuối ngày để không sót đơn hàng trong ngày đó
+                var endOfToDate = toDate.Value.Date.AddDays(1).AddTicks(-1);
+                list = list.Where(x => x.CreatedAt <= endOfToDate);
+            }
+            if (fromPlannedDate.HasValue || toPlannedDate.HasValue)
+            {
+                var allStockDocs = await _unitOfWork.StockDocument.GetAllWithLocationsAsync();
+
+                var saleOrderIdsWithPlannedDate = allStockDocs
+                    .Where(sd => sd.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString())
+                    .Where(sd =>
+                        sd.StockTransactions.Any(tx =>
+                            (!fromPlannedDate.HasValue || tx.PlannedDate >= fromPlannedDate.Value) &&
+                            (!toPlannedDate.HasValue || tx.PlannedDate <= toPlannedDate.Value)
+                        )
+                    )
+                    .Select(sd => sd.ReferenceId ?? 0);
+
+                list = list.Where(x => saleOrderIdsWithPlannedDate.Contains(x.Id));
             }
 
             var filtered = list.ToList();
@@ -292,7 +345,7 @@ namespace Inventory.Application.Services
                 throw new BadRequestException("ToLocationId is required.");
             }
 
-            if (dto.CustomerId.HasValue && dto.ToLocationId.HasValue)
+            if (dto.CustomerId != dto.ToLocationId)
                 throw new BadRequestException("ToLocationId must match CustomerId.");
             
             order.Note = dto.Note;

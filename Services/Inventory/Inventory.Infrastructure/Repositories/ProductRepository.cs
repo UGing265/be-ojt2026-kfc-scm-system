@@ -78,4 +78,12 @@ public class ProductRepository : IProductRepository
             .CountAsync(p => p.Code.StartsWith(prefix));
         return count + 1;
     }
+    public async Task<List<string>> GetDistinctProductTypesAsync()
+    {
+        return await _context.Products
+                    .Where(p => p.IsActive == true && !string.IsNullOrWhiteSpace(p.ProductType))
+                    .Select(p => p.ProductType!)
+                    .Distinct()
+                    .ToListAsync();
+    }
 }

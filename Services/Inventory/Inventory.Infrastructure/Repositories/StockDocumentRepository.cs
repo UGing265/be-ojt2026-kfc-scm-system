@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
@@ -234,6 +234,27 @@ namespace Inventory.Infrastructure.Repositories
 
             return await _context.StockDocuments
                 .FirstOrDefaultAsync(doc => doc.ReferenceId == adjustmentId);
+        }
+
+        public async Task<IEnumerable<StockDocument>> GetDashboardTrendDataAsync(DateTime startDate, DateTime endDate)
+        {
+            return await _context.StockDocuments
+                .Include(x => x.FromLocation)
+                .Include(x => x.ToLocation)
+                .Where(t => t.CompletedAt != null && 
+                            t.CompletedAt >= startDate.Date && 
+                            t.CompletedAt <= endDate.Date.AddDays(1).AddTicks(-1) &&
+                            (t.Status == "Completed" || t.Status == "done" || t.Status == "Done"))
+                .ToListAsync();
+        }
+
+        public async Task<IEnumerable<StockDocument>> GetDashboardPendingDataAsync()
+        {
+            return await _context.StockDocuments
+                .Include(x => x.FromLocation)
+                .Include(x => x.ToLocation)
+                .Where(t => t.CompletedAt == null && t.Status != "Cancelled")
+                .ToListAsync();
         }
     }
 }
