@@ -45,9 +45,10 @@ public class ProductLotsController : ControllerBase
         [FromQuery] int? managerId = null,
         [FromQuery] int? locationId = null,
         [FromQuery] DateTime? expirationDateBefore = null,
-        [FromQuery] DateTime? expirationDateAfter = null)
+        [FromQuery] DateTime? expirationDateAfter = null,
+        [FromQuery] int? expiresWithinDays = null)
     {
-        var result = await _productLotService.SearchAsync(page, pageSize, keyword, productId, managerId, locationId, expirationDateBefore, expirationDateAfter);
+        var result = await _productLotService.SearchAsync(page, pageSize, keyword, productId, managerId, locationId, expirationDateBefore, expirationDateAfter, expiresWithinDays);
         return Ok(result);
     }
 

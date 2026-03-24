@@ -107,12 +107,12 @@ public class ProductLotService : IProductLotService
         return dto;
     }
 
-    public async Task<PagedResultDto<ProductLotDto>> SearchAsync(int page, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter)
+    public async Task<PagedResultDto<ProductLotDto>> SearchAsync(int page, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter, int? expiresWithinDays)
     {
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 100) pageSize = 10;
 
-        var (items, totalCount) = await _unitOfWork.ProductLot.SearchAsync(page, pageSize, keyword, productId, managerId, locationId, expirationDateBefore, expirationDateAfter);
+        var (items, totalCount) = await _unitOfWork.ProductLot.SearchAsync(page, pageSize, keyword, productId, managerId, locationId, expirationDateBefore, expirationDateAfter, expiresWithinDays);
 
         var itemList = items.ToList();
         var lotIds = itemList.Select(l => l.Id).ToList();

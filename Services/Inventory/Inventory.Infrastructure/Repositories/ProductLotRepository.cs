@@ -62,7 +62,7 @@ public class ProductLotRepository : IProductLotRepository
             .FirstOrDefaultAsync(pl => pl.Id == id);
     }
 
-    public async Task<(IEnumerable<ProductLot> Items, int TotalCount)> SearchAsync(int pageIndex, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter)
+    public async Task<(IEnumerable<ProductLot> Items, int TotalCount)> SearchAsync(int pageIndex, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter, int? expiresWithinDays)
     {
         var query = _context.ProductLots
             .Include(pl => pl.Product)
@@ -81,6 +81,13 @@ public class ProductLotRepository : IProductLotRepository
         if (managerId.HasValue && managerId.Value > 0)
         {
             query = query.Where(pl => pl.CurrentInventories.Any(ci => ci.Location != null && ci.Location.Warehouse != null && ci.Location.Warehouse.ManagerId == managerId.Value));
+        }
+
+        if (expiresWithinDays.HasValue && expiresWithinDays.Value > 0)
+        {
+            var targetDate = DateTime.UtcNow.AddDays(expiresWithinDays.Value);
+            var now = DateTime.UtcNow;
+            query = query.Where(pl => pl.ExpirationDate >= now && pl.ExpirationDate <= targetDate);
         }
 
         if (expirationDateBefore.HasValue)
