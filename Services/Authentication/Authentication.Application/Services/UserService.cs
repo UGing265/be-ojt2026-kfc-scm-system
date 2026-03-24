@@ -127,6 +127,7 @@ namespace Authentication.Application.Services
                 Phone = user.Phone,
                 Role = user.Role.Name,
                 Status = user.Status ?? "Unknown",
+                CreatedAt = user.CreatedAt,
                 isActiveEmail = user.isActiveMail,
                 ManagerId = user.ManagerId
             }).ToList();
