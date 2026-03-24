@@ -107,6 +107,47 @@ public class ProductLotService : IProductLotService
         return dto;
     }
 
+    public async Task<PagedResultDto<ProductLotDto>> SearchAsync(int page, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1 || pageSize > 100) pageSize = 10;
+
+        var (items, totalCount) = await _unitOfWork.ProductLot.SearchAsync(page, pageSize, keyword, productId, managerId, locationId, expirationDateBefore, expirationDateAfter);
+
+        var itemList = items.ToList();
+        var lotIds = itemList.Select(l => l.Id).ToList();
+        var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
+
+        var data = itemList.Select(lot => 
+        {
+            var dto = MapToDto(lot);
+            var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
+            if (lotInventories.Count > 0)
+            {
+                dto.Locations = lotInventories.Select(i => new LotLocationDto
+                {
+                    LocationId = i.Location!.Id,
+                    LocationName = i.Location!.Name,
+                    Quantity = i.Quantity ?? 0
+                }).ToList();
+            }
+            return dto;
+        }).ToList();
+
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResultDto<ProductLotDto>
+        {
+            Items = data,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = totalCount,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalCount > 0
+        };
+    }
+
     public async Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId)
     {
         if (productId <= 0) throw new ArgumentException("Invalid product id");
@@ -212,6 +253,8 @@ public class ProductLotService : IProductLotService
         {
             Id = pl.Id,
             ProductId = pl.ProductId,
+            ProductName = pl.Product?.Name,
+            ProductCode = pl.Product?.Code,
             LotNumber = pl.LotNumber,
             ExpirationDate = pl.ExpirationDate
         };

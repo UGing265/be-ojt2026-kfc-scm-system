@@ -16,6 +16,8 @@ public interface IProductLotService
 
     Task<ProductLotDto?> GetByIdAsync(int id);
 
+    Task<PagedResultDto<ProductLotDto>> SearchAsync(int page, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter);
+
     Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId);
 
     Task<ProductLot> CreateProductLot(ProductLot productLot);
