@@ -58,7 +58,7 @@ namespace Authentication.Application.Services
         }
 
 
-        public async Task SendOtpMailAsync(string toEmail, string otp, string systemUrl)
+        public async Task SendOtpMailAsync(string toEmail, string otp)
         {
             if (string.IsNullOrWhiteSpace(toEmail))
                 throw new ArgumentException("Recipient email cannot be empty.", nameof(toEmail));
@@ -66,39 +66,31 @@ namespace Authentication.Application.Services
             if (string.IsNullOrWhiteSpace(otp))
                 throw new ArgumentException("OTP cannot be empty.", nameof(otp));
 
-            if (string.IsNullOrWhiteSpace(systemUrl))
-                throw new ArgumentException("System URL cannot be empty.", nameof(systemUrl));
-
             var template = await _unitOfWork.EmailRepository.GetForgotPasswordTemplate(
                 email: toEmail,
                 to: toEmail,
-                otp: otp,
-                systemUrl: systemUrl
+                otp: otp
             ) ?? throw new InvalidOperationException("Forgot password email template not found.");
 
             var message = CreateMessage(toEmail, "Reset Your Password - KFC System Management", template);
             await SendEmailAsync(message);
         }
 
-        public async Task SendPasswordChangedMailAsync(string toEmail, string loginUrl)
+        public async Task SendPasswordChangedMailAsync(string toEmail)
         {
             if (string.IsNullOrWhiteSpace(toEmail))
                 throw new ArgumentException("Recipient email cannot be empty.", nameof(toEmail));
 
-            if (string.IsNullOrWhiteSpace(loginUrl))
-                throw new ArgumentException("Login URL cannot be empty.", nameof(loginUrl));
-
             var template = await _unitOfWork.EmailRepository.GetPasswordChangedTemplate(
                 email: toEmail,
-                to: toEmail,
-                loginUrl: loginUrl
+                to: toEmail
             ) ?? throw new InvalidOperationException("Password changed email template not found.");
 
             var message = CreateMessage(toEmail, "Your Password Has Been Changed", template);
             await SendEmailAsync(message);
         }
 
-        public async Task SendEmailVerificationMailAsync(string toEmail, string otp, string systemUrl)
+        public async Task SendEmailVerificationMailAsync(string toEmail, string otp)
         {
             if (string.IsNullOrWhiteSpace(toEmail))
                 throw new ArgumentException("Recipient email cannot be empty.", nameof(toEmail));
@@ -106,14 +98,11 @@ namespace Authentication.Application.Services
             if (string.IsNullOrWhiteSpace(otp))
                 throw new ArgumentException("Verification code cannot be empty.", nameof(otp));
 
-            if (string.IsNullOrWhiteSpace(systemUrl))
-                throw new ArgumentException("System URL cannot be empty.", nameof(systemUrl));
 
             var template = await _unitOfWork.EmailRepository.GetEmailVerificationTemplate(
                 email: toEmail,
                 to: toEmail,
-                otp: otp,
-                systemUrl: systemUrl
+                otp: otp
                 ) ?? throw new InvalidOperationException("Email verification template not found.");
 
             var message = CreateMessage(toEmail, "Verify Your Email - KFC System Management", template);

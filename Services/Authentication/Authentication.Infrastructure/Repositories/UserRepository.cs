@@ -65,7 +65,7 @@ namespace Authentication.Infrastructure.Repositories
         {
             return await _context.Users
                 .Where(u => u.Id == id)
-                .Include(u => u.Role)   //check coi inclue la giup lay role name ko
+                .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
         //create user
@@ -104,8 +104,7 @@ namespace Authentication.Infrastructure.Repositories
         public async Task<User?> GetUserByUsernameAsync(string username)
         {
             return await _context.Users
-                .Where(u => u.Username == username)
-                .Include(u => u.Role)
+                .Where(u => u.Username == username && u.Status == "Active")
                 .FirstOrDefaultAsync();
         }
 
@@ -121,7 +120,6 @@ namespace Authentication.Infrastructure.Repositories
         {
             return await _context.Users
                 .Where(u => u.Email == email)
-                .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
 
@@ -129,7 +127,6 @@ namespace Authentication.Infrastructure.Repositories
         {
             return await _context.Users
                 .Where(u => u.Username == username)
-                .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
 
@@ -148,10 +145,6 @@ namespace Authentication.Infrastructure.Repositories
                 .ToListAsync();
         }
     
-        public async Task<User?> GetByIdAsync(int id)
-        {
-            return await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
-        }
         
     }
 }

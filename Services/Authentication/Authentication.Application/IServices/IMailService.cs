@@ -8,8 +8,8 @@ namespace Authentication.Application.IServices
 {
     public interface IMailService
     {
-        Task SendOtpMailAsync(string toEmail, string otp, string systemUrl);
-        Task SendPasswordChangedMailAsync(string toEmail, string loginUrl);
-        Task SendEmailVerificationMailAsync(string toEmail, string otp, string systemUrl);
+        Task SendOtpMailAsync(string toEmail, string otp);
+        Task SendPasswordChangedMailAsync(string toEmail);
+        Task SendEmailVerificationMailAsync(string toEmail, string otp);
     }
 }

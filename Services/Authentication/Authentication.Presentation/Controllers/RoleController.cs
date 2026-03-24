@@ -1,14 +1,10 @@
 using Authentication.Application.DTOs.Roles;
 using Authentication.Application.IServices;
-using Authentication.Domain.Entities;
-using Authentication.Domain.Exceptions;
-using BuildingBlocks.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Authentication.Application.DTOs.Common;
 using Swashbuckle.AspNetCore.Annotations;
 using Authentication.Application.Validations.Roles;
-using System.ComponentModel.DataAnnotations;
 
 namespace Authentication.Presentation.Controllers
 {

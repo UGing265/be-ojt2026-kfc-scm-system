@@ -154,8 +154,7 @@ namespace Authentication.Application.Services
             await _userrepository.UpdateUserAsync(user);
             await _unitOfWork.SaveChangesAsync();
 
-            string loginUrl = "http://localhost:5001/login";
-            await _mailService.SendPasswordChangedMailAsync(request.Email, loginUrl);
+            await _mailService.SendPasswordChangedMailAsync(request.Email);
         }
 
 
@@ -220,8 +219,7 @@ namespace Authentication.Application.Services
             await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
             await _unitOfWork.SaveChangesAsync();
 
-            string systemUrl = "http://localhost:5001/verify-email"; //change later
-            await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);
+            await _mailService.SendEmailVerificationMailAsync(email, otp);
         }
 
         //send otp reset password
@@ -248,9 +246,7 @@ namespace Authentication.Application.Services
             };
             await _otpRepository.CreateOtpAsync(token);
 
-            // Send OTP via email
-            string systemUrl = "http://localhost:3000/verify?email=fukafala%40denipl.net"; // Replace with your actual system URL
-            await _mailService.SendOtpMailAsync(request.Email, otp, systemUrl);
+            await _mailService.SendOtpMailAsync(request.Email, otp);
         }
         private async Task<User> ValidateOtpAndGetUserAsync(string email, string otpCode)
         {
