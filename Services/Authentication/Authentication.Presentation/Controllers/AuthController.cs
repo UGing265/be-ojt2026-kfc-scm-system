@@ -150,6 +150,10 @@ public class AuthController : ControllerBase
         {
             return NotFound(new ErrorResponse { Message = ex.Message });
         }
+        catch (UnauthorizedException ex)
+        {
+            return Unauthorized(new ErrorResponse { Message = ex.Message });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during forgot password attempt for {Email}", request.Email);
@@ -180,6 +184,10 @@ public class AuthController : ControllerBase
         catch (NotFoundException ex)
         {
             return NotFound(new ErrorResponse { Message = ex.Message });
+        }
+        catch (UnauthorizedException ex)
+        {
+            return Unauthorized(new ErrorResponse { Message = ex.Message });
         }
         catch (Exception ex)
         {

@@ -17,7 +17,7 @@ namespace Authentication.Infrastructure.Repositories
         }
 
         //get all users include status inactive with pagination
-        public async Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null)
+        public async Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null, bool? isUnassignedManager = null)
         {
             var query = _context.Users.Include(u => u.Role).AsQueryable();
             
@@ -34,6 +34,11 @@ namespace Authentication.Infrastructure.Repositories
             if (roleId.HasValue)
             {
                 query = query.Where(u => u.RoleId == roleId.Value);
+            }
+
+            if (isUnassignedManager == true)
+            {
+                query = query.Where(u => u.ManagerId == null);
             }
 
             if (!string.IsNullOrWhiteSpace(search))
