@@ -1,9 +1,7 @@
 using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
-using Authentication.Application.Services;
 using Authentication.Application.Validations.User;
-using Authentication.Domain.Exceptions;
 using BuildingBlocks.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -56,7 +54,8 @@ namespace Authentication.Presentation.Controllers
                 var user = await _userservice.GetUserByIdAsync(id);
                 return Ok(user);
             }
-            catch (UserNotFoundException ex)
+            catch (NotFoundException ex)
+
             {
                 return NotFound(new ErrorResponse { Message = ex.Message });
             }
@@ -83,11 +82,7 @@ namespace Authentication.Presentation.Controllers
                 var result = await _userservice.CreateUserAsync(request);
                 return CreatedAtAction(nameof(GetUserById), new { id = result.Id }, result);
             }
-            catch (EmailAlreadyExistsException ex)
-            {
-                return Conflict(new ErrorResponse { Message = ex.Message });
-            }
-            catch (UsernameAlreadyExistsException ex)
+            catch (ArgumentException ex)
             {
                 return Conflict(new ErrorResponse { Message = ex.Message });
             }
@@ -120,7 +115,7 @@ namespace Authentication.Presentation.Controllers
 
                 return Ok(result);
             }
-            catch (UserNotFoundException ex)
+            catch (NotFoundException ex)
             {
                 return NotFound(new ErrorResponse { Message = ex.Message });
             }

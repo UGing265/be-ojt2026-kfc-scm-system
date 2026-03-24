@@ -19,7 +19,7 @@ namespace Authentication.Infrastructure.Repositories
             return await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
         }
 
-        public async Task<string?> GetForgotPasswordTemplate(string email, string to, string otp, string systemUrl)
+        public async Task<string?> GetForgotPasswordTemplate(string email, string to, string otp)
         {
             var user = await GetUserByEmailAsync(email);
             if (user == null) { throw new Exception("User not found"); }
@@ -27,24 +27,22 @@ namespace Authentication.Infrastructure.Repositories
             return ForgotPasswordTemplate.Build(
                 userName: user.Username,
                 to: to,
-                otp: otp,
-                systemUrl: systemUrl
+                otp: otp
             );
         }
 
-        public async Task<string?> GetPasswordChangedTemplate(string email, string to, string loginUrl)
+        public async Task<string?> GetPasswordChangedTemplate(string email, string to)
         {
             var user = await GetUserByEmailAsync(email);
             if (user == null) throw new Exception("User not found");
 
             return PasswordChangedTemplate.Build(
                 user.Username,
-                to,
-                loginUrl: loginUrl
+                to
             );
         }
 
-        public async Task<string?> GetEmailVerificationTemplate(string email, string to, string otp, string systemUrl)
+        public async Task<string?> GetEmailVerificationTemplate(string email, string to, string otp)
         {
             var user = await GetUserByEmailAsync(email);
             if (user == null) { throw new Exception("User not found"); }
@@ -52,8 +50,7 @@ namespace Authentication.Infrastructure.Repositories
             return EmailVerificationTemplate.Build(
                 userName: user.Username,
                 to: to,
-                otp: otp,
-                systemUrl: systemUrl
+                otp: otp
                 );
         }
     }

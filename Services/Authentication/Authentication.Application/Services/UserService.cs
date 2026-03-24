@@ -4,7 +4,6 @@ using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
-using Authentication.Domain.Exceptions;
 using BuildingBlocks.Exceptions;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
@@ -16,7 +15,6 @@ namespace Authentication.Application.Services
         private readonly IUserRepository _userrepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly ILogger<UserService> _logger;
         private readonly IMailService _mailService;
         public UserService(
             IUserRepository userRepository,
@@ -28,7 +26,6 @@ namespace Authentication.Application.Services
             _userrepository = userRepository;
             _passwordHasher = passwordHasher;
             _unitOfWork = unitOfWork;
-            _logger = logger;
             _mailService = mailService;
         }
 
@@ -39,14 +36,14 @@ namespace Authentication.Application.Services
             var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
             if (existingEmail != null)
             {
-                throw new EmailAlreadyExistsException("Email đã tồn tại trong hệ thống");
+                throw new ArgumentException("Email hoặc Username đã tồn tại trong hệ thống");
             }
 
             // Check if username already exists
             var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
             if (existingUsername != null)
             {
-                throw new UsernameAlreadyExistsException("Username đã tồn tại trong hệ thống");
+                throw new ArgumentException("Email hoặc Username đã tồn tại trong hệ thống");
             }
 
             var user = new User
@@ -88,7 +85,7 @@ namespace Authentication.Application.Services
             var user = await _userrepository.GetUserByIdAsync(id);
             if (user == null)
             {
-                throw new UserNotFoundException("Không tìm thấy người dùng");
+                throw new NotFoundException("Không tìm thấy người dùng");
             }
 
             //update user properties
@@ -152,7 +149,7 @@ namespace Authentication.Application.Services
 
             if (user == null)
             {
-                throw new UserNotFoundException("Không tìm thấy người dùng");
+                throw new NotFoundException("Không tìm thấy người dùng");
             }
 
             return new GetUserByIdResponse
@@ -338,8 +335,7 @@ namespace Authentication.Application.Services
             await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
             await _unitOfWork.SaveChangesAsync();
 
-            string systemUrl = "http://localhost:3000/verify?email=fukafala%40denipl.net";
-            await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);
+            await _mailService.SendEmailVerificationMailAsync(email, otp);
         }
         private string GenerateOtp()
         {

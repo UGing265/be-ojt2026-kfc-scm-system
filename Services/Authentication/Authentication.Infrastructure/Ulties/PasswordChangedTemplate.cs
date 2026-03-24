@@ -8,7 +8,7 @@ namespace Authentication.Infrastructure.Ulties
 {
     public static class PasswordChangedTemplate
     {
-        public static string Build(string userName, string to, string loginUrl)
+        public static string Build(string userName, string to)
         {
             return $@"
             <!DOCTYPE html>
@@ -23,9 +23,6 @@ namespace Authentication.Infrastructure.Ulties
                     <p>Hi <strong>{to}</strong>,</p>
                     <p>This is a confirmation that your password has been successfully updated.</p>
                     <p>If this wasn’t you, please contact our support team immediately.</p>
-                    <a href='{loginUrl}' 
-                       style='display:inline-block; background:#28a745; color:#fff; text-decoration:none; 
-                              padding:10px 20px; border-radius:5px; margin-top:10px;'>Login Now</a>
                     <p style='margin-top:20px; font-size:12px; color:#888;'>© {DateTime.Now.Year}</p>
                 </div>
             </body>
