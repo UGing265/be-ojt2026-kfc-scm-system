@@ -111,6 +111,7 @@ namespace Inventory.Application.Services
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
                     SupplierId = supplier.Id,
+                    CreatedById = userId,
                     Status = PurchaseOrderStatus.Draft.ToString(),
                     CreatedAt = DateTime.UtcNow,
                     ConfirmedAt = null,
@@ -296,6 +297,7 @@ namespace Inventory.Application.Services
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
                     SupplierId = supplier.Id,
+                    CreatedById = userId,
                     Status = PurchaseOrderStatus.Confirmed.ToString(),
                     ToLocationId = input.ToLocationId,
                     CreatedAt = DateTime.UtcNow,
@@ -656,6 +658,7 @@ namespace Inventory.Application.Services
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
                     SupplierId = input.SupplierId,
+                    CreatedById = userId,
                     Status = PurchaseOrderStatus.Confirmed.ToString(),
                     ToLocationId = input.ToLocationId,
                     CreatedAt = DateTime.UtcNow,
