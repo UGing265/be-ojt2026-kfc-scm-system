@@ -1,7 +1,6 @@
 using Authentication.Application.DTOs.Login;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
-using Authentication.Domain.Exceptions;
 using BuildingBlocks.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
