@@ -7,6 +7,7 @@ namespace Inventory.Application.IServices
     {
         Task<List<ParentCategoryGroupDto>> GetProductCountByParentCategoryAsync();
         Task<DashboardTrendResponseDto> GetInventoryTrendAsync(DateTime startDate, DateTime endDate, IEnumerable<int>? warehouseIds = null);
-        Task<List<WarehouseInventoryDto>> GetWarehouseInventoryAsync();
+        Task<List<WarehouseInventoryDto>> GetWarehouseInventoryAsync(int? warehouseId = null);
+        Task<List<WarehouseInventoryDto>> GetManagerWarehouseInventoryAsync(int warehouseId);
     }
 }

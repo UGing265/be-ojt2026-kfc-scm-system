@@ -337,7 +337,7 @@ namespace Authentication.Application.Services
             await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
             await _unitOfWork.SaveChangesAsync();
 
-            string systemUrl = "http://localhost:5001/verify-email";
+            string systemUrl = "http://localhost:3000/verify?email=fukafala%40denipl.net";
             await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);
         }
         private string GenerateOtp()

@@ -238,7 +238,7 @@ namespace Authentication.Application.Services
             await _otpRepository.CreateOtpAsync(token);
 
             // Send OTP via email
-            string systemUrl = "http://localhost:5001/reset-password"; // Replace with your actual system URL
+            string systemUrl = "http://localhost:3000/verify?email=fukafala%40denipl.net"; // Replace with your actual system URL
             await _mailService.SendOtpMailAsync(request.Email, otp, systemUrl);
         }
         private async Task<User> ValidateOtpAndGetUserAsync(string email, string otpCode)
