@@ -4,7 +4,7 @@ namespace Authentication.Infrastructure.Ulties;
 
 public static class ForgotPasswordTemplate
 {
-    public static string Build(string userName, string to, string otp, string systemUrl)
+    public static string Build(string userName, string to, string otp)
     {
         return $@"
             <!DOCTYPE html>
@@ -22,9 +22,6 @@ public static class ForgotPasswordTemplate
                     <h1 style='letter-spacing:5px; background:#f1f1f1; padding:10px; display:inline-block;'>{otp}</h1>
                     <p>This code will expire in 5 minutes.</p>
                     <p>If you didn't request this, please ignore this email.</p>
-                    <a href='{systemUrl}' 
-                       style='display:inline-block; background:#0066cc; color:#fff; text-decoration:none; 
-                              padding:10px 20px; border-radius:5px; margin-top:10px;'>Go to Reset Page</a>
                     <p style='margin-top:20px; font-size:12px; color:#888;'>© {DateTime.Now.Year}</p>
                 </div>
             </body>
