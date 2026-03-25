@@ -21,7 +21,7 @@ namespace Inventory.Application.Services
             _unitOfWork = unitOfWork;
         }
 
-        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(int managerId, string? status, string? documentType, int page = 1, int pageSize = 5)
+        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(int managerId, string? status, string? documentType, string? search, int? warehouseId, int? locationId, int page = 1, int pageSize = 5)
         {
             if (page <= 0)
                 throw new BadRequestException("page must be greater than 0.");
@@ -29,11 +29,15 @@ namespace Inventory.Application.Services
             if (pageSize <= 0)
                 throw new BadRequestException("pageSize must be greater than 0.");
 
-            var locationIds = await GetManagerLocationIdsAsync(managerId);
+            if (warehouseId.HasValue && warehouseId <= 0)
+                throw new BadRequestException("warehouseId must be greater than 0.");
+
+            if (locationId.HasValue && locationId <= 0)
+                throw new BadRequestException("locationId must be greater than 0.");
+
             var normalizedDocumentType = NormalizeDocumentType(documentType);
             var selectedStatuses = ParseStatuses(status);
-
-            var docs = await _unitOfWork.StockDocument.GetByLocationIdsAsync(locationIds, status: null, documentType: normalizedDocumentType);
+            IEnumerable<StockDocument> docs = await GetFilteredDocsAsync(managerId, normalizedDocumentType, search, warehouseId, locationId);
 
             if (selectedStatuses.Any())
             {
@@ -83,22 +87,37 @@ namespace Inventory.Application.Services
             return MapDetail(doc, creatorMap.GetValueOrDefault(doc.Id));
         }
 
-        public async Task<StockDocumentStatusCountDto> GetStatusCountAsync(int managerId, string? documentType)
+        public async Task<StockDocumentStatusCountDto> GetStatusCountAsync(int managerId, string? documentType, string? search = null, int? warehouseId = null, int? locationId = null)
         {
-            var locationIds = await GetManagerLocationIdsAsync(managerId);
             var normalizedDocumentType = NormalizeDocumentType(documentType);
+
+            var docs = await GetFilteredDocsAsync(managerId, normalizedDocumentType, search, warehouseId, locationId);
 
             return new StockDocumentStatusCountDto
             {
-                Pending = await _unitOfWork.StockDocument.CountByStatusAndLocationIdsAsync(Pending, locationIds, normalizedDocumentType),
-                Done = await _unitOfWork.StockDocument.CountByStatusAndLocationIdsAsync(Done, locationIds, normalizedDocumentType),
-                Cancelled = await _unitOfWork.StockDocument.CountByStatusAndLocationIdsAsync(Cancelled, locationIds, normalizedDocumentType)
+                Pending = docs.Count(x => !string.IsNullOrWhiteSpace(x.Status) && x.Status!.Trim().Equals(Pending, StringComparison.OrdinalIgnoreCase)),
+                Done = docs.Count(x => !string.IsNullOrWhiteSpace(x.Status) && x.Status!.Trim().Equals(Done, StringComparison.OrdinalIgnoreCase)),
+                Cancelled = docs.Count(x => !string.IsNullOrWhiteSpace(x.Status) && x.Status!.Trim().Equals(Cancelled, StringComparison.OrdinalIgnoreCase))
             };
         }
 
         // ===== PRIVATE HELPERS =====
 
-        private async Task<List<int>> GetManagerLocationIdsAsync(int managerId)
+        private async Task<List<StockDocument>> GetFilteredDocsAsync(int managerId, string? normalizedDocumentType, string? search, int? warehouseId, int? locationId)
+        {
+            var locationIds = await GetManagerLocationIdsAsync(managerId, warehouseId, locationId);
+            var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+
+            var docs = await _unitOfWork.StockDocument.GetByLocationIdsAsync(
+                locationIds,
+                status: null,
+                documentType: normalizedDocumentType,
+                search: normalizedSearch);
+
+            return docs.ToList();
+        }
+
+        private async Task<List<int>> GetManagerLocationIdsAsync(int managerId, int? warehouseId = null, int? locationId = null)
         {
             if (managerId <= 0)
                 throw new BadRequestException("ManagerId is required from context.");
@@ -107,13 +126,32 @@ namespace Inventory.Application.Services
             if (!warehouses.Any())
                 throw new BadRequestException("No warehouses found for this manager.");
 
+            if (warehouseId.HasValue)
+            {
+                warehouses = warehouses.Where(w => w.Id == warehouseId.Value).ToList();
+                if (!warehouses.Any())
+                    throw new ForbiddenException("You do not have permission to access this warehouse.");
+            }
+
             var warehouseIds = warehouses.Select(w => w.Id).ToHashSet();
 
             var allLocations = await _unitOfWork.Location.GetAllAsync();
-            return allLocations
-                .Where(l => l.WarehouseId.HasValue && warehouseIds.Contains(l.WarehouseId.Value))
+            var managerLocations = allLocations
+                .Where(l => l.WarehouseId.HasValue && warehouseIds.Contains(l.WarehouseId.Value));
+
+            if (locationId.HasValue)
+            {
+                managerLocations = managerLocations.Where(l => l.Id == locationId.Value);
+            }
+
+            var locationIds = managerLocations
                 .Select(l => l.Id)
                 .ToList();
+
+            if (locationId.HasValue && !locationIds.Any())
+                throw new ForbiddenException("You do not have permission to access this location.");
+
+            return locationIds;
         }
 
         private static HashSet<string> ParseStatuses(string? status)
