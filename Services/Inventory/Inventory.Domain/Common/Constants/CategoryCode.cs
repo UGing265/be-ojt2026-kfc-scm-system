@@ -4,15 +4,15 @@ public static class CategoryCode
 {
     private static readonly Dictionary<string, string> NameToCode = new(StringComparer.OrdinalIgnoreCase)
     {
-        { "Thịt & Gia cầm", "MEA" },
-        { "Hải sản", "SEA" },
-        { "Rau củ quả", "VEG" },
-        { "Gia vị & Sốt", "SPI" },
-        { "Đồ uống", "BEV" },
+        { "Thịt & Gia Cầm", "MEA" },
+        { "Hải Sản", "SEA" },
+        { "Rau Củ Quả", "VEG" },
+        { "Gia Vị & Sốt", "SPI" },
+        { "Đồ Uống", "BEV" },
         { "Bánh & Đồ ngọt", "BAK" },
-        { "Vật tư vệ sinh", "CLN" },
-        { "Đồ dùng một lần", "DIS" },
-        { "Công cụ dụng cụ", "EQU" }
+        { "Vật Tư Vệ Sinh", "CLN" },
+        { "Đồ Dùng Một Lần", "DIS" },
+        { "Công Cụ Dụng Cụ", "EQU" }
     };
 
     public static string? GetCode(string? categoryName)
