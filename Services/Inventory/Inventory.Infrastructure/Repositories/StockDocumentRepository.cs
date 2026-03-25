@@ -105,7 +105,7 @@ namespace Inventory.Infrastructure.Repositories
             return await query.CountAsync();
         }
 
-        public async Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null)
+        public async Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null, string? search = null)
         {
             var locationIdSet = locationIds.ToHashSet();
 
@@ -120,6 +120,19 @@ namespace Inventory.Infrastructure.Repositories
 
             if (!string.IsNullOrWhiteSpace(documentType))
                 query = query.Where(x => x.DocumentType == documentType);
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var keyword = search.Trim().ToLower();
+                query = query.Where(x =>
+                    (x.DocumentNo != null && x.DocumentNo.ToLower().Contains(keyword)) ||
+                    (x.DocumentType != null && x.DocumentType.ToLower().Contains(keyword)) ||
+                    (x.Status != null && x.Status.ToLower().Contains(keyword)) ||
+                    (x.ReferenceType != null && x.ReferenceType.ToLower().Contains(keyword)) ||
+                    (x.FromLocation != null && x.FromLocation.Name != null && x.FromLocation.Name.ToLower().Contains(keyword)) ||
+                    (x.ToLocation != null && x.ToLocation.Name != null && x.ToLocation.Name.ToLower().Contains(keyword))
+                );
+            }
 
             return await query
                 .OrderByDescending(x => x.CreatedAt)
