@@ -26,4 +26,6 @@ public interface IProductLotRepository
     Task<bool> IsLotReferencedAsync(int lotId);
 
     Task<IEnumerable<ProductLot>> GetLotsByLocationIdAsync(int locationId);
+
+    Task<IEnumerable<ProductLot>> GetLotsByLocationAndProductAsync(int locationId, int productId);
 }
