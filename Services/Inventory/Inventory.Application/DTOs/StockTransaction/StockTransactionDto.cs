@@ -19,6 +19,8 @@ public class StockTransactionDto
     public string? LotName { get; set; }
     public string? TransactionType { get; set; }
     public string? Status { get; set; }
+    public int? CreatedById { get; set; }
+    public string? CreatedByName { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
     public DateTime? PlannedDate { get; set; }

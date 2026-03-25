@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.InventoryAdjustment;
 using Inventory.Application.IServices;
 using Inventory.Application.Services;
@@ -317,6 +317,7 @@ namespace Inventory.Application.Services
                     TranId = latestTran?.Id ?? 0,
                     PlanDate = latestTran?.PlannedDate,
                     SystemQty = inv.Quantity ?? 0,
+                    ReservedQty = inv.ReservedQuantity ?? 0,
                     CountQty = adjItem?.CountedQty,
                     DifferenceQty = adjItem?.DifferenceQty,
                     Status = latestTran?.Status, 
