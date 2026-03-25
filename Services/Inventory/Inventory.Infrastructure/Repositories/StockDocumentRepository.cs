@@ -64,6 +64,8 @@ namespace Inventory.Infrastructure.Repositories
                     .ThenInclude(t => t.FromLocation)
                 .Include(x => x.StockTransactions)
                     .ThenInclude(t => t.ToLocation)
+                .Include(x => x.StockTransactions)
+                    .ThenInclude(t => t.Lot)
                 .FirstOrDefaultAsync(x => x.Id == id);
         }
 

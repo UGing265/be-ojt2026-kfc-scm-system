@@ -246,6 +246,7 @@ namespace Inventory.Application.Services
                         ToLocationId = i.ToLocationId,
                         ToLocationName = i.ToLocation?.Name,
                         LotId = i.LotId,
+                        LotNumber = i.Lot?.LotNumber,
                         PlannedQty = i.PlannedQty,
                         ReservedQty = i.ReservedQty,
                         ActualQty = i.ActualQty,
