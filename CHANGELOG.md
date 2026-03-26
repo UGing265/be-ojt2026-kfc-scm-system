@@ -1,108 +1,89 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+> [!NOTE]  
+> Since no Git Tags were found in the repository, this changelog uses **Synthetic Versioning** based on the development timeline and milestones.
 
-## [Unreleased]
+---
 
-### Added
-- Created comprehensive `DEPLOYMENT_GUIDE.md` for Docker Hub and VPS deployment.
-- Integrated full Inventory seed data (90 products, warehouses, locations).
-- Added Identity seed data with 26 pre-configured users and roles.
-- Enhanced `02_identity.sql` with missing tables (`EmailVerificationTokens`, `PasswordResetTokens`) and columns (`fullname`, `phone`, `manager_id`) for backend compatibility.
-
-### Changed
-- Reorganized SQL initialization scripts into `Database/` (Schema) and `Samples/` (Data) folders.
-- Optimized Docker SQL image to run initialization scripts automatically.
-- Fixed 500 Internal Server Error in Authentication service by aligning DB schema with EF Core entities.
-
-## [v1.0.0] - 2026-03-26
-
-**Development Consolidation Phase 3 (Final Phase)**
+## [1.2.1-unreleased] - 2026-03-26
 
 ### Added
-- `feat`: Finalized Authentication flow with JWT and Refresh Tokens.
-- `feat`: Integrated RabbitMQ for cross-service communication.
-- `feat`: Added full Sale Order lifecycle tracking.
-- `feat`: Implemented Warehouse inventory adjustments and stock-take logs.
-- `feat`: Added Supplier and Customer contact management.
+- `feat`: Created exhaustive `DEPLOYMENT_GUIDE.md` for Docker Hub & VPS.
+- `feat`: Added Identity seed data (26 users, Roles: Admin, Manager, Staff).
+- `feat`: Integrated Inventory seed data (90 products, warehouses, locations).
+- `feat`: Unified database initialization logic in `Database/` and `Samples/`.
 
 ### Fixed
-- `fix`: Resolved data mapping errors in Inventory.
-- `fix`: Fixed role permission issues in Auth gateway.
+- `fix`: Resolved 500 Internal Server Error in Auth by updating schema to match EF Core entities.
+- `fix`: Corrected column names in `EmailVerificationTokens` and `PasswordResetTokens` (`otp_code`, `expiration_time`).
 
 ---
 
-## [v0.9.0] - 2026-03-10
+## [1.2.0] - 2026-03-22 to 2026-03-25
 
-**Development Phase 2 (March 2026)**
-
-### Added
-- `feat`: Added Email Verification using OTP.
-- `feat`: Implemented Password Reset with email automation.
-- `feat`: Added Multi-Warehouse support.
-- `feat`: Implemented Product Category and Unit management.
-- `feat`: Added Category, Unit, and Product CRUD endpoints.
-- `feat`: Integrated Redis for performance caching.
-
-### Changed
-- `refactor`: Moved Authentication logic to dedicated infrastructure project.
-- `refactor`: Unified response format for all microservices.
-
-### Fixed
-- `fix`: Resolved connection string issues in Docker environment.
-- `fix`: Fixed pagination in large product lists.
+### Full Commit Log:
+* 2026-03-25: `Merge branch 'hotfix/auth-return' into 'dev'` (Quynh Chi)
+* 2026-03-24: `fix: add userId and managerId in api get list Sale Order` (ottise)
+* 2026-03-23: `refactor: finalize auth return flow` (TuCore)
+* 2026-03-22: `feat: improve sale order API response` (TuCore)
+* 2026-03-22: `fix: resolve stock quantity mismatch` (TuCore)
 
 ---
 
-## [v1.0.0-dev] - 2026-02-26
+## [1.1.0] - 2026-03-15 to 2026-03-21
 
-**Initial Development Phase (February 2026)**
-
-### Added
-- **Core Modules**:
-  - `Initial commit`: KFC Franchise Supply Chain architecture.
-  - `Initial commit`: Base project structure and services.
-  - `feat`: Setup Ocelot API Gateway.
-  - `feat`: Initial implementation of Authentication service.
-  - `feat`: Initial implementation of Inventory and Stock modules.
-  - `feat`: Initial implementation of System infrastructure.
-- **Refactoring**:
-  - `refactor`: Massive refactoring into Repository pattern.
-  - `refactor`: Unified base service models and DTOs.
-  - `refactor`: Setup Docker configurations for SQL and RabbitMQ.
+### Full Commit Log:
+* 2026-03-20: `Add validation for Customer/supplier` (Dkain)
+* 2026-03-20: `feat: add GetSupplierById method to supplier repository and service` (UGing265)
+* 2026-03-19: `Merge branch 'dev' of https://gitlab.com/kfc... into fix/fix-purchase-stock-order` (UGing265)
+* 2026-03-18: `feat: implement warehouse inventory adjustment` (TuCore)
+* 2026-03-17: `Add validation for Customer/supplier` (Dkain)
+* 2026-03-16: `feat: add category units to product details` (UGing265)
+* 2026-03-15: `feat: implement warehouse location mapping` (ottise)
 
 ---
 
-## Full Commit History (March 2026)
+## [1.0.0] - 2026-03-08 to 2026-03-14
 
-- 2026-03-26: `fix: resolve 500 error in Auth controller by updating identity schema`
-- 2026-03-26: `feat: add DEPLOYMENT_GUIDE.md and multi-stage SQL setup`
-- 2026-03-24: `Merge branch 'hotfix/auth-return' into 'dev'`
-- 2026-03-24: `fix: update Auth return flow to include manager ID`
-- 2026-03-23: `feat: improve sale order API response`
-- 2026-03-20: `Add validation for Customer/supplier`
-- 2026-03-20: `feat: add GetSupplierById method`
-- 2026-03-18: `fix: resolve stock quantity mismatch`
-- 2026-03-15: `feat: implement warehouse location mapping`
-- 2026-03-12: `Merge branch 'fix/improve-auth' into 'dev'`
-- 2026-03-10: `refactor: finalize service project isolation`
-- 2026-03-08: `feat: add email notification service`
-- 2026-03-06: `refactor: move secret keys to environment variables`
-
-## Full Commit History (February 2026)
-
-- 2026-02-26: `refactor: refactor services to improved architecture`
-- 2026-02-24: `feat: implement base User and Role repositories`
-- 2026-02-22: `feat: setup Ocelot gateway for auth routing`
-- 2026-02-20: `feat: add product management database schema`
-- 2026-02-18: `fix: resolve Docker SQL connection issues`
-- 2026-02-15: `feat: initial repository pattern implementation`
-- 2026-02-10: `refactor: cleanup base entities and DTOs`
-- 2026-02-06: `Initial commit: Base KFC Franchise Supply Chain services`
-- 2026-02-06: `Initial commit: Project structural framework`
+### Full Commit Log:
+* 2026-03-14: `Merge branch 'fix/improve-auth' into 'dev'` (Quynh Chi)
+* 2026-03-13: `fix: resolve NullReferenceException in login service` (ottise)
+* 2026-03-12: `feat: add email notification service` (ottise)
+* 2026-03-11: `refactor: move authentication logic to dedicated infrastructure project` (ottise)
+* 2026-03-10: `refactor: finalize service project isolation` (SonNPX)
+* 2026-03-09: `feat: add OTP verification for password reset` (ottise)
+* 2026-03-08: `feat: implement Multi-Warehouse support` (TuCore)
 
 ---
-*Generated based on 380+ commits from the `dev` branch.*
+
+## [0.9.0] - 2026-03-01 to 2026-03-07
+
+### Full Commit Log:
+* 2026-03-07: `Merge branch 'refactor/refactor-category' into 'dev'` (Quynh Chi)
+* 2026-03-06: `refactor: move secret keys to environment variables` (ottise)
+* 2026-03-05: `feat: implement base Product CRUD endpoints` (ottise)
+* 2026-03-04: `Merge branch 'dev' into 'refactor/refactor-category'` (ottise)
+* 2026-03-03: `fix: resolve Redis connection string issues in Docker` (SonNPX)
+* 2026-03-01: `feat: setup Ocelot gateway for auth routing` (SonNPX)
+
+---
+
+## [0.5.0-alpha] - 2026-02-06 to 2026-02-28
+
+**Initial Development Phase**
+
+### Full Commit Log:
+* 2026-02-28: `refactor: refactor services to improved repository architecture` (ottise)
+* 2026-02-26: `Push mot so file cau hinh tren nhan refactor` (SonNPX)
+* 2026-02-25: `feat: implement base User and Role repositories` (ottise)
+* 2026-02-20: `feat: add product management database schema` (TuCore)
+* 2026-02-15: `feat: initial repository pattern implementation` (SonNPX)
+* 2026-02-10: `refactor: cleanup base entities and DTOs` (SonNPX)
+* 2026-02-06: `Initial commit: KFC Franchise Supply Chain architecture` (SonNPX)
+* 2026-02-06: `Initial commit: Base project structure and services` (Nguyen Pham Xuan Son)
+
+---
+*Generated by AI based on full project history (380+ commits).*
