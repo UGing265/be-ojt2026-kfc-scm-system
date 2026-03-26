@@ -110,18 +110,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Implement manager-based auth and `PlannedDate` mapping in services.
 - Apply `PlannedDate` to order DTOs and update Warehouse DTOs.
 - Add `ManagerId` to `Warehouse` entity and update status constants.
-- Update transfer orders API flow validations.
-- Adjust stock transactions and documents API behavior.
-- Update sale orders API flow validations.
 - Add inventory queries for lot-based availability.
-- Validate `ToLocationId` on create and update sale order.
-- Align transfer order flow with lot-based reserve/complete.
-- Fix sale order flow for lot-based reserve/complete/cancel.
 - Expose `fromLocation` / `toLocation` in Sale Order list DTO and detail DTO.
 - Add `ToLocationId` to create and update sale order DTO.
 
 ### Changed
-- Replace `GetAll` with `GetByDocumentId` in stock transactions, add manager access control, enrich DTO with navigation names.
+- Update transfer orders API flow validations.
+- Adjust stock transactions and documents API behavior.
+- Update sale orders API flow validations.
+- Validate `ToLocationId` on create and update sale order.
+- Replace `GetAll` with `GetByDocumentId` in stock transactions; add manager access control; enrich DTO with navigation names.
 - Restrict stock documents to GET-only APIs with manager-based access control; remove PUT location endpoint.
 - Refactor claim retrieval methods for consistency and clarity.
 - Refactor `GetByIdAsync` to remove duplicate warehouse retrieval logic.
@@ -133,6 +131,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Add `UomId` and `PlannedDate` to `StockTransaction` in `AddItem` and `UpdateItem`.
 - Fix 8 bugs in `TransferOrder` — duplicate `productId`, cancel `completed_at`, `reserved_qty`, `MarkDone` stock deduction, draft-only CRUD, `UomId`/`PlannedDate` in item sync, validate items before saving.
+- Align transfer order flow with lot-based reserve/complete.
+- Fix sale order flow for lot-based reserve/complete/cancel.
 - Fix stock document logic.
 - Fix inventory adjustment.
 - Fix Location validation (warehouse/parent active) and add ScrapOrder tables + GET all API.
@@ -204,11 +204,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add OTP password reset, mail service and validations.
 - Assign default role for new users.
 
-### Changed
+### Added
 - Add `Warehouse` entity and `get all` API for Warehouse.
-- Merge Category into Inventory service.
-- Add `UnitPrice`, `Subtotal` for `PurchaseOrderItem` and `get all` API.
+- Add `UnitPrice`, `Subtotal` fields for `PurchaseOrderItem`.
 - Add fields for `User` entity and `Warehouses` entity.
+
+### Changed
+- Merge Category into Inventory service.
 - Ignore `appsettings` files from source control.
 - Update `CreateUser` endpoint to remove admin role restriction.
 - Delete secret key from `appsettings` and move to environment config.
@@ -242,10 +244,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.0] - 2026-02-26 to 2026-02-28
 
 ### Added
-- Refactor solution — remove unused services and create new ones.
 - Initial design of manager assignment and role/status enum.
 
 ### Changed
+- Refactor solution structure — remove unused services and create new services.
 - Refactor configuration files.
 - Push initial configuration files to `refactor/SonNPX` branch.
 
