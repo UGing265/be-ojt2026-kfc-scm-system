@@ -16,6 +16,7 @@ public class PurchaseOrderConfiguration : IEntityTypeConfiguration<PurchaseOrder
         entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
         entity.Property(e => e.ConfirmedAt).HasColumnName("confirmed_at");
         entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+        entity.Property(e => e.CreatedById).HasColumnName("created_by_id");
         entity.Property(e => e.Status)
             .HasMaxLength(255)
             .HasColumnName("status");
