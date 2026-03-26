@@ -1,4 +1,5 @@
 ﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs.DashBoard;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.IRepositories
@@ -19,5 +20,9 @@ namespace Inventory.Application.IRepositories
         Task AddCategoryAsync(CreateCategoryDto dto);
         Task UpdateCategoryNameAsync(int id, string name);
         Task UpdateStatusRecursive(int id, bool isActive);
+
+        //dashboard
+        Task<List<CategoryProductCountDto>> GetProductCountByParentIdAsync(int? parentId);
+        Task<List<Category>> GetParentCategoriesAsync();
     }
 }

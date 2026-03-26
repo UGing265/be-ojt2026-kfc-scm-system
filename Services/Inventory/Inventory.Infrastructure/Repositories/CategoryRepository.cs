@@ -6,6 +6,7 @@ using Inventory.Infrastructure.Data;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Inventory.Application.DTOs.DashBoard;
 
 namespace Inventory.Infrastructure.Repositories
 {
@@ -168,6 +169,26 @@ namespace Inventory.Infrastructure.Repositories
                 FindChildren(parentId, all, result);
             }
             return result;
+        }
+
+        public async Task<List<CategoryProductCountDto>> GetProductCountByParentIdAsync(int? parentId)
+        {
+            return await _inventoryDb.Categories
+                .Where(c => c.ParentId == parentId && c.IsActive == true)
+                .Select(c => new CategoryProductCountDto
+                {
+                    CategoryId = c.Id,
+                    CategoryName = c.Name,
+                    ProductCount = _inventoryDb.Products.Count(p => p.CategoryId == c.Id && p.IsActive == true)
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<Category>> GetParentCategoriesAsync()
+        {
+            return await _inventoryDb.Categories
+                .Where(c => c.ParentId == null  && c.IsActive == true)
+                .ToListAsync();
         }
     }
 }

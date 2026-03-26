@@ -1,7 +1,6 @@
 using Authentication.Application.DTOs.Login;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
-using Authentication.Domain.Exceptions;
 using BuildingBlocks.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -150,6 +149,10 @@ public class AuthController : ControllerBase
         {
             return NotFound(new ErrorResponse { Message = ex.Message });
         }
+        catch (UnauthorizedException ex)
+        {
+            return Unauthorized(new ErrorResponse { Message = ex.Message });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error during forgot password attempt for {Email}", request.Email);
@@ -180,6 +183,10 @@ public class AuthController : ControllerBase
         catch (NotFoundException ex)
         {
             return NotFound(new ErrorResponse { Message = ex.Message });
+        }
+        catch (UnauthorizedException ex)
+        {
+            return Unauthorized(new ErrorResponse { Message = ex.Message });
         }
         catch (Exception ex)
         {
@@ -288,3 +295,4 @@ public class AuthController : ControllerBase
         }
     }
 }
+    

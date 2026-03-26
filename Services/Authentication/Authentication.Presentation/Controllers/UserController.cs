@@ -1,9 +1,7 @@
 using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
-using Authentication.Application.Services;
 using Authentication.Application.Validations.User;
-using Authentication.Domain.Exceptions;
 using BuildingBlocks.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -32,11 +30,11 @@ namespace Authentication.Presentation.Controllers
         [Authorize]
         [SwaggerOperation(Summary = "Get a paginated list of all users (Logged-in users only)")]
         public async Task<IActionResult> GetAllUsers([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
-            [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? roleId = null)
+            [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? roleId = null, [FromQuery] bool? isActiveEmail = null, [FromQuery] bool? isUnassignedManager = null)
         {
             try
             {
-                var pagedResult = await _userservice.GetPaginatedAsync(page, pageSize, isActive, search, roleId);
+                var pagedResult = await _userservice.GetPaginatedAsync(page, pageSize, isActive, search, roleId, isActiveEmail, isUnassignedManager);
                 return Ok(pagedResult);
             }
             catch (Exception ex)
@@ -56,7 +54,8 @@ namespace Authentication.Presentation.Controllers
                 var user = await _userservice.GetUserByIdAsync(id);
                 return Ok(user);
             }
-            catch (UserNotFoundException ex)
+            catch (NotFoundException ex)
+
             {
                 return NotFound(new ErrorResponse { Message = ex.Message });
             }
@@ -68,7 +67,7 @@ namespace Authentication.Presentation.Controllers
         }
 
         [HttpPost]
-        [SwaggerOperation(Summary = "Create a new user account for Administrator (use getall-role so choose roleid / require real email)")]
+        [SwaggerOperation(Summary = "Create a new user account for Admin (use getall-role so choose roleid / require real email)")]
         public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request)
         {
             var validation = new CreateUserValidation();
@@ -83,11 +82,7 @@ namespace Authentication.Presentation.Controllers
                 var result = await _userservice.CreateUserAsync(request);
                 return CreatedAtAction(nameof(GetUserById), new { id = result.Id }, result);
             }
-            catch (EmailAlreadyExistsException ex)
-            {
-                return Conflict(new ErrorResponse { Message = ex.Message });
-            }
-            catch (UsernameAlreadyExistsException ex)
+            catch (ArgumentException ex)
             {
                 return Conflict(new ErrorResponse { Message = ex.Message });
             }
@@ -120,7 +115,7 @@ namespace Authentication.Presentation.Controllers
 
                 return Ok(result);
             }
-            catch (UserNotFoundException ex)
+            catch (NotFoundException ex)
             {
                 return NotFound(new ErrorResponse { Message = ex.Message });
             }

@@ -6,10 +6,12 @@ using System.Threading.Tasks;
 
 namespace Inventory.Application.DTOs.InventoryAdjustment
 {
-    public class CompleteAdjustmentItemDto
+    public class CreateDraftRequestDto
     {
         public int InventoryId { get; set; }
-        public int Quantity { get; set; }
-        public int TransactionId { get; set; }  
+        public int AssigneeId { get; set; }  
+        public DateTime PlanDate { get; set; }
     }
+
+
 }

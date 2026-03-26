@@ -181,6 +181,7 @@ namespace Inventory.Infrastructure.Repositories
                 .Select(x => new PurchaseOrderResponseDto
                 {
                     Id             = x.po.Id,
+                    DocId          = x.sd != null ? x.sd.Id : 0,
                     DocumentNo     = x.sd != null ? x.sd.DocumentNo : null,
                     Origin         = x.sd != null ? x.sd.Origin : null,
                     SupplierId     = x.po.SupplierId,
@@ -214,6 +215,7 @@ namespace Inventory.Infrastructure.Repositories
                 select new PurchaseOrderResponseDto
                 {
                     Id             = po.Id,
+                    DocId          = sd != null ? sd.Id : 0,
                     DocumentNo     = sd != null ? sd.DocumentNo : null,
                     Origin         = sd != null ? sd.Origin : null,
                     SupplierId     = po.SupplierId,

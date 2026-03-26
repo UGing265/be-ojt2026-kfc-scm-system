@@ -199,4 +199,42 @@ public class TransferOrdersController : ControllerBase
         await _transferOrderService.CancelAsync(id);
         return Ok(new { message = "Transfer order cancelled successfully" });
     }
+
+
+    // khac kho
+    [HttpPost("create-by-location")]
+    [SwaggerOperation(
+    Summary = "Create a new transfer order (by location).",
+    Description = "Requires authentication. Status will be 'draft'. Duplicate productId not allowed."
+)]
+    [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> CreateTransferOrderByLocation([FromBody] CreateTransferOrderDto dto)
+    {
+        var managerIdStr = User.FindFirst("ManagerId")?.Value;
+        int? managerId = null;
+        if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
+
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
+                     ?? User.FindFirst("UserId")?.Value;
+
+        if (!int.TryParse(userIdStr, out var userId))
+        {
+            return Unauthorized(new { message = "Invalid or missing UserId claim in token." });
+        }
+
+        var userName = User.FindFirst("Fullname")?.Value
+                    ?? User.Identity?.Name
+                    ?? User.FindFirst("name")?.Value
+                    ?? User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value
+                    ?? "Unknown";
+
+        var result = await _transferOrderService.CreateTransferOrderAsync(managerId, userId, userName, dto);
+
+        return StatusCode(201, new { message = "Transfer order created successfully", data = result });
+    }
+
+
 }

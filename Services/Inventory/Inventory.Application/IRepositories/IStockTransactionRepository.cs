@@ -19,5 +19,6 @@ namespace Inventory.Application.IRepositories
 
         Task<IEnumerable<StockTransaction>> GetByInventoryIdsAsync(List<int> inventoryIds);
         Task<StockTransaction?> GetByProductLocationLotAsync(int productId, int locationId, int? lotId);
+        Task<List<StockTransaction>> GetByProductLocationLotAll(int productId, int locationId, int? lotId);
     }
 }

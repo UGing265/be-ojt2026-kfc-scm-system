@@ -1,4 +1,4 @@
-﻿using Authentication.Application.IRepositories;
+using Authentication.Application.IRepositories;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IServices;
 using Authentication.Domain.Entities;
@@ -17,7 +17,7 @@ namespace Authentication.Infrastructure.Repositories
         }
 
         //get all users include status inactive with pagination
-        public async Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null)
+        public async Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null, bool? isUnassignedManager = null)
         {
             var query = _context.Users.Include(u => u.Role).AsQueryable();
             
@@ -26,9 +26,19 @@ namespace Authentication.Infrastructure.Repositories
                 query = query.Where(u => u.Status == (isActive.Value ? "Active" : "Inactive"));
             }
 
+            if (isActiveEmail.HasValue)
+            {
+                query = query.Where(u => u.isActiveMail == isActiveEmail.Value);
+            }
+
             if (roleId.HasValue)
             {
                 query = query.Where(u => u.RoleId == roleId.Value);
+            }
+
+            if (isUnassignedManager == true)
+            {
+                query = query.Where(u => u.ManagerId == null);
             }
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -55,7 +65,7 @@ namespace Authentication.Infrastructure.Repositories
         {
             return await _context.Users
                 .Where(u => u.Id == id)
-                .Include(u => u.Role)   //check coi inclue la giup lay role name ko
+                .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
         //create user
@@ -94,7 +104,7 @@ namespace Authentication.Infrastructure.Repositories
         public async Task<User?> GetUserByUsernameAsync(string username)
         {
             return await _context.Users
-                .Where(u => u.Username == username)
+                .Where(u => u.Username == username && u.Status == "Active")
                 .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
@@ -111,7 +121,6 @@ namespace Authentication.Infrastructure.Repositories
         {
             return await _context.Users
                 .Where(u => u.Email == email)
-                .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
 
@@ -119,7 +128,6 @@ namespace Authentication.Infrastructure.Repositories
         {
             return await _context.Users
                 .Where(u => u.Username == username)
-                .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
 
@@ -138,10 +146,6 @@ namespace Authentication.Infrastructure.Repositories
                 .ToListAsync();
         }
     
-        public async Task<User?> GetByIdAsync(int id)
-        {
-            return await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
-        }
         
     }
 }

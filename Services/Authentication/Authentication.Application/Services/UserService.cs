@@ -1,10 +1,9 @@
-﻿using Authentication.Application.DTOs.Common;
+using Authentication.Application.DTOs.Common;
 using Authentication.Application.DTOs.User;
 using Authentication.Application.IRepositories;
 using Authentication.Application.IServices;
 using Authentication.Domain.Common.Constants;
 using Authentication.Domain.Entities;
-using Authentication.Domain.Exceptions;
 using BuildingBlocks.Exceptions;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
@@ -16,7 +15,6 @@ namespace Authentication.Application.Services
         private readonly IUserRepository _userrepository;
         private readonly IPasswordHasher _passwordHasher;
         private readonly IUnitOfWork _unitOfWork;
-        private readonly ILogger<UserService> _logger;
         private readonly IMailService _mailService;
         public UserService(
             IUserRepository userRepository,
@@ -28,7 +26,6 @@ namespace Authentication.Application.Services
             _userrepository = userRepository;
             _passwordHasher = passwordHasher;
             _unitOfWork = unitOfWork;
-            _logger = logger;
             _mailService = mailService;
         }
 
@@ -39,14 +36,14 @@ namespace Authentication.Application.Services
             var existingEmail = await _userrepository.CheckExistEmailAsync(request.Email);
             if (existingEmail != null)
             {
-                throw new EmailAlreadyExistsException("Email đã tồn tại trong hệ thống");
+                throw new ArgumentException("Email hoặc Username đã tồn tại trong hệ thống");
             }
 
             // Check if username already exists
             var existingUsername = await _userrepository.CheckExistUsernameAsync(request.Username);
             if (existingUsername != null)
             {
-                throw new UsernameAlreadyExistsException("Username đã tồn tại trong hệ thống");
+                throw new ArgumentException("Email hoặc Username đã tồn tại trong hệ thống");
             }
 
             var user = new User
@@ -88,7 +85,7 @@ namespace Authentication.Application.Services
             var user = await _userrepository.GetUserByIdAsync(id);
             if (user == null)
             {
-                throw new UserNotFoundException("Không tìm thấy người dùng");
+                throw new NotFoundException("Không tìm thấy người dùng");
             }
 
             //update user properties
@@ -109,14 +106,14 @@ namespace Authentication.Application.Services
             };
 
         }
-        public async Task<PagedResultDto<GetAllUsersResponse>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null)
+        public async Task<PagedResultDto<GetAllUsersResponse>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null, bool? isUnassignedManager = null)
         {
             if (page < 1)
                 throw new BadRequestException("Page must be greater than 0.");
             if (pageSize < 1 || pageSize > 100)
                 throw new BadRequestException("PageSize must be between 1 and 100.");
 
-            var (users, totalCount) = await _userrepository.GetPaginatedAsync(page, pageSize, isActive, search, roleId);
+            var (users, totalCount) = await _userrepository.GetPaginatedAsync(page, pageSize, isActive, search, roleId, isActiveEmail, isUnassignedManager);
             
             var data = users.Select(user => new GetAllUsersResponse
             {
@@ -127,6 +124,7 @@ namespace Authentication.Application.Services
                 Phone = user.Phone,
                 Role = user.Role.Name,
                 Status = user.Status ?? "Unknown",
+                CreatedAt = user.CreatedAt,
                 isActiveEmail = user.isActiveMail,
                 ManagerId = user.ManagerId
             }).ToList();
@@ -151,7 +149,7 @@ namespace Authentication.Application.Services
 
             if (user == null)
             {
-                throw new UserNotFoundException("Không tìm thấy người dùng");
+                throw new NotFoundException("Không tìm thấy người dùng");
             }
 
             return new GetUserByIdResponse
@@ -260,7 +258,7 @@ namespace Authentication.Application.Services
             var allowRole = new[]
             {
                 RegisterRole.Manager,
-                RegisterRole.Administrator
+                RegisterRole.Admin
             };
 
             if(!allowRole.Contains(managerRole))
@@ -292,7 +290,7 @@ namespace Authentication.Application.Services
                 throw new BadRequestException($"Role '{requestUserName}' không tồn tại.");
             }
 
-            var isAdmin = requestRole == RegisterRole.Administrator;
+            var isAdmin = requestRole == RegisterRole.Admin;
             var isManager = requestRole == RegisterRole.Manager;
 
             if (!isAdmin && !isManager)
@@ -337,8 +335,7 @@ namespace Authentication.Application.Services
             await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
             await _unitOfWork.SaveChangesAsync();
 
-            string systemUrl = "http://localhost:5001/verify-email";
-            await _mailService.SendEmailVerificationMailAsync(email, otp, systemUrl);
+            await _mailService.SendEmailVerificationMailAsync(email, otp);
         }
         private string GenerateOtp()
         {
