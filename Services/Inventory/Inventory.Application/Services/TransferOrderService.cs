@@ -612,7 +612,7 @@ namespace Inventory.Application.Services
                 }
             }
 
-            // Trừ kho From, cộng kho To (dùng GetOrderedInventoriesForCompletion)
+            // Trừ kho From, cộng kho To theo từng lot (giữ nguyên ProductId + LotId)
             foreach (var item in order.TransferOrderItems)
             {
                 var qty = item.RequestedQty ?? 0;
@@ -627,34 +627,37 @@ namespace Inventory.Application.Services
                     var take = Math.Min(availableQty, remaining);
                     if (take <= 0) continue;
 
+                    // 1) Trừ kho nguồn
                     fromInventory.Quantity = availableQty - take;
                     await _unitOfWork.CurrentInventory.UpdateAsync(fromInventory);
+
+                    // 2) Cộng kho đích với cùng ProductId + LotId
+                    var toInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
+                        item.ProductId, order.ToLocationId, fromInventory.LotId);
+
+                    if (toInventory == null)
+                    {
+                        toInventory = new CurrentInventory
+                        {
+                            ProductId = item.ProductId,
+                            LocationId = order.ToLocationId,
+                            LotId = fromInventory.LotId,
+                            Quantity = take,
+                            ReservedQuantity = 0
+                        };
+                        await _unitOfWork.CurrentInventory.AddAsync(toInventory);
+                    }
+                    else
+                    {
+                        toInventory.Quantity = (toInventory.Quantity ?? 0) + take;
+                        await _unitOfWork.CurrentInventory.UpdateAsync(toInventory);
+                    }
+
                     remaining -= take;
                 }
 
                 if (remaining > 0)
                     throw new BadRequestException($"Insufficient stock for product {item.ProductId} while completing.");
-
-                // Cộng kho đích (tổng theo sản phẩm, không theo lot)
-                var toInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, order.ToLocationId, null);
-                if (toInventory == null)
-                {
-                    toInventory = new CurrentInventory
-                    {
-                        ProductId = item.ProductId,
-                        LocationId = order.ToLocationId,
-                        LotId = null,
-                        Quantity = qty,
-                        ReservedQuantity = 0
-                    };
-                    await _unitOfWork.CurrentInventory.AddAsync(toInventory);
-                }
-                else
-                {
-                    toInventory.Quantity = (toInventory.Quantity ?? 0) + qty;
-                    await _unitOfWork.CurrentInventory.UpdateAsync(toInventory);
-                }
 
                 // Cập nhật TransferredQty
                 item.TransferredQty = qty;
