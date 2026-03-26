@@ -7,23 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.9.3] - 2026-03-24
+## [0.9.3] - 2026-03-26
 
 ### Added
-- Expose new endpoints to fetch manager list, assigned staff, and bulk unassign functionality in `UserController`.
-- Add `isUnassignedManager` filter parameter to search for staff without a manager assigned.
-- Expose `createdAt` field in `UserService` response.
-- Add `isActiveEmail` filter to user listing for filtering by email activation status.
-- Pass manager context to Scrap Order status count endpoint.
-- Add warehouse filtering and manager DTOs.
-- Add `run-all` batch helper script for local development.
+- NEW Deployment Guide for Docker Hub and VPS staging.
+- Implement container **Healthchecks** and **Resource Limits** (CPU/Memory) for all microservices.
+- Standardize SQL initialization with automatic schema reset and sample data loading.
+- Add manager-scoped filtering for **Stock Documents** and **Stock Transactions**.
+- Expose **Manager List**, **Assigned Staff**, and **Bulk Unassign** endpoints in `UserController`.
+- Support filtering staff by "Unassigned Manager" status in user queries.
+- Add `createdAt` timestamp to user listing and detail responses.
+
+### Changed
+- Optimize Docker build process with refined `.dockerignore` for multi-platform compatibility.
+- Update Identity schema to include missing `fullname`, `phone`, and `is_active_mail` columns.
+- Refactor **Scrap Order** status count and listing services to respect manager scope.
+- Harden Docker Compose infrastructure with bridge network isolation and host port flexibility.
 
 ### Fixed
-- Block password reset and OTP requests for inactive users; propagate `UnauthorizedException` through `AuthController`.
-- Fix email sending logic and remove unused code from email services.
-- Remove `systemUrl` from email templates and services.
-- Fix incorrect return value in `AuthController`.
-- Fix incorrect role name string comparison in Admin role call.
+- **Persistent 500 Error**: Resolve database schema mismatch during Authentication login flow.
+- Block password reset/OTP requests for inactive users with proper `UnauthorizedException` propagation.
+- Fix role-name string comparison bug in administrative access checks.
+- Resolve incorrect method selector in global error handler.
 
 ---
 

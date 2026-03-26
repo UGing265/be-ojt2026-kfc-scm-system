@@ -1,22 +1,25 @@
-# Release Notes: v1.0.0
+# Release Notes: v0.9.3
 **Released**: March 26, 2026
 
-## 🎉 The KFC Supply Chain System is Live!
+## 🎉 Infrastructure & Stability Milestone
 
-We are excited to announce the first major release of our Supply Chain Management System.
+This release focuses on hardening the system's infrastructure, ensuring production-ready Docker deployment, and enhancing high-level user/stock management.
 
-### 🚀 Key Features
+### 🚀 Key Highlights
 
-- **Robust Authentication**: Secure JWT-based login with OTP verification for emails and passwords.
-- **Full Inventory Control**: Manage products, warehouses, and multiple locations with real-time stock tracking.
-- **Order Management**: End-to-end Sale Order and Purchase Stock Order workflows.
-- **Seamless Deployment**: Fully containerized with Docker and ready for VPS deployment.
+- **Manager-Scoped Control**: New filtering for **Stock Documents** and **Stock Transactions** based on manager permissions.
+- **Enhanced User Management**: New endpoints for Manager Listing, Staff Assignment, and Bulk Unassign in `UserController`.
+- **System Stability**: Implemented service-wide **Healthchecks** and **Resource Limits** (CPU/Memory).
+- **Production-Ready Docker**: Optimized images with multi-platform support (`linux/amd64`) and refined `.dockerignore`.
+- **Database Standardization**: Idempotent SQL initialization with automatic schema reset and sample data seeding.
+- **Identity & Auth Fixes**: Resolved persistent 500 errors by synchronizing the database schema with Authentication service entities.
 
 ## ✨ Improvements
 
-- **Database Health**: Fixed critical schema mismatches and added full seed data for testing.
-- **Architecture**: Optimized service boundaries and communication via RabbitMQ.
+- **Deployment Guide**: New comprehensive `DEPLOYMENT_GUIDE.md` for Docker Hub and VPS staging.
+- **Changelog**: Exhaustive transition to "Keep a Changelog" format covering 300+ commits.
 
 ## 📝 Full Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for a detailed list of changes.
+
