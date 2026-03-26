@@ -23,4 +23,8 @@ public interface ITransferOrderService
     Task<TransferOrderDetailDto> CheckAvailabilityAsync(int id);
     Task<TransferOrderDetailDto> MarkDoneAsync(int id);
     Task<TransferOrderDetailDto> CancelAsync(int id);
+
+
+    Task<TransferOrderDetailDto> CreateTransferOrderAsync(
+     int? managerId, int userId, string? userName, CreateTransferOrderDto dto);
 }
