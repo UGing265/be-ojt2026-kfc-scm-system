@@ -36,13 +36,26 @@ public class ProductsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 5)
     {
-        if (pageSize > 20)
+        if (pageSize > 1000)
         {
-            pageSize = 20;
+            pageSize = 1000;
         }
 
         var result = await _productService.GetAllAsync(search, searchField, isActive, categoryId, page, pageSize);
         return Ok(result);
+    }
+
+    [HttpGet("location/{locationId:int}")]
+    [SwaggerOperation(
+        Summary = "Lấy danh sách sản phẩm theo vị trí",
+        Description = "Trả về danh sách sản phẩm đang có tồn kho tại locationId.")]
+    [ProducesResponseType(typeof(IEnumerable<ProductDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> GetByLocationId(int locationId)
+    {
+        var products = await _productService.GetByLocationIdAsync(locationId);
+        return Ok(products);
     }
 
     [HttpGet("{id:int}")]

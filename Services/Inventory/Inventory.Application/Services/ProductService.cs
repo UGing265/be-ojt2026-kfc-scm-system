@@ -88,6 +88,15 @@ public class ProductService : IProductService
         };
     }
 
+    public async Task<IEnumerable<ProductDto>> GetByLocationIdAsync(int locationId)
+    {
+        if (locationId <= 0)
+            throw new BadRequestException("locationId must be greater than 0.");
+
+        var products = await _unitOfWork.Product.GetByLocationIdAsync(locationId);
+        return products.Select(MapToDto).ToList();
+    }
+
     public async Task<ProductDto> GetByIdAsync(int id)
     {
         var product = await _unitOfWork.Product.GetByIdAsync(id);

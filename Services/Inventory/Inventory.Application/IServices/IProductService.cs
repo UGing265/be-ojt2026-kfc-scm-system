@@ -11,6 +11,7 @@ public interface IProductService
         int? categoryId = null,
         int page = 1,
         int pageSize = 5);
+    Task<IEnumerable<ProductDto>> GetByLocationIdAsync(int locationId);
     Task<ProductDto> GetByIdAsync(int id);
     Task<ProductDto> GetByCodeAsync(string code);
     Task CreateAsync(CreateProductDto dto);

@@ -27,4 +27,6 @@ public interface IProductLotService
     Task DeleteAsync(int id);
 
     Task<IEnumerable<ProductLotDto>> GetByLocationIdAsync(int locationId);
+
+    Task<IEnumerable<ProductLotDto>> GetByLocationAndProductAsync(int locationId, int productId);
 }
