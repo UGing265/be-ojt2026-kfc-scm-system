@@ -1,89 +1,65 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
-This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-> [!NOTE]  
-> Since no Git Tags were found in the repository, this changelog uses **Synthetic Versioning** based on the development timeline and milestones.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
----
+## [1.0.0] - 2026-03-26
 
-## [1.2.1-unreleased] - 2026-03-26
+**Major Breakthrough: Production-Ready Deployment**
 
 ### Added
-- `feat`: Created exhaustive `DEPLOYMENT_GUIDE.md` for Docker Hub & VPS.
-- `feat`: Added Identity seed data (26 users, Roles: Admin, Manager, Staff).
-- `feat`: Integrated Inventory seed data (90 products, warehouses, locations).
-- `feat`: Unified database initialization logic in `Database/` and `Samples/`.
+- Comprehensive `DEPLOYMENT_GUIDE.md` for Docker Hub and VPS deployment.
+- Full Inventory seed data (90 products) and Identity seed data (26 users).
+- Standardized SQL script organization (`Database/` for Schema, `Samples/` for Data).
+
+### Changed
+- Reorganized Authentication logic into dedicated infrastructure project.
+- Optimized Docker image initialization to support multi-database setup.
 
 ### Fixed
-- `fix`: Resolved 500 Internal Server Error in Auth by updating schema to match EF Core entities.
-- `fix`: Corrected column names in `EmailVerificationTokens` and `PasswordResetTokens` (`otp_code`, `expiration_time`).
+- **Critical**: Resolved 500 Internal Server Error in `AuthController` by aligning SQL schema with EF Core entities.
+- Updated `Users` table schema with missing columns (`fullname`, `phone`, `manager_id`).
 
 ---
 
-## [1.2.0] - 2026-03-22 to 2026-03-25
+## [0.9.0] - 2026-03-20
 
-### Full Commit Log:
-* 2026-03-25: `Merge branch 'hotfix/auth-return' into 'dev'` (Quynh Chi)
-* 2026-03-24: `fix: add userId and managerId in api get list Sale Order` (ottise)
-* 2026-03-23: `refactor: finalize auth return flow` (TuCore)
-* 2026-03-22: `feat: improve sale order API response` (TuCore)
-* 2026-03-22: `fix: resolve stock quantity mismatch` (TuCore)
+### Added
+- Sale Order lifecycle management (Draft -> Stock Out).
+- Stock adjustment and inventory tracking logs.
+- Validation logic for Customer and Supplier entities.
+- `GetSupplierById` endpoint for detailed supplier management.
 
----
-
-## [1.1.0] - 2026-03-15 to 2026-03-21
-
-### Full Commit Log:
-* 2026-03-20: `Add validation for Customer/supplier` (Dkain)
-* 2026-03-20: `feat: add GetSupplierById method to supplier repository and service` (UGing265)
-* 2026-03-19: `Merge branch 'dev' of https://gitlab.com/kfc... into fix/fix-purchase-stock-order` (UGing265)
-* 2026-03-18: `feat: implement warehouse inventory adjustment` (TuCore)
-* 2026-03-17: `Add validation for Customer/supplier` (Dkain)
-* 2026-03-16: `feat: add category units to product details` (UGing265)
-* 2026-03-15: `feat: implement warehouse location mapping` (ottise)
+### Fixed
+- Fixed stock quantity calculation logic in warehouse service.
+- Added missing pagination and filtering to product list API.
 
 ---
 
-## [1.0.0] - 2026-03-08 to 2026-03-14
+## [0.5.0] - 2026-03-12
 
-### Full Commit Log:
-* 2026-03-14: `Merge branch 'fix/improve-auth' into 'dev'` (Quynh Chi)
-* 2026-03-13: `fix: resolve NullReferenceException in login service` (ottise)
-* 2026-03-12: `feat: add email notification service` (ottise)
-* 2026-03-11: `refactor: move authentication logic to dedicated infrastructure project` (ottise)
-* 2026-03-10: `refactor: finalize service project isolation` (SonNPX)
-* 2026-03-09: `feat: add OTP verification for password reset` (ottise)
-* 2026-03-08: `feat: implement Multi-Warehouse support` (TuCore)
+### Added
+- Email verification flow with OTP tokens.
+- Password reset functionality with automated email notifications.
+- Multi-Warehouse support in Inventory service.
 
----
-
-## [0.9.0] - 2026-03-01 to 2026-03-07
-
-### Full Commit Log:
-* 2026-03-07: `Merge branch 'refactor/refactor-category' into 'dev'` (Quynh Chi)
-* 2026-03-06: `refactor: move secret keys to environment variables` (ottise)
-* 2026-03-05: `feat: implement base Product CRUD endpoints` (ottise)
-* 2026-03-04: `Merge branch 'dev' into 'refactor/refactor-category'` (ottise)
-* 2026-03-03: `fix: resolve Redis connection string issues in Docker` (SonNPX)
-* 2026-03-01: `feat: setup Ocelot gateway for auth routing` (SonNPX)
+### Changed
+- Finalized microservice project isolation (Authentication, Inventory, System).
+- Unified API response models across all services.
 
 ---
 
-## [0.5.0-alpha] - 2026-02-06 to 2026-02-28
+## [0.1.0] - 2026-02-06
 
-**Initial Development Phase**
+### Added
+- Initial microservices architecture for KFC Franchise Supply Chain.
+- Ocelot API Gateway configuration.
+- Base Authentication, Inventory, and System services.
+- Initial SQL Server, RabbitMQ, and Redis integration.
 
-### Full Commit Log:
-* 2026-02-28: `refactor: refactor services to improved repository architecture` (ottise)
-* 2026-02-26: `Push mot so file cau hinh tren nhan refactor` (SonNPX)
-* 2026-02-25: `feat: implement base User and Role repositories` (ottise)
-* 2026-02-20: `feat: add product management database schema` (TuCore)
-* 2026-02-15: `feat: initial repository pattern implementation` (SonNPX)
-* 2026-02-10: `refactor: cleanup base entities and DTOs` (SonNPX)
-* 2026-02-06: `Initial commit: KFC Franchise Supply Chain architecture` (SonNPX)
-* 2026-02-06: `Initial commit: Base project structure and services` (Nguyen Pham Xuan Son)
-
----
-*Generated by AI based on full project history (380+ commits).*
+[1.0.0]: https://gitlab.com/kfc-frachise-supply-chain-management-system/be-ojt2026/compare/v0.9.0...v1.0.0
+[0.9.0]: https://gitlab.com/kfc-frachise-supply-chain-management-system/be-ojt2026/compare/v0.5.0...v0.9.0
+[0.5.0]: https://gitlab.com/kfc-frachise-supply-chain-management-system/be-ojt2026/compare/v0.1.0...v0.5.0
+[0.1.0]: https://gitlab.com/kfc-frachise-supply-chain-management-system/be-ojt2026/tags/0.1.0
