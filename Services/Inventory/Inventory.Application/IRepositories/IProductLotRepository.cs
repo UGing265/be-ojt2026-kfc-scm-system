@@ -15,6 +15,8 @@ public interface IProductLotRepository
 
     Task<ProductLot?> GetByIdAsync(int id);
 
+    Task<(IEnumerable<ProductLot> Items, int TotalCount)> SearchAsync(int pageIndex, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter, int? expiresWithinDays);
+
     Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId);
 
     Task<ProductLot> CreateProductLot(ProductLot productLot);
