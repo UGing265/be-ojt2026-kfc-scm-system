@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -9,9 +9,9 @@ namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize]
-    //[Produces("application/json")]
-    //[SwaggerTag("Manage Stock Documents (read-only, filtered by manager's warehouses)")]
+    [Authorize]
+    [Produces("application/json")]
+    [SwaggerTag("Manage Stock Documents (read-only, filtered by manager's warehouses)")]
     public class StockDocumentsController : ControllerBase
     {
         private readonly IStockDocumentService _stockDocumentService;
@@ -32,13 +32,16 @@ namespace Inventory.Presentation.Controllers
         public async Task<IActionResult> GetAll(
             [FromQuery] string? status,
             [FromQuery] string? documentType,
+            [FromQuery] string? search,
+            [FromQuery] int? warehouseId,
+            [FromQuery] int? locationId,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 5)
         {
             var managerId = GetEffectiveManagerId();
             if (pageSize > 20) pageSize = 20;
 
-            var result = await _stockDocumentService.GetStockDocumentsAsync(managerId, status, documentType, page, pageSize);
+            var result = await _stockDocumentService.GetStockDocumentsAsync(managerId, status, documentType, search, warehouseId, locationId, page, pageSize);
             return Ok(result);
         }
 
@@ -64,10 +67,14 @@ namespace Inventory.Presentation.Controllers
         [ProducesResponseType(typeof(StockDocumentStatusCountDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        public async Task<IActionResult> GetStatusCount([FromQuery] string? documentType)
+        public async Task<IActionResult> GetStatusCount(
+            [FromQuery] string? documentType,
+            [FromQuery] string? search,
+            [FromQuery] int? warehouseId,
+            [FromQuery] int? locationId)
         {
             var managerId = GetEffectiveManagerId();
-            var result = await _stockDocumentService.GetStatusCountAsync(managerId, documentType);
+            var result = await _stockDocumentService.GetStatusCountAsync(managerId, documentType, search, warehouseId, locationId);
             return Ok(result);
         }
 

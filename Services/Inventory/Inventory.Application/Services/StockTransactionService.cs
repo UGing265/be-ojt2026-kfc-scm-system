@@ -1,7 +1,8 @@
-﻿using BuildingBlocks.Exceptions;
+using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
+using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
 
 namespace Inventory.Application.Services
@@ -17,30 +18,10 @@ namespace Inventory.Application.Services
 
         public async Task<IEnumerable<StockTransactionDto>> GetAllAsync()
         {
-            var transactions = await _unitOfWork.StockTransaction.GetAllAsync();
-            return transactions.Select(t => new StockTransactionDto
-            {
-                Id = t.Id,
-                DocumentId = t.DocumentId,
-                ProductId = t.ProductId,
-                ProductName = t.Product?.Name,
-                UomId = t.UomId,
-                UomName = t.Uom?.Name,
-                FromLocationId = t.FromLocationId,
-                FromLocationName = t.FromLocation?.Name,
-                ToLocationId = t.ToLocationId,
-                ToLocationName = t.ToLocation?.Name,
-                PlannedQty = t.PlannedQty,
-                ActualQty = t.ActualQty,
-                ReservedQty = t.ReservedQty,
-                LotId = t.LotId,
-                LotName = t.Lot?.LotNumber,
-                TransactionType = t.TransactionType,
-                Status = t.Status,
-                CreatedAt = t.CreatedAt,
-                CompletedAt = t.CompletedAt,
-                PlannedDate = t.PlannedDate
-            });
+            var transactions = (await _unitOfWork.StockTransaction.GetAllAsync()).ToList();
+            var creatorMap = await BuildCreatorInfoByDocumentIdAsync(transactions);
+
+            return transactions.Select(t => MapTransactionDto(t, creatorMap.GetValueOrDefault(t.DocumentId)));
         }
 
         public async Task<IEnumerable<StockTransactionDto>> GetByDocumentIdAsync(int managerId, int documentId)
@@ -74,30 +55,10 @@ namespace Inventory.Application.Services
             if (!hasAccess)
                 throw new ForbiddenException("You do not have permission to view transactions of this stock document.");
 
-            var transactions = await _unitOfWork.StockTransaction.GetByDocumentIdAsync(documentId);
-            return transactions.Select(t => new StockTransactionDto
-            {
-                Id = t.Id,
-                DocumentId = t.DocumentId,
-                ProductId = t.ProductId,
-                ProductName = t.Product?.Name,
-                UomId = t.UomId,
-                UomName = t.Uom?.Name,
-                FromLocationId = t.FromLocationId,
-                FromLocationName = t.FromLocation?.Name,
-                ToLocationId = t.ToLocationId,
-                ToLocationName = t.ToLocation?.Name,
-                PlannedQty = t.PlannedQty,
-                ActualQty = t.ActualQty,
-                ReservedQty = t.ReservedQty,
-                LotId = t.LotId,
-                LotName = t.Lot?.LotNumber,
-                TransactionType = t.TransactionType,
-                Status = t.Status,
-                CreatedAt = t.CreatedAt,
-                CompletedAt = t.CompletedAt,
-                PlannedDate = t.PlannedDate
-            });
+            var transactions = (await _unitOfWork.StockTransaction.GetByDocumentIdAsync(documentId)).ToList();
+            var creatorMap = await BuildCreatorInfoByDocumentIdAsync(transactions);
+
+            return transactions.Select(t => MapTransactionDto(t, creatorMap.GetValueOrDefault(t.DocumentId)));
         }
 
         public async Task<StockTransaction> CreateStockTransaction(StockTransaction tran)
@@ -217,10 +178,151 @@ namespace Inventory.Application.Services
                 throw new KeyNotFoundException(
                     $"Không tìm thấy StockTransaction cho ProductId={productId}, LocationId={locationId}, LotId={lotId}");
 
-           
-
             return transactions;
         }
 
+        private async Task<Dictionary<int?, SourceCreatorInfo>> BuildCreatorInfoByDocumentIdAsync(IEnumerable<StockTransaction> transactions)
+        {
+            var documentIds = transactions
+                .Where(t => t.DocumentId.HasValue)
+                .Select(t => t.DocumentId!.Value)
+                .Distinct()
+                .ToList();
+
+            var result = new Dictionary<int?, SourceCreatorInfo>();
+            if (!documentIds.Any())
+                return result;
+
+            var allDocs = await _unitOfWork.StockDocument.GetAllWithLocationsAsync();
+            var docs = allDocs
+                .Where(d => documentIds.Contains(d.Id) && d.ReferenceId.HasValue && !string.IsNullOrWhiteSpace(d.ReferenceType))
+                .ToList();
+
+            if (!docs.Any())
+                return result;
+
+            var saleOrderIds = docs
+                .Where(d => d.ReferenceType != null && d.ReferenceType.Equals(StockDocumentReferenceType.SaleOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+                .Select(d => d.ReferenceId!.Value)
+                .ToHashSet();
+
+            var transferOrderIds = docs
+                .Where(d => d.ReferenceType != null && d.ReferenceType.Equals(StockDocumentReferenceType.TransferOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+                .Select(d => d.ReferenceId!.Value)
+                .ToHashSet();
+
+            var scrapOrderIds = docs
+                .Where(d => d.ReferenceType != null && d.ReferenceType.Equals("scrap_order", StringComparison.OrdinalIgnoreCase))
+                .Select(d => d.ReferenceId!.Value)
+                .ToHashSet();
+
+            var adjustmentIds = docs
+                .Where(d => d.ReferenceType != null && d.ReferenceType.Equals(StockDocumentReferenceType.InventoryAdjustment.ToString(), StringComparison.OrdinalIgnoreCase))
+                .Select(d => d.ReferenceId!.Value)
+                .ToHashSet();
+
+            var saleOrders = (await _unitOfWork.SaleOrder.GetAllAsync())
+                .Where(x => saleOrderIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            var transferOrders = (await _unitOfWork.TransferOrder.GetAllAsync())
+                .Where(x => transferOrderIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            var scrapOrders = (await _unitOfWork.ScrapOrder.GetAllAsync())
+                .Where(x => scrapOrderIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            var adjustments = (await _unitOfWork.InventoryAdjustment.GetAllAsync())
+                .Where(x => adjustmentIds.Contains(x.Id))
+                .ToDictionary(x => x.Id);
+
+            foreach (var doc in docs)
+            {
+                if (doc.ReferenceType != null
+                    && doc.ReferenceType.Equals(StockDocumentReferenceType.SaleOrder.ToString(), StringComparison.OrdinalIgnoreCase)
+                    && saleOrders.TryGetValue(doc.ReferenceId!.Value, out var sale))
+                {
+                    result[doc.Id] = new SourceCreatorInfo
+                    {
+                        CreatedById = sale.CreatedById,
+                        CreatedByName = sale.CreatedByName
+                    };
+                    continue;
+                }
+
+                if (doc.ReferenceType != null
+                    && doc.ReferenceType.Equals(StockDocumentReferenceType.TransferOrder.ToString(), StringComparison.OrdinalIgnoreCase)
+                    && transferOrders.TryGetValue(doc.ReferenceId!.Value, out var transfer))
+                {
+                    result[doc.Id] = new SourceCreatorInfo
+                    {
+                        CreatedById = transfer.CreatedById,
+                        CreatedByName = transfer.CreatedByName
+                    };
+                    continue;
+                }
+
+                if (doc.ReferenceType != null
+                    && doc.ReferenceType.Equals("scrap_order", StringComparison.OrdinalIgnoreCase)
+                    && scrapOrders.TryGetValue(doc.ReferenceId!.Value, out var scrap))
+                {
+                    result[doc.Id] = new SourceCreatorInfo
+                    {
+                        CreatedById = scrap.CreatedById,
+                        CreatedByName = scrap.CreatedByName
+                    };
+                    continue;
+                }
+
+                if (doc.ReferenceType != null
+                    && doc.ReferenceType.Equals(StockDocumentReferenceType.InventoryAdjustment.ToString(), StringComparison.OrdinalIgnoreCase)
+                    && adjustments.TryGetValue(doc.ReferenceId!.Value, out var adjustment))
+                {
+                    result[doc.Id] = new SourceCreatorInfo
+                    {
+                        CreatedById = adjustment.AssigneeId,
+                        CreatedByName = null
+                    };
+                }
+            }
+
+            return result;
+        }
+
+        private static StockTransactionDto MapTransactionDto(StockTransaction t, SourceCreatorInfo? creatorInfo)
+        {
+            return new StockTransactionDto
+            {
+                Id = t.Id,
+                DocumentId = t.DocumentId,
+                ProductId = t.ProductId,
+                ProductName = t.Product?.Name,
+                UomId = t.UomId,
+                UomName = t.Uom?.Name,
+                FromLocationId = t.FromLocationId,
+                FromLocationName = t.FromLocation?.Name,
+                ToLocationId = t.ToLocationId,
+                ToLocationName = t.ToLocation?.Name,
+                PlannedQty = t.PlannedQty,
+                ActualQty = t.ActualQty,
+                ReservedQty = t.ReservedQty,
+                LotId = t.LotId,
+                LotName = t.Lot?.LotNumber,
+                TransactionType = t.TransactionType,
+                Status = t.Status,
+                CreatedById = creatorInfo?.CreatedById,
+                CreatedByName = creatorInfo?.CreatedByName,
+                CreatedAt = t.CreatedAt,
+                CompletedAt = t.CompletedAt,
+                PlannedDate = t.PlannedDate
+            };
+        }
+
+        private sealed class SourceCreatorInfo
+        {
+            public int? CreatedById { get; init; }
+            public string? CreatedByName { get; init; }
+        }
     }
 }

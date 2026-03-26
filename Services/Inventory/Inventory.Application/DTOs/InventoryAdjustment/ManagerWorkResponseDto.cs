@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -17,6 +17,7 @@ namespace Inventory.Application.DTOs.InventoryAdjustment
         public int TranId { get; set; }
         public DateTime? PlanDate { get; set; }
         public decimal SystemQty { get; set; }
+        public decimal ReservedQty { get; set; }
         public decimal? CountQty { get; set; }
         public decimal? DifferenceQty { get; set; }
         public string Status { get; set; }

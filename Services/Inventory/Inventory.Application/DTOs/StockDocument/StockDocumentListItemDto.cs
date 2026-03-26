@@ -11,6 +11,8 @@ public class StockDocumentListItemDto
     public string? FromLocationName { get; set; }
     public int? ToLocationId { get; set; }
     public string? ToLocationName { get; set; }
+    public int? CreatedById { get; set; }
+    public string? CreatedByName { get; set; }
     public DateTime? CreatedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 }

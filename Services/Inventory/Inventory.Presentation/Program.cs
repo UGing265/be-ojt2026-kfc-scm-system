@@ -8,6 +8,7 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using Inventory.Application.DTOs;
 using Inventory.Application.Validations.Product;
+using AspNetCoreRateLimit;
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
@@ -38,6 +39,7 @@ builder.Services.AddPresentationServices();
 
 builder.Services.AddCorsFromConfig(builder.Configuration);
 builder.Services.AddHealthChecks();
+builder.Services.AddRateLimiting(builder.Configuration);
 
 
 var app = builder.Build();
@@ -52,6 +54,7 @@ app.UseCors("Default");
 app.UseGlobalExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<IpRateLimitMiddleware>();
 
 app.MapControllers();
 app.MapHealthChecks("/health");

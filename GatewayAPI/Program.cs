@@ -2,6 +2,7 @@ using BuildingBlocks.Security;
 using BuildingBlocks.Web;
 using Ocelot.DependencyInjection;
 using Ocelot.Middleware;
+using AspNetCoreRateLimit;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerWithBearer();
 builder.Services.AddJwtAuthenticationFromEnv(builder.Configuration);
+builder.Services.AddRateLimiting(builder.Configuration);
 builder.Configuration.AddUserSecrets<Program>();
 
 // Shared configuration from BuildingBlocks
@@ -75,6 +77,7 @@ app.UseStatusCodePages(async context =>
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<IpRateLimitMiddleware>();
 
 // Setup Ocelot Route pipeline
 app.UseOcelot().Wait();

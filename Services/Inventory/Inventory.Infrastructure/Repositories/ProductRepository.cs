@@ -43,6 +43,28 @@ public class ProductRepository : IProductRepository
             .ToListAsync();
     }
 
+    public async Task<IEnumerable<Product>> GetByLocationIdAsync(int locationId)
+    {
+        var productIds = await _context.CurrentInventories
+            .Where(ci => ci.LocationId == locationId && ci.ProductId != null)
+            .Select(ci => ci.ProductId.Value)
+            .Distinct()
+            .ToListAsync();
+
+        if (productIds.Count == 0)
+        {
+            return new List<Product>();
+        }
+
+        return await _context.Products
+            .Include(p => p.BaseUom)
+            .Include(p => p.PurchaseUom)
+            .Include(p => p.Category)
+            .Where(p => productIds.Contains(p.Id) && p.IsActive == true)
+            .OrderBy(p => p.Name)
+            .ToListAsync();
+    }
+
     public async Task<Product?> GetByIdAsync(int id)
     {
         return await _context.Products

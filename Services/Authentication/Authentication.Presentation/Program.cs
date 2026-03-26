@@ -4,6 +4,7 @@ using Authentication.Application.DTOs;
 using BuildingBlocks.Web;
 using BuildingBlocks.Web.Middlewares;
 using Microsoft.EntityFrameworkCore;
+using AspNetCoreRateLimit;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -24,6 +25,7 @@ builder.Services.Configure<MailSetting>(builder.Configuration.GetSection("MailSe
 // Shared configuration from BuildingBlocks
 builder.Services.AddCorsFromConfig(builder.Configuration);
 builder.Services.AddHealthChecks();
+builder.Services.AddRateLimiting(builder.Configuration);
 
 // Application services
 builder.Services.AddApplicationServices();
@@ -40,6 +42,7 @@ app.UseCors("Default");
 app.UseGlobalExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<IpRateLimitMiddleware>();
 
 app.MapControllers();
 app.MapHealthChecks("/health");
