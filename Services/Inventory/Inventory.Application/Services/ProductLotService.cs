@@ -241,4 +241,35 @@ public class ProductLotService : IProductLotService
             return dto;
         }).ToList();
     }
+
+    public async Task<IEnumerable<ProductLotDto>> GetByLocationAndProductAsync(int locationId, int productId)
+    {
+        if (locationId <= 0)
+            throw new BadRequestException("locationId must be greater than 0.");
+
+        if (productId <= 0)
+            throw new BadRequestException("productId must be greater than 0.");
+
+        var lots = (await _unitOfWork.ProductLot.GetLotsByLocationAndProductAsync(locationId, productId)).ToList();
+        if (!lots.Any()) return new List<ProductLotDto>();
+
+        var lotIds = lots.Select(l => l.Id).ToList();
+        var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
+
+        return lots.Select(lot =>
+        {
+            var dto = MapToDto(lot);
+            var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
+            if (lotInventories.Count > 0)
+            {
+                dto.Locations = lotInventories.Select(i => new LotLocationDto
+                {
+                    LocationId = i.Location!.Id,
+                    LocationName = i.Location!.Name,
+                    Quantity = i.Quantity ?? 0
+                }).ToList();
+            }
+            return dto;
+        }).ToList();
+    }
 }

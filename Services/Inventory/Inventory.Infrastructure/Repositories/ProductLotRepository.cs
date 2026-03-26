@@ -111,4 +111,24 @@ public class ProductLotRepository : IProductLotRepository
             .Include(pl => pl.Product)
             .ToListAsync();
     }
+
+    public async Task<IEnumerable<ProductLot>> GetLotsByLocationAndProductAsync(int locationId, int productId)
+    {
+        var lotIds = await _context.CurrentInventories
+            .Where(ci => ci.LocationId == locationId && ci.ProductId == productId && ci.LotId != null)
+            .Select(ci => ci.LotId.Value)
+            .Distinct()
+            .ToListAsync();
+
+        if (lotIds.Count == 0)
+        {
+            return new List<ProductLot>();
+        }
+
+        return await _context.ProductLots
+            .Where(pl => lotIds.Contains(pl.Id) && pl.ProductId == productId)
+            .Include(pl => pl.Product)
+            .OrderBy(pl => pl.ExpirationDate)
+            .ToListAsync();
+    }
 }
