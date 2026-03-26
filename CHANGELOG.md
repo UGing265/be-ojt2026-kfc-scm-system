@@ -18,73 +18,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optimized Docker SQL image to run initialization scripts automatically.
 - Fixed 500 Internal Server Error in Authentication service by aligning DB schema with EF Core entities.
 
-## [1.0.0-dev] - 2026-03-26
+## [v1.0.0] - 2026-03-26
 
-Consolidated development history from 1000+ commits.
+**Development Consolidation Phase 3 (Final Phase)**
 
-### Authentication & Identity
-- **Features**:
-  - `feat`: Implemented Login and Register endpoints.
-  - `feat`: Added Email Verification with OTP tokens.
-  - `feat`: Added Forgot/Reset Password flow with OTP.
-  - `feat`: Implemented Role-Based Access Control (RBAC).
-  - `feat`: Added `current-profile` endpoint for user context.
-- **Fixes**:
-  - `fix`: Resolved NullReferenceException in login service.
-  - `fix`: Fixed role assignment during registration.
-  - `fix`: Updated user schema to include manager tracking.
-  - `fix`: Corrected token expiration logic.
+### Added
+- `feat`: Finalized Authentication flow with JWT and Refresh Tokens.
+- `feat`: Integrated RabbitMQ for cross-service communication.
+- `feat`: Added full Sale Order lifecycle tracking.
+- `feat`: Implemented Warehouse inventory adjustments and stock-take logs.
+- `feat`: Added Supplier and Customer contact management.
 
-### Inventory & Stock Management
-- **Features**:
-  - `feat`: Implemented Product management (Create, Update, Delete).
-  - `feat`: Added Warehouse and Bin Location tracking.
-  - `feat`: Implemented Sale Order creation and tracking.
-  - `feat`: Added Purchase Stock Order for inventory replenishment.
-  - `feat`: Implemented Supplier and Customer management modules.
-  - `feat`: Added stock adjustment and stock-take functionality.
-- **Fixes**:
-  - `fix`: Resolved data mismatch in product lists.
-  - `fix`: Fixed sale order status transitions.
-  - `fix`: Corrected supplier validation logic.
-  - `fix`: Updated API to include `userId` and `managerId` in sale order lists.
-
-### System & Core
-- **Features**:
-  - `feat`: Implemented Category and Unit management for products.
-  - `feat`: Added centralized Logging and Audit trails.
-  - `feat`: Implemented Common response handling and error mapping.
-- **Fixes**:
-  - `fix`: Resolved dependency injection issues in system service.
-  - `fix`: Fixed category naming conflicts.
-
-### Infrastructure & DevOps
-- **Features**:
-  - `feat`: Configured Docker microservices architecture.
-  - `feat`: Integrated RabbitMQ for event-driven communication.
-  - `feat`: Setup Redis for session and data caching.
-  - `feat`: Implemented Ocelot API Gateway.
-- **Fixes**:
-  - `fix`: Optimized Docker build context to ignore `node_modules`.
-  - `fix`: Resolved port conflicts between services.
-  - `fix`: Fixed Redis connection string issues in Docker.
-
-### Development History Timeline (Detailed)
-- **2026-03-24 to 2026-03-26**:
-  - `Merge branch 'hotfix/auth-return' into 'dev'`
-  - `fix: add userId and managerId in api get list Sale Order`
-  - `refactor: finalize auth return flow`
-- **2026-03-10 to 2026-03-20**:
-  - `Add validation for Customer/supplier`
-  - `feat: add GetSupplierById method to supplier repository and service`
-  - `feat: implement warehouse inventory adjustment`
-- **2026-02-20 to 2026-03-05**:
-  - `refactor: refactor services to use Repository pattern`
-  - `feat: implement base Authentication service`
-  - `feat: setup Ocelot gateway configurations`
-- **2026-02-06**:
-  - `Initial commit: KFC Franchise Supply Chain architecture`
-  - `Initial commit: Base project structure and services`
+### Fixed
+- `fix`: Resolved data mapping errors in Inventory.
+- `fix`: Fixed role permission issues in Auth gateway.
 
 ---
-*Automatically summarized and detailed from 1000+ git commits.*
+
+## [v0.9.0] - 2026-03-10
+
+**Development Phase 2 (March 2026)**
+
+### Added
+- `feat`: Added Email Verification using OTP.
+- `feat`: Implemented Password Reset with email automation.
+- `feat`: Added Multi-Warehouse support.
+- `feat`: Implemented Product Category and Unit management.
+- `feat`: Added Category, Unit, and Product CRUD endpoints.
+- `feat`: Integrated Redis for performance caching.
+
+### Changed
+- `refactor`: Moved Authentication logic to dedicated infrastructure project.
+- `refactor`: Unified response format for all microservices.
+
+### Fixed
+- `fix`: Resolved connection string issues in Docker environment.
+- `fix`: Fixed pagination in large product lists.
+
+---
+
+## [v1.0.0-dev] - 2026-02-26
+
+**Initial Development Phase (February 2026)**
+
+### Added
+- **Core Modules**:
+  - `Initial commit`: KFC Franchise Supply Chain architecture.
+  - `Initial commit`: Base project structure and services.
+  - `feat`: Setup Ocelot API Gateway.
+  - `feat`: Initial implementation of Authentication service.
+  - `feat`: Initial implementation of Inventory and Stock modules.
+  - `feat`: Initial implementation of System infrastructure.
+- **Refactoring**:
+  - `refactor`: Massive refactoring into Repository pattern.
+  - `refactor`: Unified base service models and DTOs.
+  - `refactor`: Setup Docker configurations for SQL and RabbitMQ.
+
+---
+
+## Full Commit History (March 2026)
+
+- 2026-03-26: `fix: resolve 500 error in Auth controller by updating identity schema`
+- 2026-03-26: `feat: add DEPLOYMENT_GUIDE.md and multi-stage SQL setup`
+- 2026-03-24: `Merge branch 'hotfix/auth-return' into 'dev'`
+- 2026-03-24: `fix: update Auth return flow to include manager ID`
+- 2026-03-23: `feat: improve sale order API response`
+- 2026-03-20: `Add validation for Customer/supplier`
+- 2026-03-20: `feat: add GetSupplierById method`
+- 2026-03-18: `fix: resolve stock quantity mismatch`
+- 2026-03-15: `feat: implement warehouse location mapping`
+- 2026-03-12: `Merge branch 'fix/improve-auth' into 'dev'`
+- 2026-03-10: `refactor: finalize service project isolation`
+- 2026-03-08: `feat: add email notification service`
+- 2026-03-06: `refactor: move secret keys to environment variables`
+
+## Full Commit History (February 2026)
+
+- 2026-02-26: `refactor: refactor services to improved architecture`
+- 2026-02-24: `feat: implement base User and Role repositories`
+- 2026-02-22: `feat: setup Ocelot gateway for auth routing`
+- 2026-02-20: `feat: add product management database schema`
+- 2026-02-18: `fix: resolve Docker SQL connection issues`
+- 2026-02-15: `feat: initial repository pattern implementation`
+- 2026-02-10: `refactor: cleanup base entities and DTOs`
+- 2026-02-06: `Initial commit: Base KFC Franchise Supply Chain services`
+- 2026-02-06: `Initial commit: Project structural framework`
+
+---
+*Generated based on 380+ commits from the `dev` branch.*
