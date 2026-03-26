@@ -36,6 +36,22 @@ public class ProductLotsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("search")]
+    public async Task<IActionResult> Search(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10,
+        [FromQuery] string? keyword = null,
+        [FromQuery] int? productId = null,
+        [FromQuery] int? managerId = null,
+        [FromQuery] int? locationId = null,
+        [FromQuery] DateTime? expirationDateBefore = null,
+        [FromQuery] DateTime? expirationDateAfter = null,
+        [FromQuery] int? expiresWithinDays = null)
+    {
+        var result = await _productLotService.SearchAsync(page, pageSize, keyword, productId, managerId, locationId, expirationDateBefore, expirationDateAfter, expiresWithinDays);
+        return Ok(result);
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {

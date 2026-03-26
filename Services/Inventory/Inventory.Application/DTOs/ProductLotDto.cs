@@ -4,6 +4,8 @@ public class ProductLotDto
 {
     public int Id { get; set; }
     public int? ProductId { get; set; }
+    public string? ProductName { get; set; }
+    public string? ProductCode { get; set; }
     public string? LotNumber { get; set; }
     public DateTime? ExpirationDate { get; set; }
     public List<LotLocationDto> Locations { get; set; } = new();
