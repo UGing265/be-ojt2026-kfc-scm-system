@@ -17,9 +17,9 @@ do
     fi
 done
 
-# Chạy các script tạo cấu trúc DB (Folder Database)
+# Chạy các script tạo cấu trúc DB (Folder Schema)
 echo "Đang chạy script khởi tạo cấu trúc CSDL..."
-for f in /usr/src/app/Database/*.sql
+for f in /usr/src/app/Schema/*.sql
 do
     echo "Thực thi file $f..."
     /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Sql@12345678 -C -i "$f"
@@ -27,12 +27,10 @@ done
 
 # Kiểm tra xem đã từng chạy sample data chưa thông qua 1 file flag lưu trong volume Persistent
 if [ ! -f /var/opt/mssql/samples_loaded.flag ]; then
-    echo "Đang chạy script Sample Data..."
-    
-    # Chỉ chạy các file có định dạng chuẩn (bỏ qua các file 00_ reset hoặc delete)
-    for f in /usr/src/app/Samples/*_sample.sql
+    # Chỉ chạy các file có định dạng chuẩn (bỏ qua các file reset hoặc utils)
+    for f in /usr/src/app/Seed/*.sql
     do
-        echo "Thực thi file sample $f..."
+        echo "Thực thi file seed $f..."
         /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Sql@12345678 -C -i "$f"
     done
     
