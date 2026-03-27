@@ -5,8 +5,8 @@ ENV ACCEPT_EULA=Y
 ENV MSSQL_SA_PASSWORD=Sql@12345678
 
 # Chép scripts và entrypoint vào container
-COPY Databases/Database /usr/src/app/Database
-COPY Databases/Samples /usr/src/app/Samples
+COPY Databases/Schema /usr/src/app/Schema
+COPY Databases/Seed /usr/src/app/Seed
 COPY Docker/sql/entrypoint.sh /usr/src/app/entrypoint.sh
 
 # Không thể dùng chmod trực tiếp nếu user ko phải root, nhưng mssql base có thể chạy bash file
