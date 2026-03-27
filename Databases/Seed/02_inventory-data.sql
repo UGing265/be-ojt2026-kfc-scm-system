@@ -1476,51 +1476,51 @@ VALUES
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (21, N'Khoai Tây Cắt Sợi Cấp Đông', N'KFC_PRD0021', N'Nguyên Liệu Thô', 1, 18, 3, 43200, 32000, 1);
+    (21, N'Khoai Tây Cắt Sợi Cấp Đông', N'KFC_PRD0021', N'Nguyên Liệu Thô', 1, 3, 3, 43200, 32000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (22, N'Bắp Cải Cắt Sẵn (Trộn Salad)', N'KFC_PRD0022', N'Nguyên Liệu Thô', 1, 18, 3, 33750, 25000, 1);
+    (22, N'Bắp Cải Cắt Sẵn (Trộn Salad)', N'KFC_PRD0022', N'Nguyên Liệu Thô', 1, 3, 3, 33750, 25000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (23, N'Cà Rốt Thái Sợi', N'KFC_PRD0023', N'Nguyên Liệu Thô', 1, 18, 3, 24300, 18000, 1);
+    (23, N'Cà Rốt Thái Sợi', N'KFC_PRD0023', N'Nguyên Liệu Thô', 1, 3, 3, 24300, 18000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (24, N'Hành Tây Thái Khoanh (Ngâm Giấm)', N'KFC_PRD0024', N'Nguyên Liệu Thô', 1, 18, 3, 29700, 22000, 1);
+    (24, N'Hành Tây Thái Khoanh (Ngâm Giấm)', N'KFC_PRD0024', N'Nguyên Liệu Thô', 1, 3, 3, 29700, 22000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (25, N'Cà Chua Cắt Lát', N'KFC_PRD0025', N'Nguyên Liệu Thô', 1, 14, 3, 43200, 32000, 1);
+    (25, N'Cà Chua Cắt Lát', N'KFC_PRD0025', N'Nguyên Liệu Thô', 1, 3, 3, 43200, 32000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (26, N'Xà Lách Iceberg Tươi', N'KFC_PRD0026', N'Nguyên Liệu Thô', 1, 17, 3, 64800, 48000, 1);
+    (26, N'Xà Lách Iceberg Tươi', N'KFC_PRD0026', N'Nguyên Liệu Thô', 1, 3, 3, 64800, 48000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (27, N'Ngô Ngọt (Đóng Túi)', N'KFC_PRD0027', N'Nguyên Liệu Thô', 1, 17, 3, 51300, 38000, 1);
+    (27, N'Ngô Ngọt (Đóng Túi)', N'KFC_PRD0027', N'Nguyên Liệu Thô', 1, 3, 3, 51300, 38000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (28, N'Khoai Lang Cắt Miếng', N'KFC_PRD0028', N'Nguyên Liệu Thô', 1, 18, 3, 45900, 34000, 1);
+    (28, N'Khoai Lang Cắt Miếng', N'KFC_PRD0028', N'Nguyên Liệu Thô', 1, 3, 3, 45900, 34000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (29, N'Khoai Tây Nghiền Dạng Bột', N'KFC_PRD0029', N'Nguyên Liệu Thô', 1, 18, 3, 91800, 68000, 1);
+    (29, N'Khoai Tây Nghiền Dạng Bột', N'KFC_PRD0029', N'Nguyên Liệu Thô', 1, 3, 3, 91800, 68000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (30, N'Chanh Tươi Cắt Lát', N'KFC_PRD0030', N'Nguyên Liệu Thô', 1, 14, 3, 33750, 25000, 1);
+    (30, N'Chanh Tươi Cắt Lát', N'KFC_PRD0030', N'Nguyên Liệu Thô', 1, 3, 3, 33750, 25000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (31, N'Bột Tẩm Gà Rán (Công Thức KFC)', N'KFC_PRD0031', N'Nguyên Liệu Thô', 1, 18, 4, 168750, 125000, 1);
+    (31, N'Bột Tẩm Gà Rán (Công Thức KFC)', N'KFC_PRD0031', N'Nguyên Liệu Thô', 1, 3, 4, 168750, 125000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (32, N'Bột Phủ Gà Giòn Cay (Hot & Spicy)', N'KFC_PRD0032', N'Nguyên Liệu Thô', 1, 18, 4, 182250, 135000, 1);
+    (32, N'Bột Phủ Gà Giòn Cay (Hot & Spicy)', N'KFC_PRD0032', N'Nguyên Liệu Thô', 1, 3, 4, 182250, 135000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
@@ -1548,7 +1548,7 @@ VALUES
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (39, N'Muối Nêm (Dùng Cho Khoai)', N'KFC_PRD0039', N'Nguyên Liệu Thô', 1, 18, 4, 132300, 98000, 1);
+    (39, N'Muối Nêm (Dùng Cho Khoai)', N'KFC_PRD0039', N'Nguyên Liệu Thô', 1, 3, 4, 132300, 98000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
@@ -1568,11 +1568,11 @@ VALUES
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (44, N'Bột Trà Chanh Pha Sẵn', N'KFC_PRD0044', N'Nguyên Liệu Thô', 1, 18, 5, 486000, 360000, 1);
+    (44, N'Bột Trà Chanh Pha Sẵn', N'KFC_PRD0044', N'Nguyên Liệu Thô', 1, 3, 5, 486000, 360000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (45, N'Bột Cacao Sữa', N'KFC_PRD0045', N'Nguyên Liệu Thô', 1, 18, 5, 553500, 410000, 1);
+    (45, N'Bột Cacao Sữa', N'KFC_PRD0045', N'Nguyên Liệu Thô', 1, 3, 5, 553500, 410000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
@@ -1584,7 +1584,7 @@ VALUES
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (48, N'Bột Sữa Pha Đồ Uống', N'KFC_PRD0048', N'Nguyên Liệu Thô', 1, 18, 5, 297000, 220000, 1);
+    (48, N'Bột Sữa Pha Đồ Uống', N'KFC_PRD0048', N'Nguyên Liệu Thô', 1, 3, 5, 297000, 220000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
@@ -1592,7 +1592,7 @@ VALUES
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (50, N'Trân Châu Đen', N'KFC_PRD0050', N'Nguyên Liệu Thô', 1, 18, 5, 148500, 110000, 1);
+    (50, N'Trân Châu Đen', N'KFC_PRD0050', N'Nguyên Liệu Thô', 1, 3, 5, 148500, 110000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
@@ -1628,7 +1628,7 @@ VALUES
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
-    (59, N'Bánh Oreo Vụn', N'KFC_PRD0059', N'Nguyên Liệu Thô', 1, 18, 6, 128250, 95000, 1);
+    (59, N'Bánh Oreo Vụn', N'KFC_PRD0059', N'Nguyên Liệu Thô', 1, 3, 6, 128250, 95000, 1);
 INSERT INTO [dbo].[products]
     (id, name, code, product_type, base_uom_id, purchase_uom_id, category_id, sale_price, stock_price, is_active)
 VALUES
