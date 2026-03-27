@@ -22,5 +22,6 @@ namespace Inventory.Application.IRepositories
         Task<List<CurrentInventory>> GetCurrentInventoriesByLotIdAsync(int lotId);
         Task<List<CurrentInventory>> GetCurrentInventoriesByLotIdsAsync(List<int> lotIds);
         Task<List<string>> GetDistinctProductTypesAsync();
+        Task<List<string>> GetDistinctCategoriesAsync();
     }
 }
