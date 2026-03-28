@@ -107,7 +107,7 @@ namespace Inventory.Infrastructure.Repositories
             return await query.CountAsync();
         }
 
-        public async Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null, string? search = null)
+        public async Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null, string? search = null, int? productId = null, int? lotId = null, DateTime? fromDate = null, DateTime? toDate = null, int? createdByUserId = null, string? dateType = null)
         {
             var locationIdSet = locationIds.ToHashSet();
 
@@ -117,11 +117,78 @@ namespace Inventory.Infrastructure.Repositories
                 .Where(x => (x.FromLocationId.HasValue && locationIdSet.Contains(x.FromLocationId.Value))
                          || (x.ToLocationId.HasValue && locationIdSet.Contains(x.ToLocationId.Value)));
 
+            if (productId.HasValue)
+                query = query.Where(x => x.StockTransactions.Any(t => t.ProductId == productId.Value));
+
+            if (lotId.HasValue)
+                query = query.Where(x => x.StockTransactions.Any(t => t.LotId == lotId.Value));
+
             if (!string.IsNullOrWhiteSpace(status))
                 query = query.Where(x => x.Status == status);
 
             if (!string.IsNullOrWhiteSpace(documentType))
                 query = query.Where(x => x.DocumentType == documentType);
+
+            if (fromDate.HasValue)
+            {
+                var start = fromDate.Value.Date;
+                if (dateType == "completed")
+                    query = query.Where(x => x.CompletedAt >= start);
+                else if (dateType == "planned")
+                    query = query.Where(x => x.StockTransactions.Any(t => t.PlannedDate >= start));
+                else
+                    query = query.Where(x => x.CreatedAt >= start);
+            }
+
+            if (toDate.HasValue)
+            {
+                var end = toDate.Value.Date.AddDays(1).AddTicks(-1);
+                if (dateType == "completed")
+                    query = query.Where(x => x.CompletedAt <= end);
+                else if (dateType == "planned")
+                    query = query.Where(x => x.StockTransactions.Any(t => t.PlannedDate <= end));
+                else
+                    query = query.Where(x => x.CreatedAt <= end);
+            }
+
+            if (createdByUserId.HasValue)
+            {
+                var userId = createdByUserId.Value;
+
+                // Find reference IDs for each type where the user is the creator
+                var saleOrderIds = await _context.SaleOrders
+                    .Where(x => x.CreatedById == userId)
+                    .Select(x => x.Id)
+                    .ToListAsync();
+
+                var transferOrderIds = await _context.TransferOrders
+                    .Where(x => x.CreatedById == userId)
+                    .Select(x => x.Id)
+                    .ToListAsync();
+
+                var adjustmentIds = await _context.InventoryAdjustments
+                    .Where(x => x.AssigneeId == userId)
+                    .Select(x => x.Id)
+                    .ToListAsync();
+
+                var purchaseOrderIds = await _context.PurchaseOrders
+                    .Where(x => x.CreatedById == userId)
+                    .Select(x => x.Id)
+                    .ToListAsync();
+
+                var scrapOrderIds = await _context.ScrapOrders
+                    .Where(x => x.CreatedById == userId)
+                    .Select(x => x.Id)
+                    .ToListAsync();
+
+                query = query.Where(x =>
+                    (x.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString() && x.ReferenceId.HasValue && saleOrderIds.Contains(x.ReferenceId.Value)) ||
+                    (x.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString() && x.ReferenceId.HasValue && transferOrderIds.Contains(x.ReferenceId.Value)) ||
+                    (x.ReferenceType == StockDocumentReferenceType.InventoryAdjustment.ToString() && x.ReferenceId.HasValue && adjustmentIds.Contains(x.ReferenceId.Value)) ||
+                    (x.ReferenceType == StockDocumentReferenceType.PurchaseOrder.ToString() && x.ReferenceId.HasValue && purchaseOrderIds.Contains(x.ReferenceId.Value)) ||
+                    (x.ReferenceType == "scrap_order" && x.ReferenceId.HasValue && scrapOrderIds.Contains(x.ReferenceId.Value))
+                );
+            }
 
             if (!string.IsNullOrWhiteSpace(search))
             {

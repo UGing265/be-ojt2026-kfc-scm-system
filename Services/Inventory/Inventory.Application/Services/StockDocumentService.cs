@@ -21,7 +21,7 @@ namespace Inventory.Application.Services
             _unitOfWork = unitOfWork;
         }
 
-        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(int managerId, string? status, string? documentType, string? search, int? warehouseId, int? locationId, int page = 1, int pageSize = 5)
+        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(int managerId, string? status, string? documentType, string? search, int? warehouseId, int? locationId, int page = 1, int pageSize = 5, int? productId = null, int? lotId = null, DateTime? fromDate = null, DateTime? toDate = null, int? createdByUserId = null, string? dateType = null)
         {
             if (page <= 0)
                 throw new BadRequestException("page must be greater than 0.");
@@ -37,7 +37,7 @@ namespace Inventory.Application.Services
 
             var normalizedDocumentType = NormalizeDocumentType(documentType);
             var selectedStatuses = ParseStatuses(status);
-            IEnumerable<StockDocument> docs = await GetFilteredDocsAsync(managerId, normalizedDocumentType, search, warehouseId, locationId);
+            IEnumerable<StockDocument> docs = await GetFilteredDocsAsync(managerId, normalizedDocumentType, search, warehouseId, locationId, productId, lotId, fromDate, toDate, createdByUserId, dateType);
 
             if (selectedStatuses.Any())
             {
@@ -103,7 +103,7 @@ namespace Inventory.Application.Services
 
         // ===== PRIVATE HELPERS =====
 
-        private async Task<List<StockDocument>> GetFilteredDocsAsync(int managerId, string? normalizedDocumentType, string? search, int? warehouseId, int? locationId)
+        private async Task<List<StockDocument>> GetFilteredDocsAsync(int managerId, string? normalizedDocumentType, string? search, int? warehouseId, int? locationId, int? productId = null, int? lotId = null, DateTime? fromDate = null, DateTime? toDate = null, int? createdByUserId = null, string? dateType = null)
         {
             var locationIds = await GetManagerLocationIdsAsync(managerId, warehouseId, locationId);
             var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
@@ -112,7 +112,13 @@ namespace Inventory.Application.Services
                 locationIds,
                 status: null,
                 documentType: normalizedDocumentType,
-                search: normalizedSearch);
+                search: normalizedSearch,
+                productId: productId,
+                lotId: lotId,
+                fromDate: fromDate,
+                toDate: toDate,
+                createdByUserId: createdByUserId,
+                dateType: dateType);
 
             return docs.ToList();
         }

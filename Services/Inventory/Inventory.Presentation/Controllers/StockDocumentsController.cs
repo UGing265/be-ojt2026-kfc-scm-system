@@ -35,13 +35,19 @@ namespace Inventory.Presentation.Controllers
             [FromQuery] string? search,
             [FromQuery] int? warehouseId,
             [FromQuery] int? locationId,
+            [FromQuery] int? productId,
+            [FromQuery] int? lotId,
+            [FromQuery] DateTime? fromDate,
+            [FromQuery] DateTime? toDate,
+            [FromQuery] int? createdByUserId,
+            [FromQuery] string? dateType,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 5)
         {
             var managerId = GetEffectiveManagerId();
             if (pageSize > 20) pageSize = 20;
 
-            var result = await _stockDocumentService.GetStockDocumentsAsync(managerId, status, documentType, search, warehouseId, locationId, page, pageSize);
+            var result = await _stockDocumentService.GetStockDocumentsAsync(managerId, status, documentType, search, warehouseId, locationId, page, pageSize, productId, lotId, fromDate, toDate, createdByUserId, dateType);
             return Ok(result);
         }
 
