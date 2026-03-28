@@ -115,7 +115,8 @@ namespace Inventory.Application.Services
             {
                 var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adj.Id);
 
-                adjItems = adjItems.Where(i => i.CountedQty == null || i.CountedQty == 0).ToList();
+                // Hiển thị tất cả item trừ item đã Complete
+                // adjItems = adjItems.Where(i => i.CountedQty == null || i.CountedQty == 0).ToList();
 
                 if (lotId.HasValue)
                     adjItems = adjItems.Where(i => i.LotId == lotId.Value).ToList();
@@ -192,8 +193,9 @@ namespace Inventory.Application.Services
             if (adjustment.Status != "Draft")
                 throw new InvalidOperationException("Chỉ được update khi Adjustment đang ở trạng thái Draft");
 
-            if (adjItem.CountedQty != null && adjItem.CountedQty > 0)
-                throw new InvalidOperationException("AdjustmentItem đã có số lượng đếm, không thể update lại");
+            // Cho phép Staff cập nhật lại số lượng đếm khi ở trạng thái Draft
+            // if (adjItem.CountedQty != null && adjItem.CountedQty > 0)
+            //     throw new InvalidOperationException("AdjustmentItem đã có số lượng đếm, không thể update lại");
 
             adjItem.CountedQty = request.CountQty;
             adjItem.DifferenceQty = (request.CountQty - (adjItem.SystemQty ?? 0));
@@ -447,8 +449,11 @@ namespace Inventory.Application.Services
 
         public async Task<List<CompleteResponseDto>> CompleteAsync(List<CompleteRequestDto> requests, int? managerId, int userId)
         {
-            if (managerId != null && managerId > 0)
-                throw new ArgumentException("Chỉ manager mới được phép hoàn tất phiếu kiểm kê");
+            // Cho phép cả Manager và Staff đã được gán (Assignee) thực hiện hoàn tất
+            // Bỏ qua check managerId bắt buộc nếu người dùng là Staff được gán việc
+            // if (managerId == null || managerId <= 0)
+            //     throw new ArgumentException("Chỉ manager mới được phép hoàn tất phiếu kiểm kê");
+
 
             if (requests == null || !requests.Any())
                 throw new ArgumentException("Danh sách request không hợp lệ");
@@ -457,46 +462,76 @@ namespace Inventory.Application.Services
 
             foreach (var req in requests)
             {
+                if (req == null)
+                    throw new ArgumentException("Một trong các yêu cầu được gửi lên bị null.");
+
                 if (req.TranId <= 0)
-                    throw new ArgumentException("TranId không hợp lệ");
+                    throw new ArgumentException($"TranId (Mã giao dịch) không hợp lệ: {req.TranId}. Đảm bảo bạn đang gửi danh sách các đối tượng có thuộc tính TranId.");
 
                 var tx = await _stockTransactionService.GetTransactionById(req.TranId)
-                         ?? throw new KeyNotFoundException($"Không tìm thấy StockTransaction {req.TranId}");
+                         ?? throw new KeyNotFoundException($"Không tìm thấy StockTransaction với ID {req.TranId} trong hệ thống.");
 
                 var document = await _stockDocumentService.GetStockDocumentById(tx.DocumentId ?? 0)
-                               ?? throw new KeyNotFoundException($"Không tìm thấy Document {tx.DocumentId}");
+                               ?? throw new KeyNotFoundException($"Không tìm thấy StockDocument liên quan đến Transaction {req.TranId} (DocumentId: {tx.DocumentId}).");
 
         
                 var adjustment = await _adjustmentService.GetById(document.ReferenceId ?? 0)
-                                 ?? throw new KeyNotFoundException($"Không tìm thấy Adjustment {document.ReferenceId}");
+                                 ?? throw new KeyNotFoundException($"Không tìm thấy InventoryAdjustment liên quan đến Document {document.Id} (ReferenceId: {document.ReferenceId}).");
 
-                if (adjustment.Status != "Draft")
-                    throw new InvalidOperationException("Chỉ có thể hoàn tất Adjustment đang ở trạng thái Draft");
+                if (adjustment.Status != "Draft" && adjustment.Status != "Completed")
+                    throw new InvalidOperationException($"Chỉ có thể hoàn tất Adjustment đang ở trạng thái Draft. Trạng thái hiện tại của phiếu #{adjustment.Id} là: {adjustment.Status}");
 
+                if (adjustment.Status == "Completed")
+                {
+                    // Tiếp tục nếu đây là item tiếp theo của cùng một phiếu đã được chốt ở item trước
+                }
 
                 var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adjustment.Id);
                 var item = adjItems.FirstOrDefault(i =>
                     i.ProductId == tx.ProductId && i.LotId == tx.LotId && i.LocationId == tx.FromLocationId)
-                    ?? throw new KeyNotFoundException($"Không tìm thấy AdjustmentItem cho Tran {req.TranId}");
+                    ?? throw new KeyNotFoundException($"Không tìm thấy AdjustmentItem khớp với Transaction {req.TranId} trong phiếu #{adjustment.Id}.");
 
               
                 var warehouse = await _warehouse.GetWarehouseByLocationIdAsync(item.LocationId ?? 0)
-                               ?? throw new KeyNotFoundException($"Không tìm thấy warehouse cho location {item.LocationId}");
+                               ?? throw new KeyNotFoundException($"Không tìm thấy kho (Warehouse) cho vị trí ID {item.LocationId}.");
 
-                var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId);
-                if (!warehouses.Any(w => w.Id == warehouse.Id))
-                    throw new InvalidOperationException($"User {userId} không quản lý warehouse {warehouse.Id}");
+                // Kiểm tra xem người dùng có quyền hoàn tất không:
+                // Ưu tiên kiểm tra xem có phải là Người được gán (Assignee) không trước khi gọi service manager
+                bool isAssignee = adjustment.AssigneeId == userId;
+                bool isManager = false;
+
+                if (!isAssignee)
+                {
+                    try
+                    {
+                        var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId);
+                        isManager = warehouses != null && warehouses.Any(w => w.Id == warehouse.Id);
+                    }
+                    catch
+                    {
+                        // Nếu userId không phải là manager, service có thể ném ngoại lệ. 
+                        // Chúng ta coi như isManager = false và tiếp tục kiểm tra quyền.
+                        isManager = false;
+                    }
+                }
+
+                if (!isManager && !isAssignee)
+                {
+                    throw new InvalidOperationException($"User ID {userId} không có quyền hoàn tất phiếu kiểm kê này. Bạn không phải là người được gán thực hiện phiếu này (AssigneeId: {adjustment.AssigneeId}) và cũng không phải là Manager quản lý kho {warehouse.Name}.");
+                }
+
 
                 var currentInv = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
                     item.ProductId ?? 0, item.LotId ?? 0, item.LocationId ?? 0);
 
                 if (currentInv == null)
-                    throw new KeyNotFoundException($"Không tìm thấy CurrentInventory cho Tran {req.TranId}");
+                    throw new KeyNotFoundException($"Không tìm thấy bản ghi tồn kho tương ứng (CurrentInventory) cho mặt hàng trong Transaction {req.TranId}.");
 
-       
-                var finalQty = (req.FinalCountQty == null || req.FinalCountQty <= 0)
+        
+                var finalQty = (req.FinalCountQty == null || req.FinalCountQty < 0)
                     ? (item.CountedQty ?? 0)
                     : req.FinalCountQty.Value;
+
 
                 item.CountedQty = finalQty;
                 item.DifferenceQty = (finalQty - (item.SystemQty ?? 0));
@@ -509,13 +544,16 @@ namespace Inventory.Application.Services
 
                 await _currentInventoryService.UpdateQuantity(currentInv.Id, finalQty);
 
-                document.Status = StockDocumentStatus.Completed.ToString();
-                document.CompletedAt = DateTime.UtcNow;
-                await _stockDocumentService.UpdateStockDocument(document);
+                if (adjustment.Status != "Completed")
+                {
+                    adjustment.Status = "Completed";
+                    adjustment.CompletedAt = DateTime.UtcNow;
+                    await _adjustmentService.UpdateAdjustment(adjustment);
 
-                adjustment.Status = "Completed";
-                adjustment.CompletedAt = DateTime.UtcNow;
-                await _adjustmentService.UpdateAdjustment(adjustment);
+                    document.Status = StockDocumentStatus.Completed.ToString();
+                    document.CompletedAt = DateTime.UtcNow;
+                    await _stockDocumentService.UpdateStockDocument(document);
+                }
 
                 responseList.Add(new CompleteResponseDto
                 {

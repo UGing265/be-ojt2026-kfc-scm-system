@@ -23,7 +23,7 @@ namespace Inventory.Application.IRepositories
         Task UpdateAsync(StockDocument stockDocument);
         Task DeleteAsync(StockDocument stockDocument);
         Task<int> CountByStatusAsync(string status, string? documentType = null);
-        Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null, string? search = null);
+        Task<IEnumerable<StockDocument>> GetByLocationIdsAsync(IEnumerable<int> locationIds, string? status = null, string? documentType = null, string? search = null, int? productId = null, int? lotId = null, DateTime? fromDate = null, DateTime? toDate = null, int? createdByUserId = null, string? dateType = null);
         Task<int> CountByStatusAndLocationIdsAsync(string status, IEnumerable<int> locationIds, string? documentType = null);
         Task<List<StockDocument>> GetStockDocumentByDocumentTypeAsync(string type);
         Task<List<StockDocument>> GetPurchaseOrderDocumentByStatusAsync(string status);
