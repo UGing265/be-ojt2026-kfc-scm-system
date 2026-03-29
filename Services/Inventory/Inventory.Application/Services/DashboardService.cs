@@ -299,5 +299,135 @@ namespace Inventory.Application.Services
                 ProductTypeBreakdown = productTypeBreakdown
             };
         }
+
+        public async Task<List<WarehouseInventoryByCategoryDto>> GetWarehouseInventoryByCategoryAsync(int? warehouseId = null)
+        {
+            var warehouses = await _unitOfWork.Warehouse.GetAllAsync();
+            var activeWarehouses = warehouses.Where(w => w.IsActive == true).ToList();
+
+            if (warehouseId.HasValue)
+            {
+                activeWarehouses = activeWarehouses.Where(w => w.Id == warehouseId.Value).ToList();
+                
+                if (!activeWarehouses.Any())
+                {
+                    throw new NotFoundException($"Warehouse with ID {warehouseId.Value} not found");
+                }
+            }
+
+            var warehouseIds = activeWarehouses.Select(w => w.Id).ToList();
+            var allLocations = new List<Location>();
+
+            foreach (var warehouse in warehouseIds)
+            {
+                var locations = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouse);
+                allLocations.AddRange(locations.Where(l => l.IsActive == true));
+            }
+
+            var locationIds = allLocations.Select(l => l.Id).ToList();
+            var allInventories = await _unitOfWork.CurrentInventory.GetByIdsAsync(locationIds);
+            var activeInventories = allInventories.Where(i => i.Product?.IsActive == true).ToList();
+
+            var allCategories = await _unitOfWork.CurrentInventory.GetDistinctCategoriesAsync();
+
+            var result = new List<WarehouseInventoryByCategoryDto>();
+
+            foreach (var warehouse in activeWarehouses)
+            {
+                var warehouseLocations = allLocations.Where(l => l.WarehouseId == warehouse.Id).ToList();
+
+                var warehouseCategoryGroups = activeInventories
+                    .Where(i => warehouseLocations.Any(l => l.Id == i.LocationId))
+                    .Where(i => i.Product?.Category != null && !string.IsNullOrWhiteSpace(i.Product.Category.Name))
+                    .GroupBy(i => i.Product!.Category!.Name!)
+                    .ToDictionary(g => g.Key, g => g.Sum(i => (int)(i.Quantity ?? 0)));
+
+                var warehouseTotalCount = warehouseCategoryGroups.Values.Sum();
+
+                var categoryBreakdown = allCategories.Select(category =>
+                {
+                    var count = warehouseCategoryGroups.TryGetValue(category, out var c) ? c : 0;
+                    var percentage = warehouseTotalCount > 0 ? Math.Round((double)count / warehouseTotalCount * 100, 1) : 0.00;
+
+                    return new CategoryPercentageDto
+                    {
+                        CategoryName = category,
+                        Count = count,
+                        Percentage = percentage
+                    };
+                }).ToList();
+
+                result.Add(new WarehouseInventoryByCategoryDto
+                {
+                    WarehouseId = warehouse.Id,
+                    WarehouseName = warehouse.Name,
+                    TotalCount = warehouseTotalCount,
+                    CategoryBreakdown = categoryBreakdown
+                });
+            }
+
+            return result;
+        }
+
+        public async Task<List<WarehouseInventoryByCategoryDto>> GetManagerWarehouseInventoryByCategoryAsync(int managerId)
+        {
+            var warehouses = await _unitOfWork.Warehouse.GetAllAsync();
+            var activeWarehouses = warehouses.Where(w => w.IsActive == true && w.ManagerId == managerId).ToList();
+            
+            if (!activeWarehouses.Any())
+            {
+                throw new NotFoundException("Không tìm thấy kho nào được quản lý bởi người dùng này");
+            }
+
+            var result = new List<WarehouseInventoryByCategoryDto>();
+
+            foreach (var warehouse in activeWarehouses)
+            {
+                var warehouseDto = await ProcessWarehouseToCategoryDtoAsync(warehouse);
+                result.Add(warehouseDto);
+            }
+
+            return result;
+        }
+
+        private async Task<WarehouseInventoryByCategoryDto> ProcessWarehouseToCategoryDtoAsync(Warehouse warehouse)
+        {
+            var locations = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouse.Id);
+            var activeLocations = locations.Where(l => l.IsActive == true).ToList();
+
+            var locationIds = activeLocations.Select(l => l.Id).ToList();
+            var allInventories = await _unitOfWork.CurrentInventory.GetByIdsAsync(locationIds);
+            var activeInventories = allInventories.Where(i => i.Product?.IsActive == true).ToList();
+
+            var allCategories = await _unitOfWork.CurrentInventory.GetDistinctCategoriesAsync();
+
+            var warehouseCategoryGroups = activeInventories
+                .Where(i => i.Product?.Category != null && !string.IsNullOrWhiteSpace(i.Product.Category.Name))
+                .GroupBy(i => i.Product!.Category!.Name!)
+                .ToDictionary(g => g.Key, g => g.Sum(i => (int)(i.Quantity ?? 0)));
+
+            var warehouseTotalCount = warehouseCategoryGroups.Values.Sum();
+
+            var categoryBreakdown = allCategories.Select(category =>
+            {
+                var count = warehouseCategoryGroups.TryGetValue(category, out var c) ? c : 0;
+                var percentage = warehouseTotalCount > 0 ? Math.Round((double)count / warehouseTotalCount * 100, 1) : 0.00;
+
+                return new CategoryPercentageDto
+                {
+                    CategoryName = category,
+                    Count = count,
+                    Percentage = percentage
+                };
+            }).ToList();
+
+            return new WarehouseInventoryByCategoryDto
+            {
+                WarehouseId = warehouse.Id,
+                WarehouseName = warehouse.Name,
+                TotalCount = warehouseTotalCount,
+                CategoryBreakdown = categoryBreakdown
+            };
+        }
     }
 }

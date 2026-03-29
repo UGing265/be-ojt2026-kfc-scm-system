@@ -114,6 +114,7 @@ namespace Inventory.Infrastructure.Repositories
         {
             return await _context.CurrentInventories
                 .Include(ci => ci.Product)
+                .ThenInclude(p => p.Category)
                 .Where(ci => ids.Contains(ci.Id))
                 .ToListAsync();
         }
@@ -153,6 +154,15 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.Products
                  .Where(p => p.IsActive == true && !string.IsNullOrWhiteSpace(p.ProductType))
                  .Select(p => p.ProductType!)
+                 .Distinct()
+                 .ToListAsync();
+        }
+
+        public async Task<List<string>> GetDistinctCategoriesAsync()
+        {
+            return await _context.Products
+                 .Where(p => p.IsActive == true && p.Category != null && !string.IsNullOrWhiteSpace(p.Category.Name))
+                 .Select(p => p.Category!.Name!)
                  .Distinct()
                  .ToListAsync();
         }

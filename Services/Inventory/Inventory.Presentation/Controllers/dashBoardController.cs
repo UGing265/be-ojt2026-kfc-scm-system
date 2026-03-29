@@ -88,7 +88,7 @@ namespace Inventory.Presentation.Controllers
 
 
         [HttpGet("warehouse-inventory")]
-        [SwaggerOperation(Summary = "Lấy thông tin tất cả warehouse hoặc search theo Id của warehouse đó (ADMIN)")]
+        [SwaggerOperation(Summary = "Lấy thông tin productType của tất cả warehouse hoặc search theo Id của warehouse đó (ADMIN)")]
         public async Task<IActionResult> GetWarehouseInventory([FromQuery] int? warehouseId = null)
         {
             try
@@ -116,7 +116,7 @@ namespace Inventory.Presentation.Controllers
 
 
         [HttpGet("manager-warehouse-inventory")]
-        [SwaggerOperation(Summary = "Lấy thông tin những warehouse thuộc quyêng điều hành của manager X")]
+        [SwaggerOperation(Summary = "Lấy thông tin những productType của warehouse thuộc quyền điều hành của manager X")]
         public async Task<IActionResult> GetManagerWarehouseInventory()
         {
             try
@@ -135,6 +135,74 @@ namespace Inventory.Presentation.Controllers
 
                 // Pass userId (extracted from JWT) to service
                 var result = await _dashboardService.GetManagerWarehouseInventoryAsync(userId);
+
+                if (result == null || !result.Any())
+                {
+                    return NotFound(new { Message = "Không tìm thấy warehouse hoặc quyền truy cập bị từ chối." });
+                }
+
+                return Ok(result);
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Forbid(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        [HttpGet("warehouse-inventory-by-category")]
+        [SwaggerOperation(Summary = "Lấy thông tin tất cả warehouse hoặc search theo Id của warehouse đó theo category (ADMIN)")]
+        public async Task<IActionResult> GetWarehouseInventoryByCategory([FromQuery] int? warehouseId = null)
+        {
+            try
+            {
+                // Extract JWT claims and verify Admin role
+                var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value;
+                if (string.IsNullOrEmpty(roleClaim) || !roleClaim.Equals("Admin", StringComparison.OrdinalIgnoreCase))
+                {
+                    return StatusCode(403, "Từ chối quyền truy cập. Yêu cầu là Admin.");
+                }
+                
+                var result = await _dashboardService.GetWarehouseInventoryByCategoryAsync(warehouseId);
+                return Ok(result);
+            }
+            catch (NotFoundException ex)
+            {
+                return NotFound(new { Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        [HttpGet("manager-warehouse-inventory-by-category")]
+        [SwaggerOperation(Summary = "Lấy thông tin những warehouse thuộc quyền điều hành của manager X theo category")]
+        public async Task<IActionResult> GetManagerWarehouseInventoryByCategory()
+        {
+            try
+            {
+                // Extract JWT claims in controller
+                var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                var roleClaim = User.FindFirst(ClaimTypes.Role)?.Value;
+
+                if (string.IsNullOrEmpty(userIdClaim) || string.IsNullOrEmpty(roleClaim))
+                {
+                    return StatusCode(401, "Người dùng không có quyền sử dụng chức năng này.");
+                }
+
+                var userId = int.Parse(userIdClaim);
+                var userRole = roleClaim;
+
+                // Pass userId (extracted from JWT) to service
+                var result = await _dashboardService.GetManagerWarehouseInventoryByCategoryAsync(userId);
 
                 if (result == null || !result.Any())
                 {
