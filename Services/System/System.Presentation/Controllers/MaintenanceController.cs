@@ -21,6 +21,7 @@ namespace System.Presentation.Controllers
 
         [HttpGet("status")]
         [AllowAnonymous]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetStatus()
         {
             var active = await _maintenanceService.GetActiveMaintenanceAsync();
@@ -42,9 +43,10 @@ namespace System.Presentation.Controllers
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
+        [ProducesResponseType(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAll(
-            [FromQuery] int page = 1, 
-            [FromQuery] int pageSize = 10, 
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10,
             [FromQuery] string? keyword = null)
         {
             var (items, totalCount) = await _maintenanceService.GetPagedMaintenanceAsync(page, pageSize, keyword);
@@ -59,6 +61,8 @@ namespace System.Presentation.Controllers
 
         [HttpGet("{id}")]
         [Authorize(Roles = "Admin")]
+        [ProducesResponseType(typeof(MaintenanceResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> GetById(string id)
         {
             var ticket = await _maintenanceService.GetByIdAsync(id);
@@ -68,6 +72,8 @@ namespace System.Presentation.Controllers
 
         [HttpPost]
         [Authorize(Roles = "Admin")]
+        [ProducesResponseType(typeof(MaintenanceResponse), StatusCodes.Status201Created)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Create([FromBody] CreateMaintenanceRequest request)
         {
             try
@@ -84,6 +90,9 @@ namespace System.Presentation.Controllers
 
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status409Conflict)]
         public async Task<IActionResult> Update(string id, [FromBody] UpdateMaintenanceRequest request)
         {
             try
@@ -100,6 +109,8 @@ namespace System.Presentation.Controllers
 
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
         public async Task<IActionResult> Delete(string id)
         {
             var success = await _maintenanceService.DeleteTicketAsync(id);
