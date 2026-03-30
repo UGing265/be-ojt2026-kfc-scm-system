@@ -120,9 +120,10 @@ namespace Inventory.Infrastructure.Repositories
         public async Task<List<CurrentInventory>> GetCurrentInventoriesByLocationIdsAsync(List<int> locationIds)
         {
             if (locationIds == null || !locationIds.Any())
-                throw new ArgumentException("Danh sách locationId không được rỗng");
+                return new List<CurrentInventory>();
 
             var inventories = await _context.CurrentInventories
+                .Include(ci => ci.Product)
                 .Where(inv => inv.LocationId.HasValue && locationIds.Contains(inv.LocationId.Value))
                 .ToListAsync();
 

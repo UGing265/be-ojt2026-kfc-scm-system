@@ -186,7 +186,7 @@ namespace Inventory.Application.Services
 
             // Get all inventories for all locations
             var locationIds = allLocations.Select(l => l.Id).ToList();
-            var allInventories = await _unitOfWork.CurrentInventory.GetByIdsAsync(locationIds);
+            var allInventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLocationIdsAsync(locationIds);
             var activeInventories = allInventories.Where(i => i.Product?.IsActive == true).ToList();
 
             // Get all product types
@@ -233,26 +233,63 @@ namespace Inventory.Application.Services
             return result;
         }
 
-        public async Task<List<WarehouseInventoryDto>> GetManagerWarehouseInventoryAsync(int managerId)
+        public async Task<ManagerInventoryDashboardDto> GetManagerWarehouseInventoryAsync(int managerId, int? warehouseId = null)
         {
-            // Get all active warehouses
+            // Get all active warehouses for this manager
             var warehouses = await _unitOfWork.Warehouse.GetAllAsync();
-            var activeWarehouses = warehouses.Where(w => w.IsActive == true && w.ManagerId == managerId).ToList();
+            var query = warehouses.Where(w => w.IsActive == true && w.ManagerId == managerId);
+
+            if (warehouseId.HasValue)
+            {
+                query = query.Where(w => w.Id == warehouseId.Value);
+            }
+
+            var activeWarehouses = query.ToList();
             
             if (!activeWarehouses.Any())
             {
+                if (warehouseId.HasValue)
+                {
+                    throw new NotFoundException($"Không tìm thấy kho có ID {warehouseId.Value} được quản lý bởi người dùng này.");
+                }
                 throw new NotFoundException("Không tìm thấy kho nào được quản lý bởi người dùng này");
             }
 
-            var result = new List<WarehouseInventoryDto>();
+            var warehouseList = new List<WarehouseInventoryDto>();
 
             foreach (var warehouse in activeWarehouses)
             {
                 var warehouseDto = await ProcessWarehouseToDtoAsync(warehouse);
-                result.Add(warehouseDto);
+                warehouseList.Add(warehouseDto);
             }
 
-            return result;
+            // Aggregate results for the summary
+            var allProductTypes = await _unitOfWork.CurrentInventory.GetDistinctProductTypesAsync();
+            var grandTotalCount = warehouseList.Sum(w => (long)w.TotalCount);
+            
+            var summaryBreakdown = allProductTypes.Select(productType =>
+            {
+                long totalCount = warehouseList.Sum(w => (long)(w.ProductTypeBreakdown.FirstOrDefault(pt => pt.ProductType == productType)?.Count ?? 0));
+                double percentage = grandTotalCount > 0 ? Math.Round((double)totalCount / grandTotalCount * 100, 2) : 0.00;
+
+                return new SummaryBreakdownDto
+                {
+                    ProductType = productType,
+                    TotalCount = totalCount,
+                    Percentage = percentage
+                };
+            }).OrderByDescending(s => s.TotalCount).ToList();
+
+            return new ManagerInventoryDashboardDto
+            {
+                Summary = new InventorySummaryDto
+                {
+                    GrandTotalCount = grandTotalCount,
+                    TotalWarehouses = activeWarehouses.Count,
+                    SummaryBreakdown = summaryBreakdown
+                },
+                Warehouses = warehouseList
+            };
         }
 
         private async Task<WarehouseInventoryDto> ProcessWarehouseToDtoAsync(Warehouse warehouse)
@@ -263,7 +300,7 @@ namespace Inventory.Application.Services
 
             // Get all inventories for these locations
             var locationIds = activeLocations.Select(l => l.Id).ToList();
-            var allInventories = await _unitOfWork.CurrentInventory.GetByIdsAsync(locationIds);
+            var allInventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLocationIdsAsync(locationIds);
             var activeInventories = allInventories.Where(i => i.Product?.IsActive == true).ToList();
 
             // Get all product types
@@ -273,7 +310,7 @@ namespace Inventory.Application.Services
             var warehouseProductTypeGroups = activeInventories
                 .Where(i => !string.IsNullOrWhiteSpace(i.Product?.ProductType))
                 .GroupBy(i => i.Product!.ProductType!)
-                .ToDictionary(g => g.Key, g => g.Sum(i => (int)(i.Quantity ?? 0)));
+                .ToDictionary(g => g.Key, g => g.Sum(i => (long)(i.Quantity ?? 0)));
 
             var warehouseTotalCount = warehouseProductTypeGroups.Values.Sum();
 
