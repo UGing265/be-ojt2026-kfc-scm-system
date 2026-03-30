@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Swashbuckle.AspNetCore.Annotations;
 using System;
 using System.Application.IServices;
 using System.Application.DTOs.Maintenance;
@@ -10,6 +11,8 @@ namespace System.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [SwaggerResponse(StatusCodes.Status200OK, Description = "No active maintenance")]
+    [SwaggerResponse(StatusCodes.Status200OK, Description = "Active maintenance found", Type = typeof(object))]
     public class MaintenanceController : ControllerBase
     {
         private readonly IMaintenanceService _maintenanceService;
@@ -21,7 +24,7 @@ namespace System.Presentation.Controllers
 
         [HttpGet("status")]
         [AllowAnonymous]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [SwaggerOperation(Summary = "Get active maintenance status")]
         public async Task<IActionResult> GetStatus()
         {
             var active = await _maintenanceService.GetActiveMaintenanceAsync();
@@ -43,7 +46,7 @@ namespace System.Presentation.Controllers
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        [ProducesResponseType(StatusCodes.Status200OK)]
+        [SwaggerOperation(Summary = "Get paginated list of maintenance tickets")]
         public async Task<IActionResult> GetAll(
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 10,
@@ -61,8 +64,9 @@ namespace System.Presentation.Controllers
 
         [HttpGet("{id}")]
         [Authorize(Roles = "Admin")]
-        [ProducesResponseType(typeof(MaintenanceResponse), StatusCodes.Status200OK)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [SwaggerOperation(Summary = "Get maintenance ticket by ID")]
+        [SwaggerResponse(StatusCodes.Status200OK, Description = "Ticket found")]
+        [SwaggerResponse(StatusCodes.Status404NotFound, Description = "Ticket not found")]
         public async Task<IActionResult> GetById(string id)
         {
             var ticket = await _maintenanceService.GetByIdAsync(id);
@@ -72,8 +76,9 @@ namespace System.Presentation.Controllers
 
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        [ProducesResponseType(typeof(MaintenanceResponse), StatusCodes.Status201Created)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [SwaggerOperation(Summary = "Create new maintenance ticket")]
+        [SwaggerResponse(StatusCodes.Status201Created, Description = "Ticket created successfully")]
+        [SwaggerResponse(StatusCodes.Status409Conflict, Description = "Overlapping maintenance window or validation failed")]
         public async Task<IActionResult> Create([FromBody] CreateMaintenanceRequest request)
         {
             try
@@ -90,9 +95,10 @@ namespace System.Presentation.Controllers
 
         [HttpPut("{id}")]
         [Authorize(Roles = "Admin")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
-        [ProducesResponseType(StatusCodes.Status409Conflict)]
+        [SwaggerOperation(Summary = "Update maintenance ticket")]
+        [SwaggerResponse(StatusCodes.Status204NoContent, Description = "Ticket updated successfully")]
+        [SwaggerResponse(StatusCodes.Status404NotFound, Description = "Ticket not found")]
+        [SwaggerResponse(StatusCodes.Status409Conflict, Description = "Overlapping maintenance window or validation failed")]
         public async Task<IActionResult> Update(string id, [FromBody] UpdateMaintenanceRequest request)
         {
             try
@@ -109,8 +115,9 @@ namespace System.Presentation.Controllers
 
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
-        [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        [SwaggerOperation(Summary = "Cancel maintenance ticket")]
+        [SwaggerResponse(StatusCodes.Status204NoContent, Description = "Ticket cancelled successfully")]
+        [SwaggerResponse(StatusCodes.Status404NotFound, Description = "Ticket not found")]
         public async Task<IActionResult> Delete(string id)
         {
             var success = await _maintenanceService.DeleteTicketAsync(id);
