@@ -1,4 +1,4 @@
-﻿using BuildingBlocks.Exceptions;
+using BuildingBlocks.Exceptions;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -117,7 +117,7 @@ namespace Inventory.Presentation.Controllers
 
         [HttpGet("manager-warehouse-inventory")]
         [SwaggerOperation(Summary = "Lấy thông tin những warehouse thuộc quyêng điều hành của manager X")]
-        public async Task<IActionResult> GetManagerWarehouseInventory()
+        public async Task<IActionResult> GetManagerWarehouseInventory([FromQuery] int? warehouseId = null)
         {
             try
             {
@@ -133,10 +133,10 @@ namespace Inventory.Presentation.Controllers
                 var userId = int.Parse(userIdClaim);
                 var userRole = roleClaim;
 
-                // Pass userId (extracted from JWT) to service
-                var result = await _dashboardService.GetManagerWarehouseInventoryAsync(userId);
+                // Pass userId and warehouseId to service
+                var result = await _dashboardService.GetManagerWarehouseInventoryAsync(userId, warehouseId);
 
-                if (result == null || !result.Any())
+                if (result == null || (result.Warehouses == null || !result.Warehouses.Any()))
                 {
                     return NotFound(new { Message = "Không tìm thấy warehouse hoặc quyền truy cập bị từ chối." });
                 }
