@@ -12,7 +12,6 @@ public class TransferOrderDetailDto
     public string? CreatedByName { get; set; }
     public string? Note { get; set; }
     public DateTime? CreatedAt { get; set; }
-    public DateTime? PlannedDate { get; set; }
     public DateTime? ConfirmedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
     public int? StockDocumentId { get; set; }
