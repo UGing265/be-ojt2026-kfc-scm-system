@@ -170,6 +170,10 @@ namespace Inventory.Infrastructure.Repositories
             if (searchDto.AuthorizedLocationIds != null && searchDto.AuthorizedLocationIds.Any())
                 query = query.Where(x => x.po.ToLocationId.HasValue && searchDto.AuthorizedLocationIds.Contains(x.po.ToLocationId.Value));
 
+            if (searchDto.CreatorManagerId.HasValue)
+                query = query.Where(x => x.po.CreatedById == searchDto.CreatorManagerId.Value);
+                // Note: CreatorManagerId = -1 is used to return no results for staff with no assigned manager
+
             // Sắp xếp mới nhất lên đầu
             query = query.OrderByDescending(x => x.po.CreatedAt);
 

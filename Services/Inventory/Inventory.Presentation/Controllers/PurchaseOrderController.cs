@@ -24,11 +24,40 @@ namespace Inventory.Presentation.Controllers
 
         // GET /api/PurchaseOrders/search?search=abc&status=Draft&page=1&pageSize=10
         [HttpGet("search")]
-        public async Task<ActionResult<PagedResultDto<PurchaseOrderResponseDto>>> Search([FromQuery] PurchaseOrderSearchDto searchDto, [FromQuery] int? managerId)
+        public async Task<ActionResult<PagedResultDto<PurchaseOrderResponseDto>>> Search([FromQuery] PurchaseOrderSearchDto searchDto)
         {
-            if (managerId.HasValue && managerId > 0)
+            // Get current user's role and ID using existing helper methods
+            var currentUserRole = GetUserRole();
+            var currentUserId = GetUserId();
+            
+            // Apply role-based filtering - only admins can see all POs
+            if (currentUserRole != "Admin")
             {
-                var authLocationIds = await _purchaseOrderOrchestrate.GetAuthorizedLocationIdsAsync(managerId.Value);
+                if (currentUserRole == "Manager")
+                {
+                    // Managers see only POs they created
+                    searchDto.CreatorManagerId = currentUserId;
+                }
+                else
+                {
+                    // Staff see only POs created by their assigned manager
+                    var staffManagerId = GetManagerId();
+                    if (staffManagerId.HasValue)
+                    {
+                        searchDto.CreatorManagerId = staffManagerId.Value;
+                    }
+                    else
+                    {
+                        // Staff with no assigned manager should see no POs
+                        searchDto.CreatorManagerId = -1; // This will return no results
+                    }
+                }
+            }
+
+            // Keep existing location authorization for managers (if CreatorManagerId is valid)
+            if (searchDto.CreatorManagerId.HasValue && searchDto.CreatorManagerId > 0)
+            {
+                var authLocationIds = await _purchaseOrderOrchestrate.GetAuthorizedLocationIdsAsync(searchDto.CreatorManagerId.Value);
                 searchDto.AuthorizedLocationIds = authLocationIds.ToList();
             }
 
@@ -146,7 +175,11 @@ namespace Inventory.Presentation.Controllers
                 return managerId;
             return null;
         }
-
+        private string? GetUserRole()
+        {
+            var claim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role);
+            return claim?.Value;
+        }
         private int GetUserId()
         {
             var claim = User.Claims.FirstOrDefault(c => c.Type == System.Security.Claims.ClaimTypes.NameIdentifier);
