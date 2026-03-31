@@ -163,7 +163,6 @@ namespace Inventory.Application.Services
                 ToLocationId = dto.ToLocationId,
                 Status = Draft,
                 CreatedAt = now,
-                PlannedDate = dto.PlannedDate,
                 CreatedById = userId,
                 CreatedByName = userName,
                 Note = dto.Note
@@ -271,7 +270,6 @@ namespace Inventory.Application.Services
                 throw new BadRequestException("ToLocationId is required.");
 
             order.Note = dto.Note;
-            order.PlannedDate = dto.PlannedDate;
             await _unitOfWork.TransferOrder.UpdateAsync(order);
 
             // Đồng bộ location vào StockDocument + StockTransactions
@@ -884,7 +882,6 @@ namespace Inventory.Application.Services
                 CreatedByName = o.CreatedByName,
                 Note = o.Note,
                 CreatedAt = o.CreatedAt,
-                PlannedDate = o.PlannedDate,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt,
                 StockDocumentId = stockDocumentId,
@@ -973,7 +970,6 @@ namespace Inventory.Application.Services
                 ToLocationId = dto.ToLocationId,
                 Status = Draft,
                 CreatedAt = now,
-                PlannedDate = dto.PlannedDate,
                 CreatedById = userId,
                 CreatedByName = userName,
                 Note = dto.Note
