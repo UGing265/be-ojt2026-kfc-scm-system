@@ -22,7 +22,6 @@ public partial class TransferOrder
     public string? Note { get; set; }
 
     public DateTime? CreatedAt { get; set; }
-    public DateTime? PlannedDate { get; set; }
 
     public DateTime? ConfirmedAt { get; set; }
 
