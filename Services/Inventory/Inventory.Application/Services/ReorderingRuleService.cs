@@ -17,25 +17,18 @@ namespace Inventory.Application.Services
         }
         public async Task<ReOrderingRuleDto> CreateReOrderingRuleAsync(CreateReorderingRuleRequest request)
         {
-            // Validate product exists
-            var product = await _unitOfWork.Product.GetByIdAsync(request.ProductId);
-            if (product == null)
+            // Validate product warehouse exists
+            var productWarehouse = await _unitOfWork.ProductWarehouse.GetByIdAsync(request.ProductWarehouseId);
+            if (productWarehouse == null)
             {
-                throw new KeyNotFoundException($"Không tìm thấy sản phẩm với ID {request.ProductId}");
+                throw new KeyNotFoundException($"Không tìm thấy sản phẩm trong kho với ID {request.ProductWarehouseId}");
             }
 
-            //check valid location
-            var location = await _unitOfWork.Location.GetByIdAsync(request.LocationId);
-            if (location == null)
-            {
-                throw new KeyNotFoundException($"Không tìm thấy địa điểm với ID {request.LocationId}");
-            }
-
-             // Check if rule already exists for this product and location
-             var existingRule = await _unitOfWork.ReorderingRule.CheckExistingReorderRuleAsync(request.LocationId, request.ProductId);
+             // Check if rule already exists for this product warehouse
+             var existingRule = await _unitOfWork.ReorderingRule.CheckExistingReorderRuleAsync(request.ProductWarehouseId);
              if (existingRule != null) 
              {
-                throw new InvalidOperationException($"Quy tắc đặt hàng đã tồn tại cho sản phẩm ID {request.ProductId} và địa điểm ID {request.LocationId}");
+                throw new InvalidOperationException($"Quy tắc đặt hàng đã tồn tại cho sản phẩm kho ID {request.ProductWarehouseId}");
              }
 
 
@@ -68,8 +61,7 @@ namespace Inventory.Application.Services
             // Create new reordering rule
             var reorderingRule = new ReorderingRule
             {
-                ProductId = request.ProductId,
-                LocationId = request.LocationId,
+                ProductWarehouseId = request.ProductWarehouseId,
                 MinQty = request.MinQty,
                 MaxQty = request.MaxQty,
                 TriggerType = request.TriggerType ?? ReorderingRuleTrigger.Manual.ToString(),
@@ -83,8 +75,7 @@ namespace Inventory.Application.Services
             return new ReOrderingRuleDto
             {
                 Id = createdRule.Id,
-                ProductId = createdRule.ProductId.Value,
-                LocationId = createdRule.LocationId.Value,
+                ProductWarehouseId = createdRule.ProductWarehouseId,
                 MinQty = createdRule.MinQty,
                 MaxQty = createdRule.MaxQty,
                 TriggerType = createdRule.TriggerType,
@@ -93,9 +84,9 @@ namespace Inventory.Application.Services
             };
         }
 
-        public async Task<bool> DeleteReOrderingRuleAsync(int locationId, int productId)
+        public async Task<bool> DeleteReOrderingRuleAsync(int productWarehouseId)
         {
-            var reorderRule = await _unitOfWork.ReorderingRule.DeleteReorderingRuleAsync(locationId, productId);
+            var reorderRule = await _unitOfWork.ReorderingRule.DeleteReorderingRuleAsync(productWarehouseId);
             if (reorderRule == null)
             {
                 throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng này");
@@ -104,20 +95,19 @@ namespace Inventory.Application.Services
             return true;
         }
 
-        public async Task<PagedResultDto<ReOrderingRuleDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? locationId = null)
+        public async Task<PagedResultDto<ReOrderingRuleDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? productWarehouseId = null)
         {
             if (page < 1)
                 throw new InvalidOperationException("Trang phải lớn hơn 0.");
             if (pageSize < 1 || pageSize > 100)
                 throw new InvalidOperationException("Kích thước trang phải từ 1 đến 100.");
 
-            var (reorderingRules, totalCount) = await _unitOfWork.ReorderingRule.GetPaginatedAsync(page, pageSize, isActive, search, locationId);
+            var (reorderingRules, totalCount) = await _unitOfWork.ReorderingRule.GetPaginatedAsync(page, pageSize, isActive, search, productWarehouseId);
             
             var data = reorderingRules.Select(rule => new ReOrderingRuleDto
             {
                 Id = rule.Id,
-                ProductId = rule.ProductId,
-                LocationId = rule.LocationId,
+                ProductWarehouseId = rule.ProductWarehouseId,
                 MinQty = rule.MinQty,
                 MaxQty = rule.MaxQty,
                 TriggerType = rule.TriggerType,
@@ -139,30 +129,11 @@ namespace Inventory.Application.Services
             };
         }
 
-        public async Task<List<ReOrderingRuleDto>> GetReOrderingRuleByLocationIdAsync(int locationId)
-        {
-            var reorderRules = await _unitOfWork.ReorderingRule.GetReOrderingRuleByLocationIdAsync(locationId);
-            if (reorderRules == null || !reorderRules.Any())
-            {
-                throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng cho địa điểm này.");
-            }
 
-            return reorderRules.Select(reorderRule => new ReOrderingRuleDto
-            {
-                Id = reorderRule.Id,
-                ProductId = reorderRule.ProductId,
-                LocationId = reorderRule.LocationId,
-                MinQty = reorderRule.MinQty,
-                MaxQty = reorderRule.MaxQty,
-                TriggerType = reorderRule.TriggerType,
-                IsActive = reorderRule.IsActive,
-                CreatedAt = reorderRule.CreatedAt
-            }).ToList();
-        }
 
-        public async Task<bool> ReActivateReOrderingRuleAsync(int locationId, int productId)
+        public async Task<bool> ReActivateReOrderingRuleAsync(int productWarehouseId)
         {
-            var reorderRule = await _unitOfWork.ReorderingRule.ReActivateReOrderingRuleAsync(locationId, productId);
+            var reorderRule = await _unitOfWork.ReorderingRule.ReActivateReOrderingRuleAsync(productWarehouseId);
             if (reorderRule == null)
             {
                 throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng này");
@@ -171,9 +142,9 @@ namespace Inventory.Application.Services
             return true;
         }
 
-        public async Task<ReOrderingRuleDto> UpdaReOrOrderingRuleAsync(UpdateReorderingRuleRequest request, int locationId, int productId)
+        public async Task<ReOrderingRuleDto> UpdaReOrOrderingRuleAsync(UpdateReorderingRuleRequest request, int productWarehouseId)
         {
-            var reorderRule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(locationId, productId);
+            var reorderRule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(productWarehouseId);
             if (reorderRule == null)
             {
                 throw new KeyNotFoundException("Quy tắc đặt hàng này không tồn tại.");
@@ -205,8 +176,7 @@ namespace Inventory.Application.Services
             return new ReOrderingRuleDto
             {
                 Id = reorderRule.Id,
-                ProductId = reorderRule.ProductId.Value,
-                LocationId = reorderRule.LocationId.Value,
+                ProductWarehouseId = reorderRule.ProductWarehouseId,
                 MinQty = reorderRule.MinQty,
                 MaxQty = reorderRule.MaxQty,
                 TriggerType = reorderRule.TriggerType,

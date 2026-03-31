@@ -32,4 +32,6 @@ public partial class Warehouse
     public DateTime? UpdatedAt { get; set; }
 
     public virtual ICollection<Location> Locations { get; set; } = new List<Location>();
+
+    public virtual ICollection<ProductWarehouse> ProductWarehouses { get; set; } = new List<ProductWarehouse>();
 }

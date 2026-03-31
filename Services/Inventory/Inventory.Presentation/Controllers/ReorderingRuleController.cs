@@ -54,34 +54,17 @@ namespace Inventory.Presentation.Controllers
             }
         }
 
-        [HttpGet("{locationId}")]
-        [SwaggerOperation(Summary = "Get reordering rule base on location")]
-        public async Task<IActionResult> GetReorderingRuleByLocationId(int locationId)
-        {
-            try
-            {
-                var result = await _reorderingRuleService.GetReOrderingRuleByLocationIdAsync(locationId);
-                return Ok(result);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                return NotFound(new { Message = ex.Message });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(new { Message = ex.Message });
-            }
-        }
+
 
 
         [HttpGet]
         [SwaggerOperation(Summary = "Get all reordering rule in db with pagination and filtering")]
         public async Task<IActionResult> GetReorderingRules([FromQuery] int page = 1, [FromQuery] int pageSize = 10,
-            [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? locationId = null)
+            [FromQuery] bool? isActive = null, [FromQuery] string? search = null, [FromQuery] int? productWarehouseId = null)
         {
             try
             {
-                var result = await _reorderingRuleService.GetPaginatedAsync(page, pageSize, isActive, search, locationId);
+                var result = await _reorderingRuleService.GetPaginatedAsync(page, pageSize, isActive, search, productWarehouseId);
                 return Ok(result);
             }
             catch (InvalidOperationException ex)
@@ -95,13 +78,13 @@ namespace Inventory.Presentation.Controllers
         }
 
 
-        [HttpDelete("{locationId}/{productId}")]
-        [SwaggerOperation(Summary = "Soft delete reordering rule {location & product id required}")]
-        public async Task<IActionResult> DeleteReorderingRule(int locationId, int productId)
+        [HttpDelete("{productWarehouseId}")]
+        [SwaggerOperation(Summary = "Soft delete reordering rule {productWarehouseId required}")]
+        public async Task<IActionResult> DeleteReorderingRule(int productWarehouseId)
         {
             try
             {
-                var result = await _reorderingRuleService.DeleteReOrderingRuleAsync(locationId, productId);
+                var result = await _reorderingRuleService.DeleteReOrderingRuleAsync(productWarehouseId);
                 return NoContent();
             }
             catch (KeyNotFoundException ex)
@@ -115,13 +98,13 @@ namespace Inventory.Presentation.Controllers
         }
 
 
-        [HttpPost("{locationId}/{productId}/reactivate")]
-        [SwaggerOperation(Summary = "reactive reordering rule {location & product id required}")]
-        public async Task<IActionResult> ReactivateReorderingRule(int locationId, int productId)
+        [HttpPost("{productWarehouseId}/reactivate")]
+        [SwaggerOperation(Summary = "reactive reordering rule {productWarehouseId required}")]
+        public async Task<IActionResult> ReactivateReorderingRule(int productWarehouseId)
         {
             try
             {
-                var result = await _reorderingRuleService.ReActivateReOrderingRuleAsync(locationId, productId);
+                var result = await _reorderingRuleService.ReActivateReOrderingRuleAsync(productWarehouseId);
                 return NoContent();
             }
             catch (KeyNotFoundException ex)
@@ -134,9 +117,9 @@ namespace Inventory.Presentation.Controllers
             }
         }
 
-        [HttpPut("{locationId}/{productId}")]
-        [SwaggerOperation(Summary = "Update reordering rule {location & product id required}")]
-        public async Task<IActionResult> UpdateReorderingRule(int locationId, int productId, UpdateReorderingRuleRequest request)
+        [HttpPut("{productWarehouseId}")]
+        [SwaggerOperation(Summary = "Update reordering rule {productWarehouseId required}")]
+        public async Task<IActionResult> UpdateReorderingRule(int productWarehouseId, UpdateReorderingRuleRequest request)
         {
             var validation = new UpdateReorderingRuleValidation();
             var validationResult = await validation.ValidateAsync(request);
@@ -147,7 +130,7 @@ namespace Inventory.Presentation.Controllers
 
             try
             {
-                var result = await _reorderingRuleService.UpdaReOrOrderingRuleAsync(request, locationId, productId);
+                var result = await _reorderingRuleService.UpdaReOrOrderingRuleAsync(request, productWarehouseId);
                 return Ok(result);
             }
             catch (KeyNotFoundException ex)
