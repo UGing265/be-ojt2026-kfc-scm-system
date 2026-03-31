@@ -647,6 +647,12 @@ namespace Inventory.Application.Services
                 po.ConfirmedAt = DateTime.UtcNow;
                 await _purchaseOrderService.UpdatePurchaseOrder(po);
 
+                // Update Origin if provided
+                if (!string.IsNullOrEmpty(input.Origin))
+                {
+                    existingDoc.Origin = input.Origin;
+                }
+
                 existingDoc.Status = StockDocumentStatus.Confirmed.ToString();
                 existingDoc.CreatedAt = DateTime.UtcNow;
                 await _stockDocumentService.UpdateStockDocument(existingDoc);
@@ -675,6 +681,7 @@ namespace Inventory.Application.Services
                     DocumentType = StockDocumentType.PurchaseOrder.ToString(),
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
+                    Origin = input.Origin,
                     FromLocationId = input.SupplierId,
                     ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Confirmed.ToString(),
