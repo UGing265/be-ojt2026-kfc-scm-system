@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs.Dashboard;
+using Inventory.Application.DTOs.Dashboard;
 using Inventory.Application.DTOs.DashBoard;
 
 namespace Inventory.Application.IServices
@@ -8,6 +8,6 @@ namespace Inventory.Application.IServices
         Task<List<ParentCategoryGroupDto>> GetProductCountByParentCategoryAsync();
         Task<DashboardTrendResponseDto> GetInventoryTrendAsync(DateTime startDate, DateTime endDate, IEnumerable<int>? warehouseIds = null);
         Task<List<WarehouseInventoryDto>> GetWarehouseInventoryAsync(int? warehouseId = null);
-        Task<List<WarehouseInventoryDto>> GetManagerWarehouseInventoryAsync(int warehouseId);
+        Task<ManagerInventoryDashboardDto> GetManagerWarehouseInventoryAsync(int managerId, int? warehouseId = null);
     }
 }
