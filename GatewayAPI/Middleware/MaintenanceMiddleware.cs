@@ -11,7 +11,6 @@ namespace GatewayAPI.Middleware
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IConfiguration _configuration;
         private const string CacheKey = "MaintenanceStatus";
-        private const string InitialCheckKey = "MaintenanceInitialCheck";
         private static readonly TimeSpan CacheDuration = TimeSpan.FromSeconds(5);
 
         public MaintenanceMiddleware(
@@ -36,63 +35,38 @@ namespace GatewayAPI.Middleware
             }
 
             var path = context.Request.Path.Value?.ToLower() ?? "";
-            if (path.Contains("/identity/login") || path.Contains("/system/maintenance/status"))
+            if (path.Contains("/api/v1/auth/login") || path.Contains("/api/v1/system/maintenance/status"))
             {
                 await _next(context);
                 return;
             }
 
-            // 2. Check Maintenance Status (Cached for 5s to align with worker poll variance)
+            // 2. Check Maintenance Status (Cached for 5s)
             var cachedResult = await _cache.GetOrCreateAsync(CacheKey, async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = CacheDuration;
                 var result = await FetchMaintenanceStatusAsync();
-                return new CachedMaintenanceStatus
-                {
-                    Status = result,
-                    IsValidResponse = result != null && ValidateResponseSchema(result)
-                };
+                return result;
             });
 
-            var maintenanceStatus = cachedResult?.Status;
-            var isValidResponse = cachedResult?.IsValidResponse ?? false;
-
-            // 3. Handle invalid/missing response schema - fail-closed for security
-            if (!isValidResponse)
+            // 3. If System service is down - fail-open: allow other services to work
+            if (cachedResult == null)
             {
-                // Check if this is the first request (no initial check done yet)
-                var initialCheckDone = _cache.TryGetValue(InitialCheckKey, out _);
-                if (initialCheckDone)
-                {
-                    // Not first request and response invalid - fail-closed: block traffic
-                    context.Response.StatusCode = (int)HttpStatusCode.ServiceUnavailable;
-                    context.Response.ContentType = "application/json";
-                    var errorResponse = new
-                    {
-                        message = "System maintenance status is unavailable. Please try again later.",
-                        reason = "Status check failed",
-                        endTime = (DateTime?)null
-                    };
-                    await context.Response.WriteAsync(JsonSerializer.Serialize(errorResponse));
-                    return;
-                }
-                // First request - allow traffic until we get a valid response
-                _cache.Set(InitialCheckKey, true, TimeSpan.FromMinutes(5));
+                await _next(context);
+                return;
             }
 
-            // 4. Mark initial check as done
-            _cache.Set(InitialCheckKey, true, TimeSpan.FromMinutes(5));
-
-            if (maintenanceStatus?.isActive == true)
+            // 4. Only block if maintenance is actually ongoing (Scheduled = future plan, not blocking yet)
+            if (cachedResult.status == "Ongoing")
             {
                 context.Response.StatusCode = (int)HttpStatusCode.ServiceUnavailable;
                 context.Response.ContentType = "application/json";
 
                 var response = new
                 {
-                    message = "System is currently under maintenance. Please try again later.",
-                    reason = maintenanceStatus.reason,
-                    endTime = maintenanceStatus.endTime
+                    message = "Hệ thống đang được bảo trì. Vui lòng thử lại sau.",
+                    reason = cachedResult.reason,
+                    endTime = cachedResult.endTime
                 };
 
                 await context.Response.WriteAsync(JsonSerializer.Serialize(response));
@@ -102,20 +76,20 @@ namespace GatewayAPI.Middleware
             await _next(context);
         }
 
-        private static bool ValidateResponseSchema(MaintenanceStatusResponse? response)
-        {
-            // Schema validation: isActive must be present (bool has default value, so null check is sufficient)
-            return response != null;
-        }
-
         private async Task<MaintenanceStatusResponse?> FetchMaintenanceStatusAsync()
         {
             try
             {
                 var client = _httpClientFactory.CreateClient();
                 client.Timeout = TimeSpan.FromSeconds(3);
-                var systemServiceUrl = _configuration["Services:SystemUrl"] ?? "http://localhost:5003";
+                var systemServiceUrl = _configuration["Services:SystemUrl"] ?? "http://localhost:5008";
                 var response = await client.GetAsync($"{systemServiceUrl}/api/maintenance/status");
+
+                // 204 NoContent = no active maintenance = allow
+                if (response.StatusCode == HttpStatusCode.NoContent)
+                {
+                    return new MaintenanceStatusResponse { status = "None" };
+                }
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -125,21 +99,14 @@ namespace GatewayAPI.Middleware
                         PropertyNameCaseInsensitive = true
                     });
 
-                    // Validate response schema
-                    if (!ValidateResponseSchema(result))
-                    {
-                        return null;
-                    }
-
                     return result;
                 }
-                // Non-success status - fail-closed: return null to trigger blocking
+                // Non-success status - fail-open: allow traffic
                 return null;
             }
             catch
             {
-                // Fail-closed: If System service is down/unreachable, return null to block traffic
-                // (unless this is the first request, handled in InvokeAsync)
+                // System service down - fail-open: allow other services to work
                 return null;
             }
         }
@@ -147,14 +114,10 @@ namespace GatewayAPI.Middleware
 
     public class MaintenanceStatusResponse
     {
-        public bool isActive { get; set; }
+        public string? id { get; set; }
         public string? reason { get; set; }
+        public DateTime? startTime { get; set; }
         public DateTime? endTime { get; set; }
-    }
-
-    internal class CachedMaintenanceStatus
-    {
-        public MaintenanceStatusResponse? Status { get; set; }
-        public bool IsValidResponse { get; set; }
+        public string? status { get; set; }
     }
 }
