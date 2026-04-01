@@ -7,23 +7,16 @@ public class CreateReorderingRuleValidation : AbstractValidator<CreateReordering
 {
     public CreateReorderingRuleValidation()
     {
-        RuleFor(x => x.ProductId)
-            .GreaterThan(0).WithMessage("ID sản phẩm phải lớn hơn 0");
-
-        RuleFor(x => x.LocationId)
-            .GreaterThan(0).WithMessage("ID địa điểm phải lớn hơn 0");
+        RuleFor(x => x.ProductWarehouseId)
+            .GreaterThan(0).WithMessage("ID của kho lưu sản phẩm phải lớn hơn 0");
 
         RuleFor(x => x.MinQty)
-            .GreaterThanOrEqualTo(0).WithMessage("Số lượng tối thiểu phải lớn hơn hoặc bằng 0")
+            .GreaterThan(0).WithMessage("Số lượng tối thiểu phải lớn hơn 0")
             .When(x => x.MinQty.HasValue);
 
         RuleFor(x => x.MaxQty)
-            .GreaterThanOrEqualTo(0).WithMessage("Số lượng tối đa phải lớn hơn hoặc bằng 0")
-            .When(x => x.MaxQty.HasValue);
-
-        RuleFor(x => x.MaxQty)
             .GreaterThan(x => x.MinQty).WithMessage("Số lượng tối đa phải lớn hơn số lượng tối thiểu")
-            .When(x => x.MinQty.HasValue && x.MaxQty.HasValue);
+            .When(x => x.MaxQty.HasValue && x.MinQty.HasValue);
 
         RuleFor(x => x.TriggerType)
             .NotEmpty().WithMessage("Loại kích hoạt là bắt buộc")

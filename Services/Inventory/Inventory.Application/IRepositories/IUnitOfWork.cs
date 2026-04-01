@@ -11,6 +11,7 @@ namespace Inventory.Application.IRepositories
         IInventoryAdjustmentItemRepository InventoryAdjustmentItem { get; }
         ILocationRepository Location { get; }
         IProductRepository Product { get; }
+        IProductWarehouseRepository ProductWarehouse { get; }
         IProductLotRepository ProductLot { get; }
         IPurchaseOrderRepository PurchaseOrder { get; }
         IPurchaseOrderItemRepository PurchaseOrderItem { get; }

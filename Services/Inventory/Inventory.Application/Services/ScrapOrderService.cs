@@ -207,7 +207,7 @@ public class ScrapOrderService : IScrapOrderService
                 // Tạo StockDocument liên kết
                 var stockDoc = new StockDocument
                 {
-                    DocumentNo = $"SD/{order.Id:D5}",
+                    DocumentNo = scrapNo,
                     DocumentType = "scrap_order",
                     ReferenceType = "scrap_order",
                     ReferenceId = order.Id,
@@ -600,27 +600,14 @@ public class ScrapOrderService : IScrapOrderService
 
     private async Task<string> GenerateScrapNoAsync(CancellationToken cancellationToken)
     {
-        const string prefix = "SP";
-        const int padWidth = 3;
+        const string prefix = "SCR";
+        var year = DateTime.UtcNow.Year;
 
         var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
 
-        var maxNumber = all
-            .Select(o => o.ScrapNo)
-            .Where(no => !string.IsNullOrWhiteSpace(no)
-                && no!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .Select(no =>
-            {
-                var raw = no![prefix.Length..];
-                return int.TryParse(raw, out var value) ? value : 0;
-            })
-            .DefaultIfEmpty(0)
-            .Max();
+        var count = all.Count(x => x.CreatedAt.HasValue && x.CreatedAt.Value.Year == year);
 
-        var next = maxNumber + 1;
-        return next < 1000
-            ? $"{prefix}{next.ToString($"D{padWidth}")}"
-            : $"{prefix}{next}";
+        return $"{prefix}-{year}-{count + 1:D3}";
     }
 
     private async Task<ScrapOrder> GetOrderWithItemsOrThrow(int id, CancellationToken cancellationToken)
