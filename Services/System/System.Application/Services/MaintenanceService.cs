@@ -25,12 +25,29 @@ namespace System.Application.Services
             return entity == null ? null : MapToResponse(entity);
         }
 
+        public async Task<IEnumerable<MaintenanceResponse>> GetUpcomingMaintenanceAsync(int limit = 5)
+        {
+            var allTickets = await _unitOfWork.MaintenanceRepository.GetAllAsync();
+            var upcoming = allTickets
+                .Where(t => t.Status == MaintenanceStatus.Scheduled && t.StartTime > DateTime.UtcNow)
+                .OrderBy(t => t.StartTime)
+                .Take(limit)
+                .Select(MapToResponse)
+                .ToList();
+            return upcoming;
+        }
+
         public async Task<(IEnumerable<MaintenanceResponse> Items, int TotalCount)> GetPagedMaintenanceAsync(
-            int page, int pageSize, string? keyword)
+            int page, int pageSize, string? keyword, MaintenanceStatus? status = null)
         {
             var data = await _unitOfWork.MaintenanceRepository.GetAllAsync();
 
             var query = data.Where(m => m.Status != MaintenanceStatus.Cancelled);
+
+            if (status.HasValue)
+            {
+                query = query.Where(m => m.Status == status.Value);
+            }
 
             if (!string.IsNullOrEmpty(keyword))
             {
@@ -63,6 +80,12 @@ namespace System.Application.Services
             if (request.startTime >= request.endTime)
             {
                 throw new InvalidOperationException("StartTime must be earlier than EndTime.");
+            }
+
+            // 3. Validate StartTime must be in the future
+            if (request.startTime <= DateTime.UtcNow)
+            {
+                throw new InvalidOperationException("StartTime must be in the future.");
             }
 
             // 3. Begin transaction to prevent race condition on ticket ID generation
@@ -124,6 +147,19 @@ namespace System.Application.Services
             var existing = await _unitOfWork.MaintenanceRepository.GetByIdAsync(id);
             if (existing == null) return false;
 
+            // Chỉ cho phép update khi status là Scheduled hoặc Ongoing
+            if (existing.Status != MaintenanceStatus.Scheduled && existing.Status != MaintenanceStatus.Ongoing)
+            {
+                throw new InvalidOperationException("Only Scheduled or Ongoing tickets can be updated.");
+            }
+
+            // Không cho phép đổi status từ Done/Cancelled sang Ongoing
+            if ((existing.Status == MaintenanceStatus.Done || existing.Status == MaintenanceStatus.Cancelled)
+                && request.status == MaintenanceStatus.Ongoing)
+            {
+                throw new InvalidOperationException("Cannot change status to Ongoing from Done or Cancelled.");
+            }
+
             // Cập nhật các fields
             existing.Reason = request.reason;
             existing.StartTime = request.startTime;
@@ -156,10 +192,33 @@ namespace System.Application.Services
             var existing = await _unitOfWork.MaintenanceRepository.GetByIdAsync(id);
             if (existing == null) return false;
 
+            // Không cho phép xóa ticket đã Done
+            if (existing.Status == MaintenanceStatus.Done)
+            {
+                throw new InvalidOperationException("Cannot cancel a completed maintenance ticket.");
+            }
+
             existing.Status = MaintenanceStatus.Cancelled;
             await _unitOfWork.MaintenanceRepository.UpdateAsync(existing);
             await _unitOfWork.SaveChangesAsync();
             return true;
+        }
+
+        public async Task<MaintenanceResponse> StopMaintenanceAsync()
+        {
+            var allTickets = await _unitOfWork.MaintenanceRepository.GetAllAsync();
+            var activeMaintenance = allTickets.FirstOrDefault(t => t.Status == MaintenanceStatus.Ongoing);
+
+            if (activeMaintenance == null)
+            {
+                throw new InvalidOperationException("No ongoing maintenance found.");
+            }
+
+            activeMaintenance.Status = MaintenanceStatus.Done;
+            activeMaintenance.EndTime = DateTime.UtcNow;
+            await _unitOfWork.MaintenanceRepository.UpdateAsync(activeMaintenance);
+            await _unitOfWork.SaveChangesAsync();
+            return MapToResponse(activeMaintenance);
         }
 
         private MaintenanceResponse MapToResponse(SystemMaintenance maintenance)
