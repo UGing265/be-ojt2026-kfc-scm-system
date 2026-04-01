@@ -925,7 +925,6 @@ namespace Inventory.Application.Services
             if (location == null || location.IsActive != true)
                 throw new BadRequestException("Location is inactive.");
 
-
             if (location.Type != product.ProductType)
                 throw new BadRequestException($"Product {productId} cannot be stored in {fieldName} location {locationId} because types do not match.");
         }

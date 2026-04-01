@@ -83,8 +83,8 @@ public class TransferOrdersController : ControllerBase
 
         var userName = User.FindFirst("Fullname")?.Value ?? User.Identity?.Name ?? User.FindFirst("name")?.Value ?? User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "Unknown";
 
-        await _transferOrderService.CreateAsync(managerId, userId, userName, dto);
-        return StatusCode(201, new { message = "Transfer order created successfully" });
+        var result = await _transferOrderService.CreateAsync(managerId, userId, userName, dto);
+        return StatusCode(201, new { message = "Transfer order created successfully", data = result });
     }
 
     [HttpPut("{id}")]
