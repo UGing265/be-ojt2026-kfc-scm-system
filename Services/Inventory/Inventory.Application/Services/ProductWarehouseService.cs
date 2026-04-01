@@ -1,7 +1,10 @@
+using BuildingBlocks.Exceptions;
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.ProductWarehouse;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
-
+using System.Globalization;
+using System.Text;
 namespace Inventory.Application.Services;
 
 public class ProductWarehouseService : IProductWarehouseService
@@ -13,24 +16,96 @@ public class ProductWarehouseService : IProductWarehouseService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<List<ProductWarehouseDto>> GetAllAsync(int? managerId = null)
+    public async Task<PagedResultDto<ProductWarehouseDto>> GetAllAsync(
+        int? managerId = null,
+        string? search = null,
+        string? searchField = null,
+        bool? isActive = null,
+        int? categoryId = null,
+        int page = 1,
+        int pageSize = 5)
     {
-        var entities = await _unitOfWork.ProductWarehouse.GetAllAsync(managerId);
-        return entities.Select(x => new ProductWarehouseDto
+        var rawEntities = await _unitOfWork.ProductWarehouse.GetAllAsync(managerId);
+        var query = rawEntities.AsQueryable();
+
+        if (isActive.HasValue)
         {
-            Id = x.Id,
-            ProductId = x.ProductId,
-            ProductName = x.Product?.Name ?? string.Empty,
-            BaseUomId = x.Product?.BaseUomId,
-            WarehouseId = x.WarehouseId,
-            WarehouseName = x.Warehouse?.Name ?? string.Empty,
-            IsActive = x.IsActive,
-            CreatedAt = x.CreatedAt,
-            CreatedById = x.CreatedById
-        }).ToList();
+            query = query.Where(pw => pw.IsActive == isActive.Value);
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(pw => pw.Product != null && pw.Product.CategoryId == categoryId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = NormalizeForSearch(search);
+
+            if (string.Equals(searchField, "code", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal));
+            }
+            else if (string.Equals(searchField, "name", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal));
+            }
+            else
+            {
+                query = query.Where(pw => pw.Product != null &&
+                    (NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal)));
+            }
+        }
+
+        if (page <= 0)
+            throw new BadRequestException("page must be greater than 0.");
+
+        if (pageSize <= 0)
+            throw new BadRequestException("pageSize must be greater than 0.");
+
+        var filteredList = query.ToList();
+        var totalItems = filteredList.Count;
+        var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
+
+        var items = filteredList
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new ProductWarehouseDto
+            {
+                Id = x.Id,
+                ProductId = x.ProductId,
+                ProductName = x.Product?.Name ?? string.Empty,
+                BaseUomId = x.Product?.BaseUomId,
+                WarehouseId = x.WarehouseId,
+                WarehouseName = x.Warehouse?.Name ?? string.Empty,
+                IsActive = x.IsActive,
+                CreatedAt = x.CreatedAt,
+                CreatedById = x.CreatedById
+            }).ToList();
+
+        return new PagedResultDto<ProductWarehouseDto>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalItems > 0
+        };
     }
 
-    public async Task<List<ProductWarehouseDto>> GetByWarehouseIdAsync(int warehouseId, int? managerId = null, int? userId = null)
+    public async Task<PagedResultDto<ProductWarehouseDto>> GetByWarehouseIdAsync(
+        int warehouseId, 
+        int? managerId = null, 
+        int? userId = null,
+        string? search = null,
+        string? searchField = null,
+        bool? isActive = null,
+        int? categoryId = null,
+        int page = 1,
+        int pageSize = 5)
     {
         var warehouse = await _unitOfWork.Warehouse.GetByIdAsync(warehouseId);
         if (warehouse == null)
@@ -41,19 +116,75 @@ public class ProductWarehouseService : IProductWarehouseService
             throw new UnauthorizedAccessException("Bạn không có quyền xem dữ liệu của kho này do không phải quản lý của kho.");
         }
 
-        var entities = await _unitOfWork.ProductWarehouse.GetByWarehouseIdAsync(warehouseId);
-        return entities.Select(x => new ProductWarehouseDto
+        var rawEntities = await _unitOfWork.ProductWarehouse.GetByWarehouseIdAsync(warehouseId);
+        var query = rawEntities.AsQueryable();
+
+        if (isActive.HasValue)
         {
-            Id = x.Id,
-            ProductId = x.ProductId,
-            ProductName = x.Product?.Name ?? string.Empty,
-            BaseUomId = x.Product?.BaseUomId,
-            WarehouseId = x.WarehouseId,
-            WarehouseName = x.Warehouse?.Name ?? string.Empty,
-            IsActive = x.IsActive,
-            CreatedAt = x.CreatedAt,
-            CreatedById = x.CreatedById
-        }).ToList();
+            query = query.Where(pw => pw.IsActive == isActive.Value);
+        }
+
+        if (categoryId.HasValue)
+        {
+            query = query.Where(pw => pw.Product != null && pw.Product.CategoryId == categoryId.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var normalizedSearch = NormalizeForSearch(search);
+
+            if (string.Equals(searchField, "code", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal));
+            }
+            else if (string.Equals(searchField, "name", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal));
+            }
+            else
+            {
+                query = query.Where(pw => pw.Product != null &&
+                    (NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal)));
+            }
+        }
+
+        if (page <= 0)
+            throw new BadRequestException("page must be greater than 0.");
+
+        if (pageSize <= 0)
+            throw new BadRequestException("pageSize must be greater than 0.");
+
+        var filteredList = query.ToList();
+        var totalItems = filteredList.Count;
+        var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
+
+        var items = filteredList
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(x => new ProductWarehouseDto
+            {
+                Id = x.Id,
+                ProductId = x.ProductId,
+                ProductName = x.Product?.Name ?? string.Empty,
+                BaseUomId = x.Product?.BaseUomId,
+                WarehouseId = x.WarehouseId,
+                WarehouseName = x.Warehouse?.Name ?? string.Empty,
+                IsActive = x.IsActive,
+                CreatedAt = x.CreatedAt,
+                CreatedById = x.CreatedById
+            }).ToList();
+
+        return new PagedResultDto<ProductWarehouseDto>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = totalItems,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalItems > 0
+        };
     }
 
     public async Task<ProductWarehouseDto> AddProductToWarehouseAsync(AddProductWarehouseDto request, int? userId, int? managerId)
@@ -110,6 +241,15 @@ public class ProductWarehouseService : IProductWarehouseService
 
         entity.IsActive = false;
         await _unitOfWork.ProductWarehouse.UpdateAsync(entity);
+
+        // Vô hiệu hóa quy tắc đặt hàng (nếu có) khi sản phẩm bị xóa khỏi kho
+        var rule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(id);
+        if (rule != null)
+        {
+            rule.IsActive = false;
+            await _unitOfWork.ReorderingRule.UpdateReOrderingRuleAsync(rule);
+        }
+
         await _unitOfWork.SaveChangesAsync();
         return true;
     }
@@ -127,6 +267,18 @@ public class ProductWarehouseService : IProductWarehouseService
 
         entity.IsActive = isActive;
         await _unitOfWork.ProductWarehouse.UpdateAsync(entity);
+
+        // Vô hiệu hóa quy tắc đặt hàng (nếu có) khi trạng thái sản phẩm trong kho chuyển sang false
+        if (!isActive)
+        {
+            var rule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(id);
+            if (rule != null)
+            {
+                rule.IsActive = false;
+                await _unitOfWork.ReorderingRule.UpdateReOrderingRuleAsync(rule);
+            }
+        }
+
         await _unitOfWork.SaveChangesAsync();
         
         return await GetDtoById(entity.Id);
@@ -149,5 +301,24 @@ public class ProductWarehouseService : IProductWarehouseService
             CreatedAt = x.CreatedAt,
             CreatedById = x.CreatedById
         };
+    }
+    private static string NormalizeForSearch(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+
+        var normalized = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var stringBuilder = new StringBuilder();
+
+        foreach (var c in normalized)
+        {
+            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
+            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
+            {
+                stringBuilder.Append(c);
+            }
+        }
+
+        return stringBuilder.ToString().Normalize(NormalizationForm.FormC);
     }
 }

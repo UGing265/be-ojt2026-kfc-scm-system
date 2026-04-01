@@ -15,7 +15,7 @@ namespace Inventory.Application.Services
         {
             _unitOfWork = unitOfWork;
         }
-        public async Task<ReOrderingRuleDto> CreateReOrderingRuleAsync(CreateReorderingRuleRequest request)
+        public async Task<ReOrderingRuleDto> CreateReOrderingRuleAsync(CreateReorderingRuleRequest request, int? managerId = null, int? userId = null)
         {
             // Validate product warehouse exists
             var productWarehouse = await _unitOfWork.ProductWarehouse.GetByIdAsync(request.ProductWarehouseId);
@@ -23,6 +23,9 @@ namespace Inventory.Application.Services
             {
                 throw new KeyNotFoundException($"Không tìm thấy sản phẩm trong kho với ID {request.ProductWarehouseId}");
             }
+
+            if (productWarehouse.Warehouse.ManagerId != managerId && productWarehouse.Warehouse.ManagerId != userId)
+                throw new UnauthorizedAccessException("Bạn không có quyền thao tác trên kho này.");
 
              // Check if rule already exists for this product warehouse
              var existingRule = await _unitOfWork.ReorderingRule.CheckExistingReorderRuleAsync(request.ProductWarehouseId);
@@ -49,13 +52,13 @@ namespace Inventory.Application.Services
             }
 
             // Validate quantities
-            if (request.MinQty.HasValue && request.MaxQty.HasValue && request.MinQty >= request.MaxQty)
+            if (request.MinQty.HasValue && request.MinQty.Value <= 0)
             {
-                throw new InvalidOperationException("Số lượng tối thiểu phải nhỏ hơn số lượng tối đa");
+                throw new InvalidOperationException("Số lượng tối thiểu phải lớn hơn 0");
             }
-            if(request.MinQty < 0)
+            if (request.MaxQty.HasValue && request.MinQty.HasValue && request.MaxQty.Value <= request.MinQty.Value)
             {
-                throw new InvalidOperationException("Số lượng tối thiểu phải lớn hơn hoặc bằng 0");
+                throw new InvalidOperationException("Số lượng tối đa phải lớn hơn số lượng tối thiểu");
             }
 
             // Create new reordering rule
@@ -84,8 +87,12 @@ namespace Inventory.Application.Services
             };
         }
 
-        public async Task<bool> DeleteReOrderingRuleAsync(int productWarehouseId)
+        public async Task<bool> DeleteReOrderingRuleAsync(int productWarehouseId, int? managerId = null, int? userId = null)
         {
+            var productWarehouse = await _unitOfWork.ProductWarehouse.GetByIdAsync(productWarehouseId);
+            if (productWarehouse != null && productWarehouse.Warehouse.ManagerId != managerId && productWarehouse.Warehouse.ManagerId != userId)
+                throw new UnauthorizedAccessException("Bạn không có quyền thao tác trên kho này.");
+
             var reorderRule = await _unitOfWork.ReorderingRule.DeleteReorderingRuleAsync(productWarehouseId);
             if (reorderRule == null)
             {
@@ -95,14 +102,14 @@ namespace Inventory.Application.Services
             return true;
         }
 
-        public async Task<PagedResultDto<ReOrderingRuleDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? productWarehouseId = null)
+        public async Task<PagedResultDto<ReOrderingRuleDto>> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? productWarehouseId = null, int? managerId = null, int? warehouseId = null)
         {
             if (page < 1)
                 throw new InvalidOperationException("Trang phải lớn hơn 0.");
             if (pageSize < 1 || pageSize > 100)
                 throw new InvalidOperationException("Kích thước trang phải từ 1 đến 100.");
 
-            var (reorderingRules, totalCount) = await _unitOfWork.ReorderingRule.GetPaginatedAsync(page, pageSize, isActive, search, productWarehouseId);
+            var (reorderingRules, totalCount) = await _unitOfWork.ReorderingRule.GetPaginatedAsync(page, pageSize, isActive, search, productWarehouseId, managerId, warehouseId);
             
             var data = reorderingRules.Select(rule => new ReOrderingRuleDto
             {
@@ -131,9 +138,13 @@ namespace Inventory.Application.Services
 
 
 
-        public async Task<bool> ReActivateReOrderingRuleAsync(int productWarehouseId)
+        public async Task<bool> ChangeStatusAsync(int productWarehouseId, bool isActive, int? managerId = null, int? userId = null)
         {
-            var reorderRule = await _unitOfWork.ReorderingRule.ReActivateReOrderingRuleAsync(productWarehouseId);
+            var productWarehouse = await _unitOfWork.ProductWarehouse.GetByIdAsync(productWarehouseId);
+            if (productWarehouse != null && productWarehouse.Warehouse.ManagerId != managerId && productWarehouse.Warehouse.ManagerId != userId)
+                throw new UnauthorizedAccessException("Bạn không có quyền thao tác trên kho này.");
+
+            var reorderRule = await _unitOfWork.ReorderingRule.ChangeStatusAsync(productWarehouseId, isActive);
             if (reorderRule == null)
             {
                 throw new KeyNotFoundException("Không tìm thấy quy tắc đặt hàng này");
@@ -142,8 +153,12 @@ namespace Inventory.Application.Services
             return true;
         }
 
-        public async Task<ReOrderingRuleDto> UpdaReOrOrderingRuleAsync(UpdateReorderingRuleRequest request, int productWarehouseId)
+        public async Task<ReOrderingRuleDto> UpdaReOrOrderingRuleAsync(UpdateReorderingRuleRequest request, int productWarehouseId, int? managerId = null, int? userId = null)
         {
+            var productWarehouse = await _unitOfWork.ProductWarehouse.GetByIdAsync(productWarehouseId);
+            if (productWarehouse != null && productWarehouse.Warehouse.ManagerId != managerId && productWarehouse.Warehouse.ManagerId != userId)
+                throw new UnauthorizedAccessException("Bạn không có quyền thao tác trên kho này.");
+
             var reorderRule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(productWarehouseId);
             if (reorderRule == null)
             {
@@ -166,6 +181,16 @@ namespace Inventory.Application.Services
                 }
             }
 
+            // Validate quantities
+            if (request.MinQty.HasValue && request.MinQty.Value <= 0)
+            {
+                throw new InvalidOperationException("Số lượng tối thiểu phải lớn hơn 0");
+            }
+            if (request.MaxQty.HasValue && request.MinQty.HasValue && request.MaxQty.Value <= request.MinQty.Value)
+            {
+                throw new InvalidOperationException("Số lượng tối đa phải lớn hơn số lượng tối thiểu");
+            }
+
             reorderRule.MinQty = request.MinQty;
             reorderRule.MaxQty = request.MaxQty;
             reorderRule.TriggerType = request.TriggerType;
@@ -182,6 +207,43 @@ namespace Inventory.Application.Services
                 TriggerType = reorderRule.TriggerType,
                 IsActive = reorderRule.IsActive,
                 CreatedAt = reorderRule.CreatedAt
+            };
+        }
+
+        public async Task<PagedResultDto<ReorderingRuleWarningDto>> GetWarningsAsync(int page, int pageSize, int? managerId = null, int? warehouseId = null)
+        {
+            if (page < 1)
+                throw new InvalidOperationException("Trang phải lớn hơn 0.");
+            if (pageSize < 1 || pageSize > 100)
+                throw new InvalidOperationException("Kích thước trang phải từ 1 đến 100.");
+
+            var (warnings, totalCount) = await _unitOfWork.ReorderingRule.GetRulesBelowMinQtyAsync(page, pageSize, managerId, warehouseId);
+
+            var data = warnings.Select(w => new ReorderingRuleWarningDto
+            {
+                RuleId = w.Rule.Id,
+                ProductWarehouseId = w.Rule.ProductWarehouseId ?? 0,
+                ProductId = w.Rule.ProductWarehouse.ProductId,
+                ProductName = w.Rule.ProductWarehouse.Product.Name,
+                WarehouseId = w.Rule.ProductWarehouse.WarehouseId,
+                WarehouseName = w.Rule.ProductWarehouse.Warehouse.Name,
+                MinQty = w.Rule.MinQty!.Value,
+                MaxQty = w.Rule.MaxQty,
+                CurrentAvailableQty = w.AvailableQty,
+                Message = "Tồn kho thực tế đang dưới mức an toàn (MinQty)"
+            }).ToList();
+
+            var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+            return new PagedResultDto<ReorderingRuleWarningDto>
+            {
+                Items = data,
+                Page = page,
+                PageSize = pageSize,
+                TotalItems = totalCount,
+                TotalPages = totalPages,
+                HasNext = page < totalPages,
+                HasPrevious = page > 1 && totalCount > 0
             };
         }
     }

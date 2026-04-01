@@ -1,3 +1,4 @@
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.ProductWarehouse;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
@@ -34,22 +35,61 @@ public class ProductWarehousesController : ControllerBase
     }
 
     [HttpGet]
-    [SwaggerOperation(Summary = "Lấy tất cả sản phẩm trong các kho (hỗ trợ đọc từ query hoặc token)")]
-    public async Task<IActionResult> GetAll([FromQuery] int? managerId = null)
+    [SwaggerOperation(
+        Summary = "Lấy tất cả sản phẩm trong các kho (hỗ trợ đọc từ query hoặc token)",
+        Description = "Hỗ trợ tìm kiếm theo tên/mã, lọc trạng thái hoạt động, lọc theo danh mục và trả metadata phân trang.")]
+    [ProducesResponseType(typeof(PagedResultDto<ProductWarehouseDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAll(
+        [FromQuery] int? managerId = null,
+        [FromQuery] string? search = null,
+        [FromQuery] string? searchField = null,
+        [FromQuery] bool? isActive = null,
+        [FromQuery] int? categoryId = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 5)
     {
-        var filterId = managerId ?? GetManagerIdFromClaims() ?? GetUserIdFromClaims();
-        var result = await _productWarehouseService.GetAllAsync(filterId);
+        var claimManagerId = GetManagerIdFromClaims();
+        if (claimManagerId.HasValue && managerId.HasValue && managerId.Value != claimManagerId.Value)
+        {
+            return StatusCode(403, new { Message = "Bạn không có quyền xem dữ liệu của người quản lý khác." });
+        }
+        
+        if (pageSize > 1000) pageSize = 1000;
+        var filterId = claimManagerId ?? managerId ?? GetUserIdFromClaims();
+        var result = await _productWarehouseService.GetAllAsync(filterId, search, searchField, isActive, categoryId, page, pageSize);
         return Ok(result);
     }
 
     [HttpGet("warehouse/{warehouseId}")]
-    [SwaggerOperation(Summary = "Lấy danh sách sản phẩm theo kho")]
-    public async Task<IActionResult> GetByWarehouseId(int warehouseId)
+    [SwaggerOperation(
+        Summary = "Lấy danh sách sản phẩm theo kho",
+        Description = "Hỗ trợ tìm kiếm theo tên/mã, lọc trạng thái hoạt động, lọc theo danh mục và trả metadata phân trang.")]
+    [ProducesResponseType(typeof(PagedResultDto<ProductWarehouseDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetByWarehouseId(
+        int warehouseId,
+        [FromQuery] string? search = null,
+        [FromQuery] string? searchField = null,
+        [FromQuery] bool? isActive = null,
+        [FromQuery] int? categoryId = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 5)
     {
-        var managerId = GetManagerIdFromClaims();
-        var userId = GetUserIdFromClaims();
-        var result = await _productWarehouseService.GetByWarehouseIdAsync(warehouseId, managerId, userId);
-        return Ok(result);
+        try
+        {
+            if (pageSize > 1000) pageSize = 1000;
+            var managerId = GetManagerIdFromClaims();
+            var userId = GetUserIdFromClaims();
+            var result = await _productWarehouseService.GetByWarehouseIdAsync(warehouseId, managerId, userId, search, searchField, isActive, categoryId, page, pageSize);
+            return Ok(result);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return StatusCode(403, new { Message = "Bạn không có quyền xem dữ liệu của kho này do không phải quản lý của kho." });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { Message = ex.Message });
+        }
     }
 
     [HttpPost]

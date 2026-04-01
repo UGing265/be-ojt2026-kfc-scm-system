@@ -71,11 +71,17 @@ namespace Inventory.Application.Services
             var totalItems = filtered.Count;
             var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
 
-            var items = filtered
+            var pagedOrders = filtered
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(MapListItem)
                 .ToList();
+
+            var items = new List<TransferOrderListItemDto>();
+            foreach (var o in pagedOrders)
+            {
+                var plannedDate = await GetPlannedDateFromOrderAsync(o.Id);
+                items.Add(MapListItem(o, plannedDate));
+            }
 
             return new PagedResultDto<TransferOrderListItemDto>
             {
@@ -93,7 +99,8 @@ namespace Inventory.Application.Services
         {
             var order = await GetOrderWithItemsOrThrow(id);
             var stockDoc = await FindLinkedStockDocument(id);
-            return MapDetail(order, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(order, stockDoc?.Id, plannedDate);
         }
 
         public async Task<TransferOrderStatusCountDto> GetStatusCountAsync()
@@ -225,7 +232,7 @@ namespace Inventory.Application.Services
             }
             await _unitOfWork.SaveChangesAsync();
 
-            return MapDetail(createdOrder, stockDoc.Id);
+            return MapDetail(createdOrder, stockDoc.Id, dto.PlannedDate.Date);
         }
 
         // ===== UPDATE HEADER =====
@@ -304,7 +311,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         // ===== DELETE =====
@@ -386,7 +394,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(orderId);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         public async Task<TransferOrderDetailDto> UpdateItemAsync(int orderId, int itemId, TransferOrderItemUpsertDto dto)
@@ -434,7 +443,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(orderId);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         public async Task<TransferOrderDetailDto> DeleteItemAsync(int orderId, int itemId)
@@ -464,7 +474,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(orderId);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         // ===== STATUS WORKFLOW =====
@@ -537,7 +548,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(result, stockDoc.Id, plannedDate);
         }
 
         private async Task<ProductLot?> SelectLotForTransaction(int productId, int fromLocationId)
@@ -684,7 +696,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(result, stockDoc.Id, plannedDate);
         }
 
         private async Task<List<CurrentInventory>> GetOrderedInventoriesForLotSplit(int productId, int fromLocationId)
@@ -782,7 +795,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(result, stockDoc?.Id, plannedDate);
         }
 
         // ===== PRIVATE HELPERS =====
@@ -834,9 +848,20 @@ namespace Inventory.Application.Services
                 d.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString() && d.ReferenceId == orderId);
         }
 
+        private async Task<DateTime?> GetPlannedDateFromOrderAsync(int orderId)
+        {
+            var stockDoc = await FindLinkedStockDocument(orderId);
+            if (stockDoc != null)
+            {
+                var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
+                return docDetail?.StockTransactions?.FirstOrDefault()?.PlannedDate;
+            }
+            return null;
+        }
+
         // ===== MAPPING =====
 
-        private TransferOrderListItemDto MapListItem(TransferOrder o)
+        private TransferOrderListItemDto MapListItem(TransferOrder o, DateTime? plannedDate)
         {
             return new TransferOrderListItemDto
             {
@@ -851,11 +876,12 @@ namespace Inventory.Application.Services
                 Note = o.Note,
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
-                CompletedAt = o.CompletedAt
+                CompletedAt = o.CompletedAt,
+                PlannedDate = plannedDate
             };
         }
 
-        private TransferOrderDetailDto MapDetail(TransferOrder o, int? stockDocumentId)
+        private TransferOrderDetailDto MapDetail(TransferOrder o, int? stockDocumentId, DateTime? plannedDate)
         {
             return new TransferOrderDetailDto
             {
@@ -871,6 +897,7 @@ namespace Inventory.Application.Services
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt,
+                PlannedDate = plannedDate,
                 StockDocumentId = stockDocumentId,
                 Items = o.TransferOrderItems
                     .OrderBy(x => x.Id)
@@ -1017,7 +1044,7 @@ namespace Inventory.Application.Services
             }
             await _unitOfWork.SaveChangesAsync();
 
-            return MapDetail(createdOrder, stockDoc.Id);
+            return MapDetail(createdOrder, stockDoc.Id, dto.PlannedDate.Date);
         }
 
 

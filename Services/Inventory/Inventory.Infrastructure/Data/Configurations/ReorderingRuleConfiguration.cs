@@ -18,6 +18,15 @@ public class ReorderingRuleConfiguration : IEntityTypeConfiguration<ReorderingRu
             .HasDefaultValue(true)
             .HasColumnName("is_active");
         entity.Property(e => e.ProductWarehouseId).HasColumnName("product_warehouse_id");
+        
+        entity.Property(e => e.MinQty)
+            .HasColumnType("decimal(18, 2)")
+            .HasColumnName("min_qty");
+
+        entity.Property(e => e.MaxQty)
+            .HasColumnType("decimal(18, 2)")
+            .HasColumnName("max_qty");
+
         entity.Property(e => e.TriggerType)
             .HasMaxLength(255)
             .HasColumnName("trigger_type");
