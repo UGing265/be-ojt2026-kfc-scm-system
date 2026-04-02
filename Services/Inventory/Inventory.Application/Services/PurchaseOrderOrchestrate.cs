@@ -645,6 +645,7 @@ namespace Inventory.Application.Services
 
                 po.Status = PurchaseOrderStatus.Confirmed.ToString();
                 po.ConfirmedAt = DateTime.UtcNow;
+                po.PlannedDate = input.PlannedDate;
                 await _purchaseOrderService.UpdatePurchaseOrder(po);
 
                 // Update Origin if provided
