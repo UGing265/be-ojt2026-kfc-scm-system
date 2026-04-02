@@ -17,7 +17,7 @@ CREATE TABLE [dbo].[SystemMaintenance] (
     [Reason] NVARCHAR(MAX) NOT NULL,
     [StartTime] DATETIME2(7) NOT NULL,
     [EndTime] DATETIME2(7) NOT NULL,
-    [CreatedAt] DATETIME2(7) NOT NULL DEFAULT GETUTCDATE(),
+    [CreatedAt] DATETIME2(7) NOT NULL DEFAULT GETDATE(),
     [CreatedBy] NVARCHAR(255) NOT NULL
 );
 GO
