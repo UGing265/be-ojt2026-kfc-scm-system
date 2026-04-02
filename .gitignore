@@ -493,3 +493,7 @@ appsettings.*.json
 
 # Agents
 .agents/
+.claude/
+.gitnexus
+CLAUDE.md
+AGENTS.md
