@@ -8,9 +8,7 @@ namespace Inventory.Application.DTOs.ReorderingRule
 {
     public class CreateReorderingRuleRequest
     {
-        public int ProductId { get; set; }
-
-        public int LocationId { get; set; }
+        public int ProductWarehouseId { get; set; }
 
         public decimal? MinQty { get; set; }
 

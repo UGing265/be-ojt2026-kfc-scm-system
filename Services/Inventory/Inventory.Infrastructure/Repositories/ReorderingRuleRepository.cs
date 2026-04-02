@@ -21,10 +21,10 @@ namespace Inventory.Infrastructure.Repositories
         }
 
         //soft
-        public async Task<ReorderingRule?> DeleteReorderingRuleAsync(int locationId, int productId)
+        public async Task<ReorderingRule?> DeleteReorderingRuleAsync(int productWarehouseId)
         {
             var reOrder = await _context.ReorderingRules
-                            .Where(r => r.LocationId == locationId && r.ProductId == productId)
+                            .Where(r => r.ProductWarehouseId == productWarehouseId)
                             .FirstOrDefaultAsync();
             if (reOrder == null)
             {
@@ -37,25 +37,17 @@ namespace Inventory.Infrastructure.Repositories
             return reOrder;
         }
 
-        public async Task<List<ReorderingRule>> GetReOrderingRuleByLocationIdAsync(int locationId)
-        {
-            return await _context.ReorderingRules
-                .Where(r => r.LocationId == locationId)
-                .Where(r => r.IsActive == true)
-                .ToListAsync();
-        }
-
-        public async Task<ReorderingRule?> ReActivateReOrderingRuleAsync(int locationId, int productId)
+        public async Task<ReorderingRule?> ChangeStatusAsync(int productWarehouseId, bool isActive)
         {
             var reOrder = await _context.ReorderingRules
-                .Where(r => r.LocationId == locationId && r.ProductId == productId)
+                .Where(r => r.ProductWarehouseId == productWarehouseId)
                 .FirstOrDefaultAsync();
             if (reOrder == null)
             {
                 return null;
             }
 
-            reOrder.IsActive = true;
+            reOrder.IsActive = isActive;
             _context.ReorderingRules.Update(reOrder);
 
             return reOrder;
@@ -69,33 +61,46 @@ namespace Inventory.Infrastructure.Repositories
         }
 
 
-        public async Task<ReorderingRule?> CheckExistingReorderRuleAsync(int locationId, int productId)
+        public async Task<ReorderingRule?> CheckExistingReorderRuleAsync(int productWarehouseId)
         {
             return await _context.ReorderingRules
-                .Where(r => r.LocationId == locationId && r.ProductId == productId)
+                .Where(r => r.ProductWarehouseId == productWarehouseId)
                 .FirstOrDefaultAsync();
         }
 
 
-        public async Task<ReorderingRule?> GetActiveReorderingRuleAsync(int locationId, int productId)
+        public async Task<ReorderingRule?> GetActiveReorderingRuleAsync(int productWarehouseId)
         {
             return await _context.ReorderingRules
-                .Where(r => r.LocationId == locationId && r.ProductId == productId && r.IsActive == true)
+                .Where(r => r.ProductWarehouseId == productWarehouseId && r.IsActive == true)
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<(IEnumerable<ReorderingRule> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? locationId = null)
+        public async Task<(IEnumerable<ReorderingRule> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? productWarehouseId = null, int? managerId = null, int? warehouseId = null)
         {
-            var query = _context.ReorderingRules.Include(r => r.Product).Include(r => r.Location).AsQueryable();
+            var query = _context.ReorderingRules
+                .Include(r => r.ProductWarehouse).ThenInclude(pw => pw.Product)
+                .Include(r => r.ProductWarehouse).ThenInclude(pw => pw.Warehouse)
+                .AsQueryable();
             
             if (isActive.HasValue)
             {
                 query = query.Where(r => r.IsActive == isActive.Value);
             }
 
-            if (locationId.HasValue)
+            if (managerId.HasValue)
             {
-                query = query.Where(r => r.LocationId == locationId.Value);
+                query = query.Where(r => r.ProductWarehouse.Warehouse.ManagerId == managerId.Value);
+            }
+
+            if (productWarehouseId.HasValue)
+            {
+                query = query.Where(r => r.ProductWarehouseId == productWarehouseId.Value);
+            }
+
+            if (warehouseId.HasValue)
+            {
+                query = query.Where(r => r.ProductWarehouse.WarehouseId == warehouseId.Value);
             }
 
             if (!string.IsNullOrWhiteSpace(search))
@@ -103,7 +108,7 @@ namespace Inventory.Infrastructure.Repositories
                 var searchTerm = search.Trim().ToLower();
                 query = query.Where(r =>
                     (r.TriggerType != null && r.TriggerType.ToLower().Contains(searchTerm)) ||
-                    (r.Product != null && r.Product.Name != null && r.Product.Name.ToLower().Contains(searchTerm)));
+                    (r.ProductWarehouse != null && r.ProductWarehouse.Product != null && r.ProductWarehouse.Product.Name.ToLower().Contains(searchTerm)));
             }
 
             var totalCount = await query.CountAsync();
@@ -114,6 +119,47 @@ namespace Inventory.Infrastructure.Repositories
                 .ToListAsync();
 
             return (items, totalCount);
+        }
+        public async Task<(IEnumerable<(ReorderingRule Rule, decimal AvailableQty)> Items, int TotalCount)> GetRulesBelowMinQtyAsync(int page, int pageSize, int? managerId = null, int? warehouseId = null)
+        {
+            var query = _context.ReorderingRules
+                .Include(r => r.ProductWarehouse)
+                    .ThenInclude(pw => pw.Product)
+                .Include(r => r.ProductWarehouse)
+                    .ThenInclude(pw => pw.Warehouse)
+                .Where(r => r.IsActive == true && r.MinQty.HasValue && r.ProductWarehouse.IsActive == true && r.ProductWarehouse.Product.IsActive == true);
+
+            if (managerId.HasValue)
+            {
+                query = query.Where(r => r.ProductWarehouse.Warehouse.ManagerId == managerId.Value);
+            }
+
+            if (warehouseId.HasValue)
+            {
+                query = query.Where(r => r.ProductWarehouse.WarehouseId == warehouseId.Value);
+            }
+
+            var warningsQuery = query
+                .Select(r => new
+                {
+                    Rule = r,
+                    AvailableQty = _context.CurrentInventories
+                        .Where(ci => ci.ProductId == r.ProductWarehouse.ProductId
+                                  && ci.Location != null
+                                  && ci.Location.WarehouseId == r.ProductWarehouse.WarehouseId)
+                        .Sum(ci => (ci.Quantity ?? 0) - (ci.ReservedQuantity ?? 0))
+                })
+                .Where(x => x.AvailableQty < x.Rule.MinQty!.Value);
+
+            var totalCount = await warningsQuery.CountAsync();
+            
+            var warnings = await warningsQuery
+                .OrderBy(x => x.Rule.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync();
+
+            return (warnings.Select(w => (w.Rule, w.AvailableQty)), totalCount);
         }
     }
 }

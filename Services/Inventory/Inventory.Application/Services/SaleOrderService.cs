@@ -261,7 +261,7 @@ namespace Inventory.Application.Services
             // Tạo StockDocument liên kết
             var stockDoc = new StockDocument
             {
-                DocumentNo = $"SD/{order.Id:D5}",
+                DocumentNo = orderNo,
                 DocumentType = StockDocumentType.SaleOrder.ToString(),
                 ReferenceType = StockDocumentReferenceType.SaleOrder.ToString(),
                 ReferenceId = order.Id,
@@ -886,26 +886,13 @@ namespace Inventory.Application.Services
         private async Task<string> GenerateOrderNoAsync()
         {
             const string prefix = "SO";
-            const int padWidth = 3;
+            var year = DateTime.UtcNow.Year;
 
             var all = await _unitOfWork.SaleOrder.GetAllAsync();
 
-            var maxNumber = all
-                .Select(o => o.OrderNo)
-                .Where(no => !string.IsNullOrWhiteSpace(no)
-                    && no!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                .Select(no =>
-                {
-                    var raw = no![prefix.Length..];
-                    return int.TryParse(raw, out var value) ? value : 0;
-                })
-                .DefaultIfEmpty(0)
-                .Max();
+            var count = all.Count(x => x.CreatedAt.HasValue && x.CreatedAt.Value.Year == year);
 
-            var next = maxNumber + 1;
-            return next < 1000
-                ? $"{prefix}{next.ToString($"D{padWidth}")}" 
-                : $"{prefix}{next}";
+            return $"{prefix}-{year}-{count + 1:D3}";
         }
 
         private async Task<SaleOrder> GetOrderOrThrow(int id)

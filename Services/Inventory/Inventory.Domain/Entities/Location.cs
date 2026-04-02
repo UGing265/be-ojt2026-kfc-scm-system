@@ -23,8 +23,6 @@ public partial class Location
 
     public virtual Location? Parent { get; set; }
 
-    public virtual ICollection<ReorderingRule> ReorderingRules { get; set; } = new List<ReorderingRule>();
-
     public virtual ICollection<StockDocument> StockDocumentFromLocations { get; set; } = new List<StockDocument>();
 
     public virtual ICollection<StockDocument> StockDocumentToLocations { get; set; } = new List<StockDocument>();
