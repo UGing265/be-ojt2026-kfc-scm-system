@@ -230,7 +230,8 @@ namespace Inventory.Application.Services
                 MinQty = w.Rule.MinQty!.Value,
                 MaxQty = w.Rule.MaxQty,
                 CurrentAvailableQty = w.AvailableQty,
-                Message = "Tồn kho thực tế đang dưới mức an toàn (MinQty)"
+                Message = "Tồn kho thực tế đang dưới mức an toàn (MinQty)",
+                BaseUomName = w.Rule.ProductWarehouse.Product.BaseUom.Name
             }).ToList();
 
             var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);

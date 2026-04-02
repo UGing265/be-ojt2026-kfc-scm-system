@@ -12,4 +12,5 @@ public class ReorderingRuleWarningDto
     public decimal? MaxQty { get; set; }
     public decimal CurrentAvailableQty { get; set; }
     public string Message { get; set; } = string.Empty;
+    public string BaseUomName { get; set; } = string.Empty;
 }

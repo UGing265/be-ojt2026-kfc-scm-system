@@ -9,7 +9,7 @@ using System.Security.Claims;
 namespace Inventory.Presentation.Controllers;
 
 [ApiController]
-[Route("api/v1/inventory/product-warehouses")] // Matches frontend path
+[Route("api/[controller]")]
 [Authorize]
 public class ProductWarehousesController : ControllerBase
 {

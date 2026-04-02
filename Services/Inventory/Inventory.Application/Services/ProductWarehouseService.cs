@@ -71,17 +71,29 @@ public class ProductWarehouseService : IProductWarehouseService
         var items = filteredList
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new ProductWarehouseDto
+            .Select(x =>
             {
-                Id = x.Id,
-                ProductId = x.ProductId,
-                ProductName = x.Product?.Name ?? string.Empty,
-                BaseUomId = x.Product?.BaseUomId,
-                WarehouseId = x.WarehouseId,
-                WarehouseName = x.Warehouse?.Name ?? string.Empty,
-                IsActive = x.IsActive,
-                CreatedAt = x.CreatedAt,
-                CreatedById = x.CreatedById
+                var activeRule = x.ReorderingRules?.OrderByDescending(r => r.Id).FirstOrDefault();
+                return new ProductWarehouseDto
+                {
+                    Id = x.Id,
+                    ProductId = x.ProductId,
+                    ProductName = x.Product?.Name ?? string.Empty,
+                    ProductCode = x.Product?.Code ?? string.Empty,
+                    CategoryName = x.Product?.Category?.Name ?? string.Empty,
+                    CategoryId = x.Product?.CategoryId,
+                    BaseUomId = x.Product?.BaseUomId,
+                    BaseUomName = x.Product?.BaseUom?.Name ?? string.Empty,
+                    WarehouseId = x.WarehouseId,
+                    WarehouseName = x.Warehouse?.Name ?? string.Empty,
+                    IsActive = x.IsActive,
+                    CreatedAt = x.CreatedAt,
+                    CreatedById = x.CreatedById,
+                    MinQty = activeRule?.MinQty,
+                    MaxQty = activeRule?.MaxQty,
+                    SalePrice = x.Product?.SalePrice,
+                    HasReorderingRule = activeRule != null
+                };
             }).ToList();
 
         return new PagedResultDto<ProductWarehouseDto>
@@ -162,17 +174,29 @@ public class ProductWarehouseService : IProductWarehouseService
         var items = filteredList
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new ProductWarehouseDto
+            .Select(x =>
             {
-                Id = x.Id,
-                ProductId = x.ProductId,
-                ProductName = x.Product?.Name ?? string.Empty,
-                BaseUomId = x.Product?.BaseUomId,
-                WarehouseId = x.WarehouseId,
-                WarehouseName = x.Warehouse?.Name ?? string.Empty,
-                IsActive = x.IsActive,
-                CreatedAt = x.CreatedAt,
-                CreatedById = x.CreatedById
+                var activeRule = x.ReorderingRules?.OrderByDescending(r => r.Id).FirstOrDefault();
+                return new ProductWarehouseDto
+                {
+                    Id = x.Id,
+                    ProductId = x.ProductId,
+                    ProductName = x.Product?.Name ?? string.Empty,
+                    ProductCode = x.Product?.Code ?? string.Empty,
+                    CategoryName = x.Product?.Category?.Name ?? string.Empty,
+                    CategoryId = x.Product?.CategoryId,
+                    BaseUomId = x.Product?.BaseUomId,
+                    BaseUomName = x.Product?.BaseUom?.Name ?? string.Empty,
+                    WarehouseId = x.WarehouseId,
+                    WarehouseName = x.Warehouse?.Name ?? string.Empty,
+                    IsActive = x.IsActive,
+                    CreatedAt = x.CreatedAt,
+                    CreatedById = x.CreatedById,
+                    MinQty = activeRule?.MinQty,
+                    MaxQty = activeRule?.MaxQty,
+                    SalePrice = x.Product?.SalePrice,
+                    HasReorderingRule = activeRule != null
+                };
             }).ToList();
 
         return new PagedResultDto<ProductWarehouseDto>
@@ -243,7 +267,7 @@ public class ProductWarehouseService : IProductWarehouseService
         await _unitOfWork.ProductWarehouse.UpdateAsync(entity);
 
         // Vô hiệu hóa quy tắc đặt hàng (nếu có) khi sản phẩm bị xóa khỏi kho
-        var rule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(id);
+        var rule = await _unitOfWork.ReorderingRule.CheckExistingReorderRuleAsync(id);
         if (rule != null)
         {
             rule.IsActive = false;
@@ -268,15 +292,12 @@ public class ProductWarehouseService : IProductWarehouseService
         entity.IsActive = isActive;
         await _unitOfWork.ProductWarehouse.UpdateAsync(entity);
 
-        // Vô hiệu hóa quy tắc đặt hàng (nếu có) khi trạng thái sản phẩm trong kho chuyển sang false
-        if (!isActive)
+        // Cập nhật trạng thái quy tắc đặt hàng đồng bộ với sản phẩm trong kho
+        var rule = await _unitOfWork.ReorderingRule.CheckExistingReorderRuleAsync(id);
+        if (rule != null)
         {
-            var rule = await _unitOfWork.ReorderingRule.GetActiveReorderingRuleAsync(id);
-            if (rule != null)
-            {
-                rule.IsActive = false;
-                await _unitOfWork.ReorderingRule.UpdateReOrderingRuleAsync(rule);
-            }
+            rule.IsActive = isActive;
+            await _unitOfWork.ReorderingRule.UpdateReOrderingRuleAsync(rule);
         }
 
         await _unitOfWork.SaveChangesAsync();
@@ -289,17 +310,27 @@ public class ProductWarehouseService : IProductWarehouseService
         var x = await _unitOfWork.ProductWarehouse.GetByIdAsync(id);
         if(x == null) throw new KeyNotFoundException("Lỗi kho khởi tạo dto");
         
+        var activeRule = x.ReorderingRules?.OrderByDescending(r => r.Id).FirstOrDefault();
+        
         return new ProductWarehouseDto
         {
             Id = x.Id,
             ProductId = x.ProductId,
             ProductName = x.Product?.Name ?? string.Empty,
+            ProductCode = x.Product?.Code ?? string.Empty,
+            CategoryName = x.Product?.Category?.Name ?? string.Empty,
+            CategoryId = x.Product?.CategoryId,
             BaseUomId = x.Product?.BaseUomId,
+            BaseUomName = x.Product?.BaseUom?.Name ?? string.Empty,
             WarehouseId = x.WarehouseId,
             WarehouseName = x.Warehouse?.Name ?? string.Empty,
             IsActive = x.IsActive,
             CreatedAt = x.CreatedAt,
-            CreatedById = x.CreatedById
+            CreatedById = x.CreatedById,
+            MinQty = activeRule?.MinQty,
+            MaxQty = activeRule?.MaxQty,
+            SalePrice = x.Product?.SalePrice,
+            HasReorderingRule = activeRule != null
         };
     }
     private static string NormalizeForSearch(string? value)
