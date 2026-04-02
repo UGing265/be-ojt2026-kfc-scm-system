@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Domain.Entities;
 using System.Domain.Enums;
+using System.Domain.Common;
 using System.Application.IServices;
 using System.Application.DTOs.Maintenance;
 using System.Application.IRepositories;
@@ -29,7 +30,7 @@ namespace System.Application.Services
         {
             var allTickets = await _unitOfWork.MaintenanceRepository.GetAllAsync();
             var upcoming = allTickets
-                .Where(t => t.Status == MaintenanceStatus.Scheduled && t.StartTime > DateTime.UtcNow)
+                .Where(t => t.Status == MaintenanceStatus.Scheduled && t.StartTime > VietnamDateTime.Now)
                 .OrderBy(t => t.StartTime)
                 .Take(limit)
                 .Select(MapToResponse)
@@ -70,29 +71,24 @@ namespace System.Application.Services
 
         public async Task<MaintenanceResponse> CreateTicketAsync(CreateMaintenanceRequest request, string createdBy)
         {
-            // 1. Validate reason: not null, empty, or whitespace
             if (string.IsNullOrWhiteSpace(request.reason))
             {
                 throw new InvalidOperationException("Reason cannot be null, empty, or whitespace.");
             }
 
-            // 2. Validate StartTime < EndTime
             if (request.startTime >= request.endTime)
             {
                 throw new InvalidOperationException("StartTime must be earlier than EndTime.");
             }
 
-            // 3. Validate StartTime must be in the future (compare as UTC)
-            if (request.startTime <= DateTime.UtcNow)
+            if (request.startTime <= VietnamDateTime.Now)
             {
-                throw new InvalidOperationException("StartTime must be in the future (UTC).");
+                throw new InvalidOperationException("StartTime must be in the future.");
             }
 
-            // 3. Begin transaction to prevent race condition on ticket ID generation
             await _unitOfWork.BeginTransactionAsync();
             try
             {
-                // 4. Generate TICK-xxx ID (within transaction to prevent race condition)
                 var lastId = await _unitOfWork.MaintenanceRepository.GetLastTicketIdAsync();
                 int nextIdNum = 1;
                 if (!string.IsNullOrEmpty(lastId) && lastId.StartsWith("TICK-"))
@@ -110,11 +106,10 @@ namespace System.Application.Services
                     StartTime = request.startTime,
                     EndTime = request.endTime,
                     Status = MaintenanceStatus.Scheduled,
-                    CreatedAt = DateTime.UtcNow,
+                    CreatedAt = VietnamDateTime.Now,
                     CreatedBy = createdBy
                 };
 
-                // 5. Validation: Non-overlapping (chỉ check với các ticket đang active)
                 var allTickets = await _unitOfWork.MaintenanceRepository.GetAllAsync();
                 var activeTickets = allTickets.Where(t =>
                     t.Status == MaintenanceStatus.Scheduled ||
@@ -160,7 +155,6 @@ namespace System.Application.Services
                 throw new InvalidOperationException("Cannot change status to Ongoing from Done or Cancelled.");
             }
 
-            // Cập nhật các fields
             existing.Reason = request.reason;
             existing.StartTime = request.startTime;
             existing.EndTime = request.endTime;
@@ -215,7 +209,7 @@ namespace System.Application.Services
             }
 
             activeMaintenance.Status = MaintenanceStatus.Done;
-            activeMaintenance.EndTime = DateTime.UtcNow;
+            activeMaintenance.EndTime = VietnamDateTime.Now;
             await _unitOfWork.MaintenanceRepository.UpdateAsync(activeMaintenance);
             await _unitOfWork.SaveChangesAsync();
             return MapToResponse(activeMaintenance);

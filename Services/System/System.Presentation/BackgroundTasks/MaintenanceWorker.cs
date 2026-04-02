@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Application.IServices;
 using System.Application.DTOs.Maintenance;
 using System.Domain.Enums;
+using System.Domain.Common;
 using System.Linq;
 
 namespace System.Presentation.BackgroundTasks
@@ -33,7 +34,7 @@ namespace System.Presentation.BackgroundTasks
                     using (var scope = _serviceProvider.CreateScope())
                     {
                         var maintenanceService = scope.ServiceProvider.GetRequiredService<IMaintenanceService>();
-                        var now = DateTime.Now;
+                        var now = VietnamDateTime.Now;
 
                         // 1. Scheduled -> Ongoing (khi đến giờ bắt đầu)
                         var (items, _) = await maintenanceService.GetPagedMaintenanceAsync(1, 100, null);
