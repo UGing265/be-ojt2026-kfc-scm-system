@@ -22,6 +22,7 @@ namespace Inventory.Infrastructure.Repositories
         public IInventoryAdjustmentItemRepository InventoryAdjustmentItem { get; }
         public ILocationRepository Location { get; }
         public IProductRepository Product { get; }
+        public IProductWarehouseRepository ProductWarehouse { get; }
         public IProductLotRepository ProductLot { get; }
         public IPurchaseOrderRepository PurchaseOrder { get; }
         public IPurchaseOrderItemRepository PurchaseOrderItem { get; }
@@ -47,6 +48,7 @@ namespace Inventory.Infrastructure.Repositories
             IInventoryAdjustmentItemRepository inventoryAdjustmentItem,
             ILocationRepository location,
             IProductRepository product,
+            IProductWarehouseRepository productWarehouse,
             IProductLotRepository productLot,
             IPurchaseOrderRepository purchaseOrder,
             IPurchaseOrderItemRepository purchaseOrderItem,
@@ -70,6 +72,7 @@ namespace Inventory.Infrastructure.Repositories
             InventoryAdjustmentItem = inventoryAdjustmentItem;
             Location = location;
             Product = product;
+            ProductWarehouse = productWarehouse;
             ProductLot = productLot;
             PurchaseOrder = purchaseOrder;
             PurchaseOrderItem = purchaseOrderItem;

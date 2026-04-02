@@ -14,6 +14,7 @@ public class TransferOrderDetailDto
     public DateTime? CreatedAt { get; set; }
     public DateTime? ConfirmedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
+    public DateTime? PlannedDate { get; set; }
     public int? StockDocumentId { get; set; }
     public List<TransferOrderItemDto> Items { get; set; } = new();
 }

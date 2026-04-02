@@ -42,7 +42,7 @@ public partial class Product
 
     public virtual Uom? PurchaseUom { get; set; }
 
-    public virtual ICollection<ReorderingRule> ReorderingRules { get; set; } = new List<ReorderingRule>();
+    public virtual ICollection<ProductWarehouse> ProductWarehouses { get; set; } = new List<ProductWarehouse>();
 
     public virtual ICollection<StockTransaction> StockTransactions { get; set; } = new List<StockTransaction>();
 }
