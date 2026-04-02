@@ -42,7 +42,7 @@ namespace System.Application.Services
         {
             var data = await _unitOfWork.MaintenanceRepository.GetAllAsync();
 
-            var query = data.Where(m => m.Status != MaintenanceStatus.Cancelled);
+            var query = data.AsEnumerable();
 
             if (status.HasValue)
             {
@@ -82,10 +82,10 @@ namespace System.Application.Services
                 throw new InvalidOperationException("StartTime must be earlier than EndTime.");
             }
 
-            // 3. Validate StartTime must be in the future
+            // 3. Validate StartTime must be in the future (compare as UTC)
             if (request.startTime <= DateTime.UtcNow)
             {
-                throw new InvalidOperationException("StartTime must be in the future.");
+                throw new InvalidOperationException("StartTime must be in the future (UTC).");
             }
 
             // 3. Begin transaction to prevent race condition on ticket ID generation

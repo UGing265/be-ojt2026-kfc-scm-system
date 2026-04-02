@@ -33,7 +33,7 @@ namespace System.Presentation.BackgroundTasks
                     using (var scope = _serviceProvider.CreateScope())
                     {
                         var maintenanceService = scope.ServiceProvider.GetRequiredService<IMaintenanceService>();
-                        var now = DateTime.UtcNow;
+                        var now = DateTime.Now;
 
                         // 1. Scheduled -> Ongoing (khi đến giờ bắt đầu)
                         var (items, _) = await maintenanceService.GetPagedMaintenanceAsync(1, 100, null);
