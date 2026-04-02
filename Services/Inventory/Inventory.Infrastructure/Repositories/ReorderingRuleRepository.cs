@@ -79,7 +79,7 @@ namespace Inventory.Infrastructure.Repositories
         public async Task<(IEnumerable<ReorderingRule> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? productWarehouseId = null, int? managerId = null, int? warehouseId = null)
         {
             var query = _context.ReorderingRules
-                .Include(r => r.ProductWarehouse).ThenInclude(pw => pw.Product)
+                .Include(r => r.ProductWarehouse).ThenInclude(pw => pw.Product).ThenInclude(p => p.BaseUom)
                 .Include(r => r.ProductWarehouse).ThenInclude(pw => pw.Warehouse)
                 .AsQueryable();
             
@@ -125,6 +125,7 @@ namespace Inventory.Infrastructure.Repositories
             var query = _context.ReorderingRules
                 .Include(r => r.ProductWarehouse)
                     .ThenInclude(pw => pw.Product)
+                        .ThenInclude(p => p.BaseUom)
                 .Include(r => r.ProductWarehouse)
                     .ThenInclude(pw => pw.Warehouse)
                 .Where(r => r.IsActive == true && r.MinQty.HasValue && r.ProductWarehouse.IsActive == true && r.ProductWarehouse.Product.IsActive == true);

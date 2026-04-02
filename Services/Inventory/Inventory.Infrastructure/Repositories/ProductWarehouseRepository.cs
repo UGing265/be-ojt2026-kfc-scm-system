@@ -21,7 +21,11 @@ namespace Inventory.Infrastructure.Repositories
         {
             var query = _context.ProductWarehouses
                 .Include(pw => pw.Product)
+                    .ThenInclude(p => p.Category)
+                .Include(pw => pw.Product)
+                    .ThenInclude(p => p.BaseUom)
                 .Include(pw => pw.Warehouse)
+                .Include(pw => pw.ReorderingRules)
                 .AsQueryable();
 
             if (managerId.HasValue)
@@ -36,6 +40,10 @@ namespace Inventory.Infrastructure.Repositories
         {
             return await _context.ProductWarehouses
                 .Include(pw => pw.Product)
+                    .ThenInclude(p => p.Category)
+                .Include(pw => pw.Product)
+                    .ThenInclude(p => p.BaseUom)
+                .Include(pw => pw.ReorderingRules)
                 .Where(pw => pw.WarehouseId == warehouseId && pw.IsActive == true)
                 .ToListAsync();
         }
@@ -44,7 +52,11 @@ namespace Inventory.Infrastructure.Repositories
         {
             return await _context.ProductWarehouses
                 .Include(pw => pw.Product)
+                    .ThenInclude(p => p.Category)
+                .Include(pw => pw.Product)
+                    .ThenInclude(p => p.BaseUom)
                 .Include(pw => pw.Warehouse)
+                .Include(pw => pw.ReorderingRules)
                 .FirstOrDefaultAsync(pw => pw.Id == id);
         }
 
