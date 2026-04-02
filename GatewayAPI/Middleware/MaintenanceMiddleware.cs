@@ -27,21 +27,31 @@ namespace GatewayAPI.Middleware
 
         public async Task InvokeAsync(HttpContext context)
         {
-            // 1. Exempt Admin & Essential Routes
+            var path = context.Request.Path.Value?.ToLower() ?? "";
+
+            // 1. Exempt Admin API Routes - Admin users need to access admin endpoints even during maintenance
+            if (path.StartsWith("/api/v1/admin/") ||
+                path.StartsWith("/api/v1/system/maintenance"))
+            {
+                await _next(context);
+                return;
+            }
+
+            // 2. Exempt Auth Routes (login, register, etc.)
+            if (path.StartsWith("/api/v1/auth/"))
+            {
+                await _next(context);
+                return;
+            }
+
+            // 3. Check if user is Admin (fallback check after path exemption)
             if (context.User.IsInRole("Admin"))
             {
                 await _next(context);
                 return;
             }
 
-            var path = context.Request.Path.Value?.ToLower() ?? "";
-            if (path.Contains("/api/v1/auth/login") || path.Contains("/api/v1/system/maintenance/status"))
-            {
-                await _next(context);
-                return;
-            }
-
-            // 2. Check Maintenance Status (Cached for 5s)
+            // 4. Check Maintenance Status (Cached for 5s)
             var cachedResult = await _cache.GetOrCreateAsync(CacheKey, async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = CacheDuration;

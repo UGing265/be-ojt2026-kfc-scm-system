@@ -34,7 +34,7 @@ namespace System.Infrastructure.Data.Configurations
                 .IsRequired();
 
             builder.Property(e => e.CreatedAt)
-                .HasDefaultValueSql("GETUTCDATE()");
+                .HasDefaultValueSql("GETDATE()");
         }
     }
 }
