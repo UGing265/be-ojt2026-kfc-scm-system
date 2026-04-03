@@ -743,12 +743,14 @@ namespace Inventory.Application.Services
                 var existingTran = transactions.FirstOrDefault(t =>
                     t.ProductId == item.ProductId &&
                     t.LotId == item.LotId &&
-                    t.Status == StockTransactionStatus.Confirmed.ToString());
+                    t.Status == StockTransactionStatus.Draft.ToString());
 
                 if (existingTran != null)
                 {
                     existingTran.PlannedQty = item.Quantity;
                     existingTran.ReservedQty = existingTran.ReservedQty ?? 0;
+                    existingTran.Status = StockTransactionStatus.Confirmed.ToString();
+                    existingTran.PlannedDate = input.PlannedDate;
                     await _stockTransactionService.UpdateStockTransaction(existingTran);
                 }
                 else
