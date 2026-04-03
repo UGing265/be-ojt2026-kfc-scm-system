@@ -22,7 +22,7 @@ public class SaleOrdersController : ControllerBase
 
     [HttpGet]
     [SwaggerOperation(
-        Summary = "Get a paginated list of sale orders.", 
+        Summary = "Get a paginated list of sale orders.",
         Description = "Requires authentication. Supports partial matching (case-insensitive) for orderNo, createdBy, and locationName (matches Source Location, Customer Name, or Customer Address).")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -38,7 +38,8 @@ public class SaleOrdersController : ControllerBase
         [FromQuery] DateTime? toPlannedDate,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery] int? managerId = null)
+        [FromQuery] int? managerId = null,
+        [FromQuery] int? createdById = null)
     {
         var tokenManagerIdStr = User.FindFirst("ManagerId")?.Value;
         int? tokenManagerId = null;
@@ -58,7 +59,7 @@ public class SaleOrdersController : ControllerBase
         var effectiveManagerId = managerId ?? tokenManagerId;
 
         if (pageSize > 20) pageSize = 20;
-        var result = await _saleOrderService.GetAllAsync(effectiveManagerId, userId, status, orderNo, locationName, createdBy, fromDate, toDate, fromPlannedDate, toPlannedDate, page, pageSize);
+        var result = await _saleOrderService.GetAllAsync(effectiveManagerId, userId, status, orderNo, locationName, createdBy, createdById, fromDate, toDate, fromPlannedDate, toPlannedDate, page, pageSize);
         return Ok(result);
     }
 
@@ -94,8 +95,8 @@ public class SaleOrdersController : ControllerBase
         int? managerId = null;
         if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
 
-        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                     ?? User.FindFirst("sub")?.Value 
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
                      ?? User.FindFirst("UserId")?.Value;
 
         if (!int.TryParse(userIdStr, out var userId))
@@ -121,8 +122,8 @@ public class SaleOrdersController : ControllerBase
         int? managerId = null;
         if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
 
-        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                     ?? User.FindFirst("sub")?.Value 
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
                      ?? User.FindFirst("UserId")?.Value;
 
         if (!int.TryParse(userIdStr, out var userId))

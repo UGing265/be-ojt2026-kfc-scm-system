@@ -27,11 +27,12 @@ namespace Inventory.Application.Services
         // ===== QUERY =====
 
         public async Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(
-            string? status, 
-            string? transferNo, 
-            string? locationName, 
-            string? createdBy, 
-            int page, 
+            string? status,
+            string? transferNo,
+            string? locationName,
+            string? createdBy,
+            int? createdById,
+            int page,
             int pageSize)
         {
             if (page <= 0) throw new BadRequestException("page must be greater than 0.");
@@ -55,7 +56,7 @@ namespace Inventory.Application.Services
             if (!string.IsNullOrWhiteSpace(locationName))
             {
                 var term = locationName.Trim();
-                list = list.Where(x => 
+                list = list.Where(x =>
                     (x.FromLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (x.ToLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
                 );
@@ -65,6 +66,11 @@ namespace Inventory.Application.Services
             {
                 var term = createdBy.Trim();
                 list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (createdById.HasValue)
+            {
+                list = list.Where(x => x.CreatedById == createdById.Value);
             }
 
             var filtered = list.ToList();
@@ -134,7 +140,7 @@ namespace Inventory.Application.Services
             // 2. Lấy danh sách kho cùng manager
             var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            
+
             if (!managerWarehouseIds.Any())
                 throw new BadRequestException("No warehouses found for this manager/user.");
 
@@ -248,7 +254,7 @@ namespace Inventory.Application.Services
             // 2. Lấy danh sách kho cùng manager
             var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            
+
             if (!managerWarehouseIds.Any())
                 throw new BadRequestException("No warehouses found for this manager/user.");
 
@@ -304,6 +310,16 @@ namespace Inventory.Application.Services
                             await _unitOfWork.StockTransaction.UpdateAsync(t);
                         }
                     }
+
+                    if (dto.PlannedDate.HasValue)
+                    {
+                        foreach (var t in docDetail.StockTransactions)
+                        {
+                            t.PlannedDate = dto.PlannedDate.Value.Date;
+                            await _unitOfWork.StockTransaction.UpdateAsync(t);
+                        }
+                    }
+
                     await _unitOfWork.StockDocument.UpdateAsync(docDetail);
                 }
             }
@@ -843,20 +859,14 @@ namespace Inventory.Application.Services
 
         private async Task<StockDocument?> FindLinkedStockDocument(int orderId)
         {
-            var allDocs = await _unitOfWork.StockDocument.GetAllWithLocationsAsync();
-            return allDocs.FirstOrDefault(d =>
-                d.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString() && d.ReferenceId == orderId);
+            return await _unitOfWork.StockDocument.GetByReferenceWithDetailsAsync(
+                StockDocumentReferenceType.TransferOrder.ToString(), orderId);
         }
 
         private async Task<DateTime?> GetPlannedDateFromOrderAsync(int orderId)
         {
-            var stockDoc = await FindLinkedStockDocument(orderId);
-            if (stockDoc != null)
-            {
-                var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
-                return docDetail?.StockTransactions?.FirstOrDefault()?.PlannedDate;
-            }
-            return null;
+            var doc = await FindLinkedStockDocument(orderId);
+            return doc?.StockTransactions?.FirstOrDefault()?.PlannedDate;
         }
 
         // ===== MAPPING =====
@@ -915,7 +925,7 @@ namespace Inventory.Application.Services
 
         // khac warehouse
 
-     
+
         private async Task<Location> ValidateLocationBelongsToManagerWarehouses(
      int locationId, HashSet<int> managerWarehouseIds, string fieldName)
         {

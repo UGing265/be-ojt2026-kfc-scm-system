@@ -1,3 +1,4 @@
+using System;
 using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
@@ -5,7 +6,6 @@ using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
 using StackExchange.Redis;
-using System;
 
 namespace Inventory.Application.Services
 {
@@ -30,13 +30,14 @@ namespace Inventory.Application.Services
         public async Task<PagedResultDto<SaleOrderListItemDto>> GetAllAsync(
             int? managerId,
             int? userId,
-            string? status, 
-            string? orderNo, 
-            string? locationName, 
+            string? status,
+            string? orderNo,
+            string? locationName,
             string? createdBy,
+            int? createdById,
             DateTime? fromDate, DateTime? toDate,
             DateTime? fromPlannedDate, DateTime? toPlannedDate,
-            int page, 
+            int page,
             int pageSize)
         {
             if (page <= 0) throw new BadRequestException("page must be greater than 0.");
@@ -82,14 +83,14 @@ namespace Inventory.Application.Services
             if (!string.IsNullOrWhiteSpace(locationName))
             {
                 var term = locationName.Trim();
-                
+
                 // Fetch all StockDocuments with FromLocation to search by source location name
                 var saleOrderStockDocs = (await _unitOfWork.StockDocument.GetAllWithLocationsAsync())
                     .Where(sd => sd.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString() && sd.ReferenceId.HasValue)
                     .GroupBy(sd => sd.ReferenceId!.Value)
                     .ToDictionary(g => g.Key, g => g.First());
 
-                list = list.Where(x => 
+                list = list.Where(x =>
                     (x.Customer?.CustomerName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (x.Customer?.Address?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (saleOrderStockDocs.TryGetValue(x.Id, out var sd) && (sd.FromLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
@@ -100,6 +101,11 @@ namespace Inventory.Application.Services
             {
                 var term = createdBy.Trim();
                 list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            if (createdById.HasValue)
+            {
+                list = list.Where(x => x.CreatedById == createdById.Value);
             }
 
             if (fromDate.HasValue)
@@ -191,7 +197,7 @@ namespace Inventory.Application.Services
             // 2. Lấy danh sách kho cùng manager
             var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            
+
             if (!managerWarehouseIds.Any())
                 throw new BadRequestException("No warehouses found for this manager/user.");
 
@@ -316,7 +322,7 @@ namespace Inventory.Application.Services
             // 2. Lấy danh sách kho cùng manager
             var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            
+
             if (!managerWarehouseIds.Any())
                 throw new BadRequestException("No warehouses found for this manager/user.");
 
@@ -347,10 +353,10 @@ namespace Inventory.Application.Services
 
             if (dto.CustomerId != dto.ToLocationId)
                 throw new BadRequestException("ToLocationId must match CustomerId.");
-            
-            order.Note = dto.Note;
 
+            order.Note = dto.Note;
             var stockDoc = await FindLinkedStockDocument(id);
+
             if (stockDoc != null)
             {
                 var docDetail = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(stockDoc.Id);
@@ -378,6 +384,15 @@ namespace Inventory.Application.Services
                         foreach (var t in docDetail.StockTransactions)
                         {
                             t.ToLocationId = dto.ToLocationId;
+                            await _unitOfWork.StockTransaction.UpdateAsync(t);
+                        }
+                    }
+
+                    if (dto.PlannedDate.HasValue)
+                    {
+                        foreach (var t in docDetail.StockTransactions)
+                        {
+                            t.PlannedDate = dto.PlannedDate.Value.Date;
                             await _unitOfWork.StockTransaction.UpdateAsync(t);
                         }
                     }
@@ -932,9 +947,8 @@ namespace Inventory.Application.Services
 
         private async Task<StockDocument?> FindLinkedStockDocument(int orderId)
         {
-            var allDocs = await _unitOfWork.StockDocument.GetAllWithLocationsAsync();
-            return allDocs.FirstOrDefault(d =>
-                d.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString() && d.ReferenceId == orderId);
+            return await _unitOfWork.StockDocument.GetByReferenceWithDetailsAsync(
+                StockDocumentReferenceType.SaleOrder.ToString(), orderId);
         }
 
         // ===== MAPPING =====
@@ -979,6 +993,7 @@ namespace Inventory.Application.Services
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt,
                 StockDocumentId = stockDoc?.Id,
+                PlannedDate = stockDoc?.StockTransactions?.FirstOrDefault()?.PlannedDate,
                 Items = o.SaleOrderItems
                     .OrderBy(x => x.Id)
                     .Select(i => new SaleOrderItemDto

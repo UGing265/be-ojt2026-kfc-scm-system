@@ -22,7 +22,7 @@ public class TransferOrdersController : ControllerBase
 
     [HttpGet]
     [SwaggerOperation(
-        Summary = "Get a paginated list of transfer orders.", 
+        Summary = "Get a paginated list of transfer orders.",
         Description = "Requires authentication. Supports partial matching (case-insensitive) for transferNo, createdBy, and locationName (matches both From and To Location names).")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -33,10 +33,11 @@ public class TransferOrdersController : ControllerBase
         [FromQuery] string? locationName,
         [FromQuery] string? createdBy,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20)
+        [FromQuery] int pageSize = 20,
+        [FromQuery] int? createdById = null)
     {
         if (pageSize > 20) pageSize = 20;
-        var result = await _transferOrderService.GetAllAsync(status, transferNo, locationName, createdBy, page, pageSize);
+        var result = await _transferOrderService.GetAllAsync(status, transferNo, locationName, createdBy, createdById, page, pageSize);
         return Ok(result);
     }
 
@@ -72,8 +73,8 @@ public class TransferOrdersController : ControllerBase
         int? managerId = null;
         if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
 
-        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                     ?? User.FindFirst("sub")?.Value 
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
                      ?? User.FindFirst("UserId")?.Value;
 
         if (!int.TryParse(userIdStr, out var userId))
@@ -99,8 +100,8 @@ public class TransferOrdersController : ControllerBase
         int? managerId = null;
         if (int.TryParse(managerIdStr, out var mId)) managerId = mId;
 
-        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                     ?? User.FindFirst("sub")?.Value 
+        var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                     ?? User.FindFirst("sub")?.Value
                      ?? User.FindFirst("UserId")?.Value;
 
         if (!int.TryParse(userIdStr, out var userId))
