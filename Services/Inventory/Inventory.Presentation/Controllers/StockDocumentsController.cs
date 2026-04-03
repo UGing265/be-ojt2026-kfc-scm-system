@@ -1,9 +1,9 @@
 using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.Presentation.Controllers
 {
@@ -89,8 +89,8 @@ namespace Inventory.Presentation.Controllers
             var managerIdStr = User.FindFirst("ManagerId")?.Value;
             if (int.TryParse(managerIdStr, out var mId)) return mId;
 
-            var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                         ?? User.FindFirst("sub")?.Value 
+            var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                         ?? User.FindFirst("sub")?.Value
                          ?? User.FindFirst("UserId")?.Value;
 
             if (int.TryParse(userIdStr, out var userId)) return userId;
@@ -103,7 +103,7 @@ namespace Inventory.Presentation.Controllers
             if (claim != null && int.TryParse(claim.Value, out var managerId))
                 return managerId;
 
-            return null; 
+            return null;
         }
 
         private int GetUserId()

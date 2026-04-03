@@ -5,7 +5,7 @@ namespace Inventory.Application.IServices;
 public interface ITransferOrderService
 {
     // === Query ===
-    Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(string? status, string? transferNo, string? locationName, string? createdBy, int page, int pageSize);
+    Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(string? status, string? transferNo, string? locationName, string? createdBy, int? createdById, int page, int pageSize);
     Task<TransferOrderDetailDto> GetByIdAsync(int id);
     Task<TransferOrderStatusCountDto> GetStatusCountAsync();
 

@@ -69,6 +69,15 @@ namespace Inventory.Infrastructure.Repositories
                 .FirstOrDefaultAsync(x => x.Id == id);
         }
 
+        public async Task<StockDocument?> GetByReferenceWithDetailsAsync(string referenceType, int referenceId)
+        {
+            return await _context.StockDocuments
+                .Include(x => x.FromLocation)
+                .Include(x => x.ToLocation)
+                .Include(x => x.StockTransactions)
+                .FirstOrDefaultAsync(x => x.ReferenceType == referenceType && x.ReferenceId == referenceId);
+        }
+
         public async Task<StockDocument?> GetByIdAsync(int id)
         {
             return await _context.StockDocuments.FirstOrDefaultAsync(x => x.Id == id);
@@ -323,8 +332,8 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.StockDocuments
                 .Include(x => x.FromLocation)
                 .Include(x => x.ToLocation)
-                .Where(t => t.CompletedAt != null && 
-                            t.CompletedAt >= startDate.Date && 
+                .Where(t => t.CompletedAt != null &&
+                            t.CompletedAt >= startDate.Date &&
                             t.CompletedAt <= endDate.Date.AddDays(1).AddTicks(-1) &&
                             (t.Status == "Completed" || t.Status == "done" || t.Status == "Done"))
                 .ToListAsync();

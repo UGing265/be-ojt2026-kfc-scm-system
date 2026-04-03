@@ -18,6 +18,7 @@ namespace Inventory.Application.IRepositories
         Task<IEnumerable<StockDocument>> GetAllWithLocationsAsync();
         Task<IEnumerable<StockDocument>> GetDeliveriesAsync(string? status = null, string? documentType = null);
         Task<StockDocument?> GetByIdWithDetailsAsync(int id);
+        Task<StockDocument?> GetByReferenceWithDetailsAsync(string referenceType, int referenceId);
         Task<StockDocument?> GetByIdAsync(int id);
         Task AddAsync(StockDocument stockDocument);
         Task UpdateAsync(StockDocument stockDocument);
