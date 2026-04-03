@@ -18,5 +18,6 @@ public class SaleOrderDetailDto
     public DateTime? ConfirmedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
     public int? StockDocumentId { get; set; }
+    public DateTime? PlannedDate { get; set; }
     public List<SaleOrderItemDto> Items { get; set; } = new();
 }
