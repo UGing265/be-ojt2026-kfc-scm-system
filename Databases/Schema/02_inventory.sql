@@ -1,6 +1,13 @@
-CREATE DATABASE [OJTSP26_inventory]
+USE [master]
+GO
 
---- Tables
+IF DB_ID('OJTSP26_inventory') IS NOT NULL
+    DROP DATABASE [OJTSP26_inventory]
+GO
+
+CREATE DATABASE [OJTSP26_inventory]
+GO
+
 USE [OJTSP26_inventory]
 GO
 /****** Object:  Table [dbo].[categories]    Script Date: 3/24/2026 1:26:39 PM ******/
@@ -216,8 +223,7 @@ GO
 CREATE TABLE [dbo].[reordering_rules]
 (
     [id] [int] IDENTITY(1,1) NOT NULL,
-    [product_id] [int] NULL,
-    [location_id] [int] NULL,
+    [product_warehouse_id] [int] NULL,
     [min_qty] [decimal](18, 3) NULL,
     [max_qty] [decimal](18, 3) NULL,
     [trigger_type] [nvarchar](255) NULL,
@@ -228,6 +234,22 @@ CREATE TABLE [dbo].[reordering_rules]
 	[id] ASC
 )WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
 ) ON [PRIMARY]
+GO
+
+/****** Object:  Table [dbo].[product_warehouses] ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[product_warehouses] (
+    [id] [int] IDENTITY(1,1) NOT NULL,
+    [product_id] [int] NOT NULL,
+    [warehouse_id] [int] NOT NULL,
+    [is_active] [bit] NULL DEFAULT ((1)),
+    [created_at] [datetime2](7) NULL DEFAULT (SYSDATETIME()),
+    [created_by_id] [int] NULL,
+    PRIMARY KEY CLUSTERED ([id] ASC)
+) ON [PRIMARY];
 GO
 /****** Object:  Table [dbo].[sale_order_items]    Script Date: 3/24/2026 1:26:39 PM ******/
 SET ANSI_NULLS ON
@@ -571,11 +593,12 @@ REFERENCES [dbo].[locations] ([id])
 GO
 ALTER TABLE [dbo].[purchase_orders] CHECK CONSTRAINT [FK_purchase_orders_to_location]
 GO
-ALTER TABLE [dbo].[reordering_rules]  WITH CHECK ADD FOREIGN KEY([location_id])
-REFERENCES [dbo].[locations] ([id])
+ALTER TABLE [dbo].[reordering_rules]  WITH CHECK ADD FOREIGN KEY([product_warehouse_id])
+REFERENCES [dbo].[product_warehouses] ([id])
 GO
-ALTER TABLE [dbo].[reordering_rules]  WITH CHECK ADD FOREIGN KEY([product_id])
-REFERENCES [dbo].[products] ([id])
+ALTER TABLE [dbo].[product_warehouses] WITH CHECK ADD FOREIGN KEY([product_id]) REFERENCES [dbo].[products] ([id]);
+GO
+ALTER TABLE [dbo].[product_warehouses] WITH CHECK ADD FOREIGN KEY([warehouse_id]) REFERENCES [dbo].[warehouses] ([id]);
 GO
 ALTER TABLE [dbo].[sale_order_items]  WITH CHECK ADD FOREIGN KEY([product_id])
 REFERENCES [dbo].[products] ([id])
@@ -662,8 +685,9 @@ CREATE NONCLUSTERED INDEX [IX_warehouses_manager_id] ON [dbo].[warehouses] ([man
 
 CREATE NONCLUSTERED INDEX [IX_product_lots_product_id] ON [dbo].[product_lots] ([product_id] ASC);
 CREATE NONCLUSTERED INDEX [IX_products_category_id] ON [dbo].[products] ([category_id] ASC);
-CREATE NONCLUSTERED INDEX [IX_reordering_rules_product_id] ON [dbo].[reordering_rules] ([product_id] ASC);
-CREATE NONCLUSTERED INDEX [IX_reordering_rules_location_id] ON [dbo].[reordering_rules] ([location_id] ASC);
+CREATE NONCLUSTERED INDEX [IX_reordering_rules_product_warehouse_id] ON [dbo].[reordering_rules] ([product_warehouse_id] ASC);
+CREATE NONCLUSTERED INDEX [IX_product_warehouses_product_id] ON [dbo].[product_warehouses] ([product_id] ASC);
+CREATE NONCLUSTERED INDEX [IX_product_warehouses_warehouse_id] ON [dbo].[product_warehouses] ([warehouse_id] ASC);
 
 CREATE NONCLUSTERED INDEX [IX_purchase_orders_supplier_id] ON [dbo].[purchase_orders] ([supplier_id] ASC);
 CREATE NONCLUSTERED INDEX [IX_purchase_orders_to_location_id] ON [dbo].[purchase_orders] ([to_location_id] ASC);
