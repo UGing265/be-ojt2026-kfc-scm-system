@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs.ReorderingRule;
+using Inventory.Application.DTOs.ReorderingRule;
 using Inventory.Application.IServices;
 using Inventory.Application.Validations.ReorderingRule;
 using Microsoft.AspNetCore.Authorization;

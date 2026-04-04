@@ -55,6 +55,9 @@ services:
       - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_identity;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
       - RabbitMQ__Host=rabbitmq
       - Redis__ConnectionString=redis:6379
+      - Jwt__Key=your-super-secret-key-that-is-at-least-256-bits-long-for-development-only
+      - Jwt__Issuer=kfc-authentication
+      - Jwt__Audience=kfc-api
     depends_on:
       - sql
       - rabbitmq
@@ -80,6 +83,9 @@ services:
       - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_system;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
       - RabbitMQ__Host=rabbitmq
       - Redis__ConnectionString=redis:6379
+      - Jwt__Key=your-super-secret-key-that-is-at-least-256-bits-long-for-development-only
+      - Jwt__Issuer=kfc-authentication
+      - Jwt__Audience=kfc-api
     depends_on:
       - sql
       - rabbitmq
@@ -105,6 +111,9 @@ services:
       - ConnectionStrings__DefaultConnection=Server=sql;Database=OJTSP26_inventory;User Id=sa;Password=Sql@12345678;TrustServerCertificate=True
       - RabbitMQ__Host=rabbitmq
       - Redis__ConnectionString=redis:6379
+      - Jwt__Key=your-super-secret-key-that-is-at-least-256-bits-long-for-development-only
+      - Jwt__Issuer=kfc-authentication
+      - Jwt__Audience=kfc-api
     depends_on:
       - sql
       - rabbitmq
@@ -128,6 +137,12 @@ services:
       - ASPNETCORE_URLS=http://+:8080
       - ASPNETCORE_ENVIRONMENT=Docker
       - RabbitMQ__Host=rabbitmq
+      - Services__SystemUrl=http://system:8082
+      - Cors__AllowAnyOrigin=true
+      - ASPNETCORE_HTTPS_PORTS=
+      - Jwt__Key=your-super-secret-key-that-is-at-least-256-bits-long-for-development-only
+      - Jwt__Issuer=kfc-authentication
+      - Jwt__Audience=kfc-api
     depends_on:
       - authentication
       - rabbitmq
@@ -139,6 +154,19 @@ services:
       resources:
         limits:
           memory: 256M
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    platform: linux/amd64
+    container_name: kfc-be-tunnel
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_BE_TUNNEL_TOKEN}
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_BE_TUNNEL_TOKEN}
+    depends_on:
+      - gateway
+    networks:
+      - backend
 
 networks:
   backend:

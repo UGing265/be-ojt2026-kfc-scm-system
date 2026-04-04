@@ -2601,203 +2601,114 @@ VALUES
     (91, 90, 148, NULL, 169, 9);
 SET IDENTITY_INSERT [dbo].[current_inventory] OFF;
 
+
+-- NEW: Populate product_warehouses
+SET IDENTITY_INSERT [dbo].[product_warehouses] ON;
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (1, 2, 11, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (2, 3, 18, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (3, 7, 9, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (4, 14, 6, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (5, 16, 5, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (6, 17, 24, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (7, 24, 21, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (8, 25, 1, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (9, 26, 7, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (10, 27, 7, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (11, 28, 12, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (12, 29, 14, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (13, 31, 10, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (14, 33, 8, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (15, 35, 8, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (16, 38, 7, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (17, 39, 11, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (18, 40, 1, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (19, 43, 21, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (20, 44, 5, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (21, 45, 23, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (22, 46, 17, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (23, 48, 7, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (24, 49, 12, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (25, 50, 5, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (26, 51, 17, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (27, 52, 3, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (28, 53, 8, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (29, 56, 8, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (30, 57, 4, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (31, 58, 16, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (32, 60, 17, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (33, 61, 1, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (34, 62, 1, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (35, 64, 18, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (36, 65, 20, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (37, 66, 11, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (38, 68, 18, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (39, 70, 3, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (40, 77, 2, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (41, 78, 14, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (42, 79, 21, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (43, 80, 5, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (44, 81, 10, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (45, 82, 2, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (46, 85, 14, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (47, 87, 2, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (48, 89, 14, 1);
+INSERT INTO [dbo].[product_warehouses] (id, product_id, warehouse_id, is_active) VALUES (49, 90, 6, 1);
+SET IDENTITY_INSERT [dbo].[product_warehouses] OFF;
+
+-- REFACTORED: reordering_rules
 SET IDENTITY_INSERT [dbo].[reordering_rules] ON;
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (1, 2, 68, 33, 103, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (2, 3, 114, 36, 133, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (3, 7, 58, 19, 222, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (4, 14, 37, 46, 221, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (5, 16, 30, 21, 226, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (6, 17, 152, 45, 176, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (7, 24, 136, 37, 247, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (8, 25, 7, 33, 109, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (9, 26, 45, 15, 131, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (10, 27, 41, 44, 236, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (11, 28, 76, 27, 117, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (12, 29, 91, 22, 250, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (13, 31, 63, 29, 127, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (14, 33, 48, 27, 219, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (15, 35, 49, 11, 270, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (16, 38, 44, 50, 220, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (17, 39, 66, 41, 295, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (18, 40, 2, 15, 234, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (19, 43, 132, 34, 224, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (20, 44, 31, 28, 155, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (21, 45, 148, 27, 175, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (22, 46, 104, 11, 264, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (23, 48, 43, 12, 160, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (24, 49, 75, 40, 172, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (25, 50, 33, 34, 206, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (26, 51, 108, 45, 157, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (27, 52, 16, 16, 271, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (28, 53, 49, 19, 129, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (29, 56, 49, 23, 167, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (30, 57, 21, 49, 300, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (31, 58, 99, 22, 270, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (32, 60, 103, 31, 240, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (33, 61, 8, 47, 139, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (34, 62, 5, 27, 179, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (35, 64, 111, 38, 175, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (36, 65, 127, 28, 236, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (37, 66, 70, 43, 127, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (38, 68, 115, 47, 264, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (39, 70, 17, 34, 140, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (40, 77, 10, 43, 167, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (41, 78, 86, 19, 220, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (42, 79, 137, 26, 227, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (43, 80, 32, 41, 162, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (44, 81, 64, 18, 128, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (45, 82, 12, 22, 294, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (46, 85, 88, 47, 212, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (47, 87, 11, 33, 172, N'Manual', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (48, 89, 90, 36, 135, N'Auto', 1, N'2026-03-25 03:58:25');
-INSERT INTO [dbo].[reordering_rules]
-    (id, product_id, location_id, min_qty, max_qty, trigger_type, is_active, created_at)
-VALUES
-    (49, 90, 36, 27, 138, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (1, 1, 33, 103, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (2, 2, 36, 133, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (3, 3, 19, 222, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (4, 4, 46, 221, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (5, 5, 21, 226, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (6, 6, 45, 176, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (7, 7, 37, 247, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (8, 8, 33, 109, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (9, 9, 15, 131, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (10, 10, 44, 236, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (11, 11, 27, 117, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (12, 12, 22, 250, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (13, 13, 29, 127, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (14, 14, 27, 219, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (15, 15, 11, 270, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (16, 16, 50, 220, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (17, 17, 41, 295, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (18, 18, 15, 234, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (19, 19, 34, 224, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (20, 20, 28, 155, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (21, 21, 27, 175, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (22, 22, 11, 264, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (23, 23, 12, 160, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (24, 24, 40, 172, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (25, 25, 34, 206, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (26, 26, 45, 157, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (27, 27, 16, 271, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (28, 28, 19, 129, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (29, 29, 23, 167, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (30, 30, 49, 300, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (31, 31, 22, 270, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (32, 32, 31, 240, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (33, 33, 47, 139, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (34, 34, 27, 179, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (35, 35, 38, 175, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (36, 36, 28, 236, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (37, 37, 43, 127, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (38, 38, 47, 264, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (39, 39, 34, 140, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (40, 40, 43, 167, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (41, 41, 19, 220, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (42, 42, 26, 227, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (43, 43, 41, 162, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (44, 44, 18, 128, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (45, 45, 22, 294, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (46, 46, 47, 212, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (47, 47, 33, 172, N'Manual', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (48, 48, 36, 135, N'Auto', 1, N'2026-03-25 03:58:25');
+INSERT INTO [dbo].[reordering_rules] (id, product_warehouse_id, min_qty, max_qty, trigger_type, is_active, created_at) VALUES (49, 49, 27, 138, N'Auto', 1, N'2026-03-25 03:58:25');
 SET IDENTITY_INSERT [dbo].[reordering_rules] OFF;
+
+GO
+
 
     GO
