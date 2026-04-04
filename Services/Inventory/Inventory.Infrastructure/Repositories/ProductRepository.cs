@@ -45,22 +45,42 @@ public class ProductRepository : IProductRepository
 
     public async Task<IEnumerable<Product>> GetByLocationIdAsync(int locationId)
     {
-        var productIds = await _context.CurrentInventories
-            .Where(ci => ci.LocationId == locationId && ci.ProductId != null)
-            .Select(ci => ci.ProductId.Value)
-            .Distinct()
-            .ToListAsync();
+        // 1. Lấy thông tin WarehouseId từ LocationId
+        var location = await _context.Locations.AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == locationId);
 
-        if (productIds.Count == 0)
+        if (location == null || location.WarehouseId == null)
         {
             return new List<Product>();
         }
 
+        var warehouseId = location.WarehouseId.Value;
+
+        // 2. Lấy danh sách ProductId có tồn kho tại Location này
+        var productIdsInStock = await _context.CurrentInventories.AsNoTracking()
+            .Where(ci => ci.LocationId == locationId && ci.ProductId != null)
+            .Select(ci => ci.ProductId!.Value)
+            .Distinct()
+            .ToListAsync();
+
+        if (!productIdsInStock.Any())
+        {
+            return new List<Product>();
+        }
+
+        // 3. Lọc sản phẩm: 
+        // - Nằm trong danh sách có tồn tại ở location (productIdsInStock)
+        // - Sản phẩm đang hoạt động (p.IsActive == true)
+        // - Sản phẩm được gán cho kho này và đang hoạt động trong kho đó (ProductWarehouse)
         return await _context.Products
             .Include(p => p.BaseUom)
             .Include(p => p.PurchaseUom)
             .Include(p => p.Category)
-            .Where(p => productIds.Contains(p.Id) && p.IsActive == true)
+            .Where(p => productIdsInStock.Contains(p.Id) && p.IsActive == true)
+            .Where(p => _context.ProductWarehouses.Any(pw => 
+                pw.ProductId == p.Id && 
+                pw.WarehouseId == warehouseId && 
+                pw.IsActive == true))
             .OrderBy(p => p.Name)
             .ToListAsync();
     }
