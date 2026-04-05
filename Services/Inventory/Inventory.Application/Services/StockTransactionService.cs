@@ -125,7 +125,7 @@ namespace Inventory.Application.Services
 
             var transactions = await _unitOfWork.StockTransaction.GetByInventoryIdsAsync(inventoryIds);
 
-          
+
             if (transactions == null || !transactions.Any())
                 throw new KeyNotFoundException("Không tìm thấy transaction liên quan đến danh sách inventory");
 
@@ -174,11 +174,18 @@ namespace Inventory.Application.Services
 
             var transactions = await _unitOfWork.StockTransaction.GetByProductLocationLotAll(productId, locationId, lotId);
 
-            if (transactions == null || !transactions.Any())
-                throw new KeyNotFoundException(
-                    $"Không tìm thấy StockTransaction cho ProductId={productId}, LocationId={locationId}, LotId={lotId}");
-
             return transactions;
+        }
+
+        public async Task DeleteAsync(int id)
+        {
+            if (id <= 0) throw new ArgumentException("Invalid transaction id");
+            var transaction = await _unitOfWork.StockTransaction.GetByIdAsync(id);
+            if (transaction != null)
+            {
+                await _unitOfWork.StockTransaction.DeleteAsync(transaction);
+                await _unitOfWork.SaveChangesAsync();
+            }
         }
 
         private async Task<Dictionary<int?, SourceCreatorInfo>> BuildCreatorInfoByDocumentIdAsync(IEnumerable<StockTransaction> transactions)

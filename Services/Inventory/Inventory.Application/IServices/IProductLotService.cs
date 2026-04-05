@@ -27,7 +27,7 @@ public interface IProductLotService
     Task<ProductLotDto> UpdateAsync(int id, CreateProductLotDto dto);
 
     Task DeleteAsync(int id);
-
+    Task<bool> IsLotReferencedAsync(int id);
     Task<IEnumerable<ProductLotDto>> GetByLocationIdAsync(int locationId);
 
     Task<IEnumerable<ProductLotDto>> GetByLocationAndProductAsync(int locationId, int productId);

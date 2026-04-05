@@ -30,4 +30,5 @@ public interface IPurchaseOrderItemService
 
     Task UpdatePurchaseOrderItem(PurchaseOrderItem item);
     Task<List<ProductLot>> GetProductLotsByItemIdAsync(int itemId);
+    Task DeleteAsync(PurchaseOrderItem item);
 }

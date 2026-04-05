@@ -164,8 +164,14 @@ namespace Inventory.Application.Services
 
         public async Task<List<ProductLot>> GetProductLotsByItemIdAsync(int itemId)
         {
-            if (itemId <= 0) throw new ArgumentException("ItemId must be greater than zero.");
             return await _unitOfWork.PurchaseOrderItem.GetProductLotsByItemIdAsync(itemId);
+        }
+
+        public async Task DeleteAsync(PurchaseOrderItem item)
+        {
+            if (item == null) throw new ArgumentNullException(nameof(item));
+            await _unitOfWork.PurchaseOrderItem.DeleteAsync(item);
+            await _unitOfWork.SaveChangesAsync();
         }
     }
 }

@@ -10,6 +10,7 @@ namespace Inventory.Application.DTOs.PurchaseOrder
         public DateTime? FromPlannedDate { get; set; }
         public DateTime? ToPlannedDate { get; set; }
         public System.Collections.Generic.List<int>? AuthorizedLocationIds { get; set; }
+        public int? CreatedById { get; set; }
 
         public int Page { get; set; } = 1;
 
