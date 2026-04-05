@@ -21,7 +21,7 @@ public class ProductLotService : IProductLotService
         var lotIds = lots.Select(l => l.Id).ToList();
         var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
 
-        return lots.Select(lot => 
+        return lots.Select(lot =>
         {
             var dto = MapToDto(lot);
             var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
@@ -52,12 +52,12 @@ public class ProductLotService : IProductLotService
 
         var (items, totalCount) = await _unitOfWork.ProductLot.GetPaginatedAsync(
             page, pageSize, lotNumber, expirationDateFrom, expirationDateTo);
-        
+
         var itemList = items.ToList();
         var lotIds = itemList.Select(x => x.Id).ToList();
         var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
 
-        var data = itemList.Select(lot => 
+        var data = itemList.Select(lot =>
         {
             var dto = MapToDto(lot);
             var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
@@ -118,7 +118,7 @@ public class ProductLotService : IProductLotService
         var lotIds = itemList.Select(l => l.Id).ToList();
         var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
 
-        var data = itemList.Select(lot => 
+        var data = itemList.Select(lot =>
         {
             var dto = MapToDto(lot);
             var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
@@ -247,6 +247,11 @@ public class ProductLotService : IProductLotService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    public async Task<bool> IsLotReferencedAsync(int id)
+    {
+        return await _unitOfWork.ProductLot.IsLotReferencedAsync(id);
+    }
+
     private static ProductLotDto MapToDto(ProductLot pl)
     {
         return new ProductLotDto
@@ -268,7 +273,7 @@ public class ProductLotService : IProductLotService
         var lotIds = lots.Select(l => l.Id).ToList();
         var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
 
-        return lots.Select(lot => 
+        return lots.Select(lot =>
         {
             var dto = MapToDto(lot);
             var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();

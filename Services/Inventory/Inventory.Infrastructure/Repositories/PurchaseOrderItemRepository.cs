@@ -1,11 +1,11 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Threading.Tasks;
 
 namespace Inventory.Infrastructure.Repositories
 {
@@ -78,11 +78,11 @@ namespace Inventory.Infrastructure.Repositories
 
         public async Task<List<PurchaseOrderItem>> GetPurchaseOrderBySubtotal(decimal amount)
         {
-                var allOrders = await _context.PurchaseOrderItems
-                    .AsNoTracking()
-                    .Where(p => p.Subtotal == amount)
-                    .ToListAsync();
-                return allOrders;
+            var allOrders = await _context.PurchaseOrderItems
+                .AsNoTracking()
+                .Where(p => p.Subtotal == amount)
+                .ToListAsync();
+            return allOrders;
 
         }
 
@@ -104,7 +104,7 @@ namespace Inventory.Infrastructure.Repositories
         public async Task UpdatePurchaseOrderItemId(int id, int purchaseOrderId)
         {
             var purchaseOrderItem = await GetByIdAsync(id);
-            if(purchaseOrderItem == null)
+            if (purchaseOrderItem == null)
             {
                 throw new Exception($"PurchaseOrderItem with id {id} not found.");
             }
@@ -154,7 +154,7 @@ namespace Inventory.Infrastructure.Repositories
             _context.PurchaseOrderItems.Update(purchaseOrderItem);
         }
         public async Task<PurchaseOrderItem> CreatePurchaseOrderItem(PurchaseOrderItem dto)
-        {          
+        {
             await _context.PurchaseOrderItems.AddAsync(dto);
             return dto;
         }
@@ -186,6 +186,12 @@ namespace Inventory.Infrastructure.Repositories
                         select pl;
 
             return await query.Distinct().ToListAsync();
+        }
+
+        public async Task DeleteAsync(PurchaseOrderItem item)
+        {
+            _context.PurchaseOrderItems.Remove(item);
+            await Task.CompletedTask;
         }
     }
 }
