@@ -9,9 +9,9 @@ namespace Inventory.Application.IServices
         Task<IEnumerable<CurrentInventory>> GetByLocationAsync(int locationId);
 
         Task<CurrentInventory?> GetCurrentInventoryByLotIdAndProductIdAndLocationId(int productId, int lotId, int location);
-     Task<CurrentInventory> CreateCurrentInventory(CurrentInventory currentInventory);
+        Task<CurrentInventory> CreateCurrentInventory(CurrentInventory currentInventory);
         Task UpdateCurrentInventory(CurrentInventory inventory);
-        Task<IEnumerable<CurrentInventory>> GetCurrentInventoryByIds(List<int> ids); 
+        Task<IEnumerable<CurrentInventory>> GetCurrentInventoryByIds(List<int> ids);
         Task<List<CurrentInventory>> GetCurrentInventoriesByLocationIds(List<int> locationIds);
     }
 }
