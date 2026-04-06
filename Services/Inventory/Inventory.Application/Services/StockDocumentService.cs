@@ -1,18 +1,24 @@
+using System.Collections.Generic;
 using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
-using System.Collections.Generic;
 
 namespace Inventory.Application.Services
 {
     public class StockDocumentService : IStockDocumentService
     {
-        private static readonly string Pending = StockDocumentStatus.Pending.ToString().ToLowerInvariant();
-        private static readonly string Done = StockDocumentStatus.Done.ToString().ToLowerInvariant();
-        private static readonly string Cancelled = StockDocumentStatus.Cancelled.ToString().ToLowerInvariant();
+        private static readonly string Pending = StockDocumentStatus
+            .Pending.ToString()
+            .ToLowerInvariant();
+        private static readonly string Done = StockDocumentStatus
+            .Done.ToString()
+            .ToLowerInvariant();
+        private static readonly string Cancelled = StockDocumentStatus
+            .Cancelled.ToString()
+            .ToLowerInvariant();
 
         private readonly IUnitOfWork _unitOfWork;
 
@@ -21,7 +27,22 @@ namespace Inventory.Application.Services
             _unitOfWork = unitOfWork;
         }
 
-        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(int managerId, string? status, string? documentType, string? search, int? warehouseId, int? locationId, int page = 1, int pageSize = 5, int? productId = null, int? lotId = null, DateTime? fromDate = null, DateTime? toDate = null, int? createdByUserId = null, string? dateType = null)
+        public async Task<PagedResultDto<StockDocumentListItemDto>> GetStockDocumentsAsync(
+            int managerId,
+            string? status,
+            string? documentType,
+            string? search,
+            int? warehouseId,
+            int? locationId,
+            int page = 1,
+            int pageSize = 5,
+            int? productId = null,
+            int? lotId = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null,
+            int? createdByUserId = null,
+            string? dateType = null
+        )
         {
             if (page <= 0)
                 throw new BadRequestException("page must be greater than 0.");
@@ -37,12 +58,26 @@ namespace Inventory.Application.Services
 
             var normalizedDocumentType = NormalizeDocumentType(documentType);
             var selectedStatuses = ParseStatuses(status);
-            IEnumerable<StockDocument> docs = await GetFilteredDocsAsync(managerId, normalizedDocumentType, search, warehouseId, locationId, productId, lotId, fromDate, toDate, createdByUserId, dateType);
+            IEnumerable<StockDocument> docs = await GetFilteredDocsAsync(
+                managerId,
+                normalizedDocumentType,
+                search,
+                warehouseId,
+                locationId,
+                productId,
+                lotId,
+                fromDate,
+                toDate,
+                createdByUserId,
+                dateType
+            );
 
             if (selectedStatuses.Any())
             {
-                docs = docs.Where(x => !string.IsNullOrWhiteSpace(x.Status)
-                    && selectedStatuses.Contains(x.Status!.Trim().ToLowerInvariant()));
+                docs = docs.Where(x =>
+                    !string.IsNullOrWhiteSpace(x.Status)
+                    && selectedStatuses.Contains(x.Status!.Trim().ToLowerInvariant())
+                );
             }
 
             var filteredDocs = docs.ToList();
@@ -51,11 +86,13 @@ namespace Inventory.Application.Services
 
             var creatorMap = await BuildCreatorInfoMapAsync(filteredDocs);
 
-            var items = filteredDocs
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(d => MapListItem(d, creatorMap.GetValueOrDefault(d.Id)))
-                .ToList();
+            var items = new List<StockDocumentListItemDto>();
+            foreach (var d in filteredDocs.Skip((page - 1) * pageSize).Take(pageSize))
+            {
+                var item = await MapListItemAsync(d, creatorMap.GetValueOrDefault(d.Id));
+                items.Add(item);
+            }
+
 
             return new PagedResultDto<StockDocumentListItemDto>
             {
@@ -65,7 +102,7 @@ namespace Inventory.Application.Services
                 TotalItems = totalItems,
                 TotalPages = totalPages,
                 HasNext = page < totalPages,
-                HasPrevious = page > 1 && totalItems > 0
+                HasPrevious = page > 1 && totalItems > 0,
             };
         }
 
@@ -73,37 +110,78 @@ namespace Inventory.Application.Services
         {
             var doc = await GetDocumentWithDetailsOrThrow(id);
 
-            // Verify manager has access to this document
             var locationIds = await GetManagerLocationIdsAsync(managerId);
             var locationIdSet = locationIds.ToHashSet();
 
-            var hasAccess = (doc.FromLocationId.HasValue && locationIdSet.Contains(doc.FromLocationId.Value))
-                         || (doc.ToLocationId.HasValue && locationIdSet.Contains(doc.ToLocationId.Value));
+            var hasAccess =
+                (doc.FromLocationId.HasValue && locationIdSet.Contains(doc.FromLocationId.Value))
+                || (doc.ToLocationId.HasValue && locationIdSet.Contains(doc.ToLocationId.Value));
 
             if (!hasAccess)
                 throw new ForbiddenException("You do not have permission to view this stock document.");
 
             var creatorMap = await BuildCreatorInfoMapAsync(new List<StockDocument> { doc });
-            return MapDetail(doc, creatorMap.GetValueOrDefault(doc.Id));
+            var creatorInfo = creatorMap.GetValueOrDefault(doc.Id);
+
+            if (string.Equals(doc.ReferenceType, "PurchaseOrder", StringComparison.OrdinalIgnoreCase))
+            {
+                return await MapDetailForPurchaseOrder(doc, creatorInfo);
+            }
+
+            return MapDetail(doc, creatorInfo);
         }
 
-        public async Task<StockDocumentStatusCountDto> GetStatusCountAsync(int managerId, string? documentType, string? search = null, int? warehouseId = null, int? locationId = null)
+
+        public async Task<StockDocumentStatusCountDto> GetStatusCountAsync(
+            int managerId,
+            string? documentType,
+            string? search = null,
+            int? warehouseId = null,
+            int? locationId = null
+        )
         {
             var normalizedDocumentType = NormalizeDocumentType(documentType);
 
-            var docs = await GetFilteredDocsAsync(managerId, normalizedDocumentType, search, warehouseId, locationId);
+            var docs = await GetFilteredDocsAsync(
+                managerId,
+                normalizedDocumentType,
+                search,
+                warehouseId,
+                locationId
+            );
 
             return new StockDocumentStatusCountDto
             {
-                Pending = docs.Count(x => !string.IsNullOrWhiteSpace(x.Status) && x.Status!.Trim().Equals(Pending, StringComparison.OrdinalIgnoreCase)),
-                Done = docs.Count(x => !string.IsNullOrWhiteSpace(x.Status) && x.Status!.Trim().Equals(Done, StringComparison.OrdinalIgnoreCase)),
-                Cancelled = docs.Count(x => !string.IsNullOrWhiteSpace(x.Status) && x.Status!.Trim().Equals(Cancelled, StringComparison.OrdinalIgnoreCase))
+                Pending = docs.Count(x =>
+                    !string.IsNullOrWhiteSpace(x.Status)
+                    && x.Status!.Trim().Equals(Pending, StringComparison.OrdinalIgnoreCase)
+                ),
+                Done = docs.Count(x =>
+                    !string.IsNullOrWhiteSpace(x.Status)
+                    && x.Status!.Trim().Equals(Done, StringComparison.OrdinalIgnoreCase)
+                ),
+                Cancelled = docs.Count(x =>
+                    !string.IsNullOrWhiteSpace(x.Status)
+                    && x.Status!.Trim().Equals(Cancelled, StringComparison.OrdinalIgnoreCase)
+                ),
             };
         }
 
         // ===== PRIVATE HELPERS =====
 
-        private async Task<List<StockDocument>> GetFilteredDocsAsync(int managerId, string? normalizedDocumentType, string? search, int? warehouseId, int? locationId, int? productId = null, int? lotId = null, DateTime? fromDate = null, DateTime? toDate = null, int? createdByUserId = null, string? dateType = null)
+        private async Task<List<StockDocument>> GetFilteredDocsAsync(
+            int managerId,
+            string? normalizedDocumentType,
+            string? search,
+            int? warehouseId,
+            int? locationId,
+            int? productId = null,
+            int? lotId = null,
+            DateTime? fromDate = null,
+            DateTime? toDate = null,
+            int? createdByUserId = null,
+            string? dateType = null
+        )
         {
             var locationIds = await GetManagerLocationIdsAsync(managerId, warehouseId, locationId);
             var normalizedSearch = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
@@ -118,12 +196,17 @@ namespace Inventory.Application.Services
                 fromDate: fromDate,
                 toDate: toDate,
                 createdByUserId: createdByUserId,
-                dateType: dateType);
+                dateType: dateType
+            );
 
             return docs.ToList();
         }
 
-        private async Task<List<int>> GetManagerLocationIdsAsync(int managerId, int? warehouseId = null, int? locationId = null)
+        private async Task<List<int>> GetManagerLocationIdsAsync(
+            int managerId,
+            int? warehouseId = null,
+            int? locationId = null
+        )
         {
             if (managerId <= 0)
                 throw new BadRequestException("ManagerId is required from context.");
@@ -136,23 +219,24 @@ namespace Inventory.Application.Services
             {
                 warehouses = warehouses.Where(w => w.Id == warehouseId.Value).ToList();
                 if (!warehouses.Any())
-                    throw new ForbiddenException("You do not have permission to access this warehouse.");
+                    throw new ForbiddenException(
+                        "You do not have permission to access this warehouse."
+                    );
             }
 
             var warehouseIds = warehouses.Select(w => w.Id).ToHashSet();
 
             var allLocations = await _unitOfWork.Location.GetAllAsync();
-            var managerLocations = allLocations
-                .Where(l => l.WarehouseId.HasValue && warehouseIds.Contains(l.WarehouseId.Value));
+            var managerLocations = allLocations.Where(l =>
+                l.WarehouseId.HasValue && warehouseIds.Contains(l.WarehouseId.Value)
+            );
 
             if (locationId.HasValue)
             {
                 managerLocations = managerLocations.Where(l => l.Id == locationId.Value);
             }
 
-            var locationIds = managerLocations
-                .Select(l => l.Id)
-                .ToList();
+            var locationIds = managerLocations.Select(l => l.Id).ToList();
 
             if (locationId.HasValue && !locationIds.Any())
                 throw new ForbiddenException("You do not have permission to access this location.");
@@ -162,22 +246,16 @@ namespace Inventory.Application.Services
 
         private static HashSet<string> ParseStatuses(string? status)
         {
-            var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                Pending,
-                Done,
-                Cancelled
-            };
-
             if (string.IsNullOrWhiteSpace(status))
                 return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             return status
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(s => s.Trim().ToLowerInvariant())
-                .Where(allowed.Contains)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
+
+
 
         private static string? NormalizeDocumentType(string? documentType)
         {
@@ -185,22 +263,44 @@ namespace Inventory.Application.Services
                 return null;
 
             var normalized = documentType.Trim();
-            if (normalized != StockDocumentType.SaleOrder.ToString() && normalized != StockDocumentType.TransferOrder.ToString())
-                throw new BadRequestException($"documentType must be '{StockDocumentType.SaleOrder}' or '{StockDocumentType.TransferOrder}'.");
+            if (
+                normalized != StockDocumentType.SaleOrder.ToString()
+                && normalized != StockDocumentType.TransferOrder.ToString()
+                && normalized != StockDocumentType.PurchaseOrder.ToString()
+            )
+                throw new BadRequestException(
+                    $"documentType must be '{StockDocumentType.SaleOrder}', '{StockDocumentType.TransferOrder}' hoặc '{StockDocumentType.PurchaseOrder}'."
+                );
 
             return normalized;
         }
 
         private async Task<StockDocument> GetDocumentWithDetailsOrThrow(int id)
         {
-            if (id <= 0) throw new BadRequestException("Id is invalid.");
+            if (id <= 0)
+                throw new BadRequestException("Id is invalid.");
             var doc = await _unitOfWork.StockDocument.GetByIdWithDetailsAsync(id);
-            if (doc == null) throw new NotFoundException("Stock document not found.");
+            if (doc == null)
+                throw new NotFoundException("Stock document not found.");
             return doc;
         }
 
-        private static StockDocumentListItemDto MapListItem(StockDocument d, SourceCreatorInfo? creatorInfo)
+        private StockDocumentListItemDto MapListItem(
+     StockDocument d,
+     SourceCreatorInfo? creatorInfo
+ )
         {
+            DateTime? createdAt = d.CreatedAt;
+
+            if (string.Equals(d.DocumentType, StockDocumentType.PurchaseOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                var po = _unitOfWork.PurchaseOrder.GetByIdAsync(d.ReferenceId ?? 0).Result;
+                if (po != null)
+                {
+                    createdAt = po.CreatedAt;
+                }
+            }
+
             return new StockDocumentListItemDto
             {
                 Id = d.Id,
@@ -214,13 +314,18 @@ namespace Inventory.Application.Services
                 ToLocationName = d.ToLocation?.Name,
                 CreatedById = creatorInfo?.CreatedById,
                 CreatedByName = creatorInfo?.CreatedByName,
-                CreatedAt = d.CreatedAt,
-                CompletedAt = d.CompletedAt
+                CreatedAt = createdAt,
+                CompletedAt = d.CompletedAt,
             };
         }
 
-        private static StockDocumentDetailDto MapDetail(StockDocument d, SourceCreatorInfo? creatorInfo)
+        private async Task<StockDocumentDetailDto> MapDetailForPurchaseOrder(
+       StockDocument d,
+       SourceCreatorInfo? creatorInfo
+   )
         {
+            var po = await GetPurchaseOrderByReferenceIdAsync(d.ReferenceId ?? 0);
+
             return new StockDocumentDetailDto
             {
                 Id = d.Id,
@@ -236,7 +341,7 @@ namespace Inventory.Application.Services
                 CreatedById = creatorInfo?.CreatedById,
                 CreatedByName = creatorInfo?.CreatedByName,
                 Status = d.Status,
-                CreatedAt = d.CreatedAt,
+                CreatedAt = po.CreatedAt,
                 CompletedAt = d.CompletedAt,
                 Items = d.StockTransactions
                     .OrderBy(x => x.Id)
@@ -257,13 +362,66 @@ namespace Inventory.Application.Services
                         ReservedQty = i.ReservedQty,
                         ActualQty = i.ActualQty,
                         Status = i.Status,
-                        PlannedDate = i.PlannedDate
+                        PlannedDate = i.PlannedDate,
                     })
-                    .ToList()
+                    .ToList(),
             };
         }
 
-        private async Task<Dictionary<int, SourceCreatorInfo>> BuildCreatorInfoMapAsync(IEnumerable<StockDocument> documents)
+
+
+        private static StockDocumentDetailDto MapDetail(
+            StockDocument d,
+            SourceCreatorInfo? creatorInfo
+        )
+
+
+        {
+            return new StockDocumentDetailDto
+            {
+                Id = d.Id,
+                DocumentNo = d.DocumentNo,
+                DocumentType = d.DocumentType,
+                ReferenceType = d.ReferenceType,
+                ReferenceId = d.ReferenceId,
+                Origin = d.Origin,
+                FromLocationId = d.FromLocationId,
+                FromLocationName = d.FromLocation?.Name,
+                ToLocationId = d.ToLocationId,
+                ToLocationName = d.ToLocation?.Name,
+                CreatedById = creatorInfo?.CreatedById,
+                CreatedByName = creatorInfo?.CreatedByName,
+                Status = d.Status,
+                CreatedAt = d.CreatedAt,
+                CompletedAt = d.CompletedAt,
+                Items = d
+                    .StockTransactions.OrderBy(x => x.Id)
+                    .Select(i => new StockDocumentItemDto
+                    {
+                        Id = i.Id,
+                        ProductId = i.ProductId,
+                        ProductName = i.Product?.Name,
+                        UomId = i.UomId,
+                        UomName = i.Uom?.Name,
+                        FromLocationId = i.FromLocationId,
+                        FromLocationName = i.FromLocation?.Name,
+                        ToLocationId = i.ToLocationId,
+                        ToLocationName = i.ToLocation?.Name,
+                        LotId = i.LotId,
+                        LotNumber = i.Lot?.LotNumber,
+                        PlannedQty = i.PlannedQty,
+                        ReservedQty = i.ReservedQty,
+                        ActualQty = i.ActualQty,
+                        Status = i.Status,
+                        PlannedDate = i.PlannedDate,
+                    })
+                    .ToList(),
+            };
+        }
+
+        private async Task<Dictionary<int, SourceCreatorInfo>> BuildCreatorInfoMapAsync(
+            IEnumerable<StockDocument> documents
+        )
         {
             var docList = documents.ToList();
             var result = new Dictionary<int, SourceCreatorInfo>();
@@ -274,7 +432,7 @@ namespace Inventory.Application.Services
                 {
                     DocumentId = d.Id,
                     ReferenceId = d.ReferenceId!.Value,
-                    ReferenceType = NormalizeReferenceType(d.ReferenceType)
+                    ReferenceType = NormalizeReferenceType(d.ReferenceType),
                 })
                 .Where(x => !string.IsNullOrWhiteSpace(x.ReferenceType))
                 .ToList();
@@ -298,7 +456,9 @@ namespace Inventory.Application.Services
                 .ToHashSet();
 
             var adjustmentIds = docRefs
-                .Where(x => x.ReferenceType == StockDocumentReferenceType.InventoryAdjustment.ToString())
+                .Where(x =>
+                    x.ReferenceType == StockDocumentReferenceType.InventoryAdjustment.ToString()
+                )
                 .Select(x => x.ReferenceId)
                 .ToHashSet();
 
@@ -327,60 +487,70 @@ namespace Inventory.Application.Services
                 .Where(x => purchaseOrderIds.Contains(x.Id))
                 .ToDictionary(x => x.Id);
 
-
             foreach (var docRef in docRefs)
             {
-                if (docRef.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString()
-                    && saleOrders.TryGetValue(docRef.ReferenceId, out var sale))
+                if (
+                    docRef.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString()
+                    && saleOrders.TryGetValue(docRef.ReferenceId, out var sale)
+                )
                 {
                     result[docRef.DocumentId] = new SourceCreatorInfo
                     {
                         CreatedById = sale.CreatedById,
-                        CreatedByName = sale.CreatedByName
+                        CreatedByName = sale.CreatedByName,
                     };
                     continue;
                 }
 
-                if (docRef.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString()
-                    && transferOrders.TryGetValue(docRef.ReferenceId, out var transfer))
+                if (
+                    docRef.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString()
+                    && transferOrders.TryGetValue(docRef.ReferenceId, out var transfer)
+                )
                 {
                     result[docRef.DocumentId] = new SourceCreatorInfo
                     {
                         CreatedById = transfer.CreatedById,
-                        CreatedByName = transfer.CreatedByName
+                        CreatedByName = transfer.CreatedByName,
                     };
                     continue;
                 }
 
-                if (docRef.ReferenceType == "scrap_order"
-                    && scrapOrders.TryGetValue(docRef.ReferenceId, out var scrap))
+                if (
+                    docRef.ReferenceType == "scrap_order"
+                    && scrapOrders.TryGetValue(docRef.ReferenceId, out var scrap)
+                )
                 {
                     result[docRef.DocumentId] = new SourceCreatorInfo
                     {
                         CreatedById = scrap.CreatedById,
-                        CreatedByName = scrap.CreatedByName
+                        CreatedByName = scrap.CreatedByName,
                     };
                     continue;
                 }
 
-                if (docRef.ReferenceType == StockDocumentReferenceType.InventoryAdjustment.ToString()
-                    && adjustments.TryGetValue(docRef.ReferenceId, out var adjustment))
+                if (
+                    docRef.ReferenceType
+                        == StockDocumentReferenceType.InventoryAdjustment.ToString()
+                    && adjustments.TryGetValue(docRef.ReferenceId, out var adjustment)
+                )
                 {
                     result[docRef.DocumentId] = new SourceCreatorInfo
                     {
                         CreatedById = adjustment.AssigneeId,
-                        CreatedByName = null
+                        CreatedByName = null,
                     };
                     continue;
                 }
 
-                if (docRef.ReferenceType == StockDocumentReferenceType.PurchaseOrder.ToString()
-                    && purchaseOrders.TryGetValue(docRef.ReferenceId, out var purchaseOrder))
+                if (
+                    docRef.ReferenceType == StockDocumentReferenceType.PurchaseOrder.ToString()
+                    && purchaseOrders.TryGetValue(docRef.ReferenceId, out var purchaseOrder)
+                )
                 {
                     result[docRef.DocumentId] = new SourceCreatorInfo
                     {
                         CreatedById = purchaseOrder.CreatedById,
-                        CreatedByName = null
+                        CreatedByName = null,
                     };
                 }
             }
@@ -398,16 +568,36 @@ namespace Inventory.Application.Services
             if (value.Equals("scrap_order", StringComparison.OrdinalIgnoreCase))
                 return "scrap_order";
 
-            if (value.Equals(StockDocumentReferenceType.SaleOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (
+                value.Equals(
+                    StockDocumentReferenceType.SaleOrder.ToString(),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 return StockDocumentReferenceType.SaleOrder.ToString();
 
-            if (value.Equals(StockDocumentReferenceType.TransferOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (
+                value.Equals(
+                    StockDocumentReferenceType.TransferOrder.ToString(),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 return StockDocumentReferenceType.TransferOrder.ToString();
 
-            if (value.Equals(StockDocumentReferenceType.InventoryAdjustment.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (
+                value.Equals(
+                    StockDocumentReferenceType.InventoryAdjustment.ToString(),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 return StockDocumentReferenceType.InventoryAdjustment.ToString();
 
-            if (value.Equals(StockDocumentReferenceType.PurchaseOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+            if (
+                value.Equals(
+                    StockDocumentReferenceType.PurchaseOrder.ToString(),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
                 return StockDocumentReferenceType.PurchaseOrder.ToString();
 
             return value;
@@ -440,6 +630,7 @@ namespace Inventory.Application.Services
             await _unitOfWork.StockDocument.CompletedStockDocumentStatus(id, origin);
             await _unitOfWork.SaveChangesAsync();
         }
+
         public async Task<StockDocument> GetStockDocumentById(int id)
         {
             var doc = await _unitOfWork.StockDocument.GetStockDocumentById(id);
@@ -448,103 +639,204 @@ namespace Inventory.Application.Services
 
             return doc;
         }
+
         public async Task<StockDocument?> GetStockDocumentByPoNo(string poNo)
         {
-            if (string.IsNullOrWhiteSpace(poNo)) throw new ArgumentException("PoNo cannot be empty");
+            if (string.IsNullOrWhiteSpace(poNo))
+                throw new ArgumentException("PoNo cannot be empty");
             return await _unitOfWork.StockDocument.GetStockDocumentByPoNo(poNo);
         }
 
         public async Task<StockDocument> CreateStockDocumentPurchase(StockDocument stockDocument)
         {
-            if (stockDocument == null) throw new ArgumentNullException(nameof(stockDocument));
-            if (string.IsNullOrWhiteSpace(stockDocument.DocumentNo)) throw new ArgumentException("DocumentNo cannot be empty");
+            if (stockDocument == null)
+                throw new ArgumentNullException(nameof(stockDocument));
+            if (string.IsNullOrWhiteSpace(stockDocument.DocumentNo))
+                throw new ArgumentException("DocumentNo cannot be empty");
 
             await _unitOfWork.StockDocument.CreateStockDocumentPurchase(stockDocument);
             await _unitOfWork.SaveChangesAsync();
             return stockDocument;
         }
+
         public async Task<List<StockDocument>> GetAllAsync()
         {
             return await _unitOfWork.StockDocument.GetAllAsync();
         }
+
         public async Task UpdateStockDocument(StockDocument doc)
         {
-            if (doc == null) throw new ArgumentNullException(nameof(doc));
+            if (doc == null)
+                throw new ArgumentNullException(nameof(doc));
 
             await _unitOfWork.StockDocument.UpdateStockDocument(doc);
             await _unitOfWork.SaveChangesAsync();
         }
-        public async Task<List<StockDocument>> GetStockDocumentsByTypeAsync(string type, int? managerId, int userId)
+
+        public async Task<List<StockDocument>> GetStockDocumentsByTypeAsync(
+            string type,
+            int? managerId,
+            int userId
+        )
         {
             if (string.IsNullOrWhiteSpace(type))
                 throw new ArgumentException("DocumentType không được để trống");
 
-            var effectiveManagerId = managerId.HasValue && managerId.Value > 0
-                ? managerId.Value
-                : userId;
+            var effectiveManagerId =
+                managerId.HasValue && managerId.Value > 0 ? managerId.Value : userId;
 
-            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(effectiveManagerId);
+            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(
+                effectiveManagerId
+            );
             if (warehouse == null)
-                throw new UnauthorizedAccessException("Không tìm thấy warehouse cho manager/user này");
+                throw new UnauthorizedAccessException(
+                    "Không tìm thấy warehouse cho manager/user này"
+                );
 
             var locations = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouse.Id);
             if (locations == null || !locations.Any())
-                throw new UnauthorizedAccessException("Manager/User không có quyền ở bất kỳ location nào");
+                throw new UnauthorizedAccessException(
+                    "Manager/User không có quyền ở bất kỳ location nào"
+                );
 
-            var documents = await _unitOfWork.StockDocument.GetStockDocumentByDocumentTypeAsync(type);
+            var documents = await _unitOfWork.StockDocument.GetStockDocumentByDocumentTypeAsync(
+                type
+            );
 
             var filteredDocs = documents
                 .Where(d => locations.Any(l => l.Id == d.ToLocationId || l.Id == d.FromLocationId))
                 .ToList();
 
             if (!filteredDocs.Any())
-                throw new KeyNotFoundException($"Không tìm thấy chứng từ loại {type} trong warehouse/location của manager/user {effectiveManagerId}");
+                throw new KeyNotFoundException(
+                    $"Không tìm thấy chứng từ loại {type} trong warehouse/location của manager/user {effectiveManagerId}"
+                );
 
             return filteredDocs;
         }
-        public async Task<List<StockDocument>> GetPurchaseOrderDocumentsByStatusAsync(string status, int? managerId, int userId)
+
+        public async Task<List<StockDocument>> GetPurchaseOrderDocumentsByStatusAsync(
+            string status,
+            int? managerId,
+            int userId
+        )
         {
             if (string.IsNullOrWhiteSpace(status))
                 throw new ArgumentException("Status không được để trống");
 
-            var effectiveManagerId = managerId.HasValue && managerId.Value > 0
-                ? managerId.Value
-                : userId;
+            var effectiveManagerId =
+                managerId.HasValue && managerId.Value > 0 ? managerId.Value : userId;
 
- 
-            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(effectiveManagerId);
+            var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(
+                effectiveManagerId
+            );
             if (warehouse == null)
-                throw new UnauthorizedAccessException("Không tìm thấy warehouse cho manager/user này");
+                throw new UnauthorizedAccessException(
+                    "Không tìm thấy warehouse cho manager/user này"
+                );
 
             var locations = await _unitOfWork.Location.GetLocationByWarehouseIdAsync(warehouse.Id);
             if (locations == null || !locations.Any())
-                throw new UnauthorizedAccessException("Manager/User không có quyền ở bất kỳ location nào");
+                throw new UnauthorizedAccessException(
+                    "Manager/User không có quyền ở bất kỳ location nào"
+                );
 
-
-            var documents = await _unitOfWork.StockDocument.GetStockDocumentByDocumentTypeAsync(StockDocumentType.PurchaseOrder.ToString());
-
+            var documents = await _unitOfWork.StockDocument.GetStockDocumentByDocumentTypeAsync(
+                StockDocumentType.PurchaseOrder.ToString()
+            );
 
             var filteredDocs = documents
-                .Where(d => d.Status.Equals(status.Trim(), StringComparison.OrdinalIgnoreCase)
-                         && locations.Any(l => l.Id == d.ToLocationId || l.Id == d.FromLocationId))
-                .ToList();
+     .Where(d =>
+         !string.IsNullOrWhiteSpace(d.Status)
+         && d.Status.Trim().Equals(status.Trim(), StringComparison.OrdinalIgnoreCase)
+         && locations.Any(l => l.Id == d.ToLocationId || l.Id == d.FromLocationId)
+     )
+     .ToList();
+
 
             if (!filteredDocs.Any())
-                throw new KeyNotFoundException($"Không tìm thấy chứng từ PurchaseOrder với status {status} trong warehouse/location của manager/user {effectiveManagerId}");
+                throw new KeyNotFoundException(
+                    $"Không tìm thấy chứng từ PurchaseOrder với status {status} trong warehouse/location của manager/user {effectiveManagerId}"
+                );
 
             return filteredDocs;
         }
+
         public async Task<StockDocument> GetStockDocumentByReferenceId(int adjustmentId)
         {
             if (adjustmentId <= 0)
                 throw new ArgumentException("AdjustmentId không hợp lệ");
 
-            var stockDoc = await _unitOfWork.StockDocument.GetStockDocumentByReferenceId(adjustmentId);
+            var stockDoc = await _unitOfWork.StockDocument.GetStockDocumentByReferenceId(
+                adjustmentId
+            );
             if (stockDoc == null)
-                throw new KeyNotFoundException($"Không tìm thấy StockDocument cho Adjustment {adjustmentId}");
+                throw new KeyNotFoundException(
+                    $"Không tìm thấy StockDocument cho Adjustment {adjustmentId}"
+                );
 
             return stockDoc;
         }
+        public async Task<List<StockDocument>> GetStockDocumentByDocumentTypeAsync(string documentType)
+        {
+            if (string.IsNullOrEmpty(documentType))
+                throw new ArgumentException("DocumentType không hợp lệ");
+
+            var stockDocs = await _unitOfWork.StockDocument.GetStockDocumentByDocumentTypeAsync(documentType);
+            if (stockDocs == null || !stockDocs.Any())
+                throw new KeyNotFoundException($"Không tìm thấy StockDocument nào với DocumentType {documentType}");
+
+            return stockDocs;
+        }
+
+        private async Task<PurchaseOrder> GetPurchaseOrderByReferenceIdAsync(int referenceId)
+        {
+            if (referenceId <= 0)
+                throw new ArgumentException("ReferenceId không hợp lệ");
+
+            var po = await _unitOfWork.PurchaseOrder.GetByIdAsync(referenceId);
+            if (po == null)
+                throw new NotFoundException($"Không tìm thấy PurchaseOrder với Id {referenceId}");
+
+            return po;
+        }
+        private async Task<StockDocumentListItemDto> MapListItemAsync(
+    StockDocument d,
+    SourceCreatorInfo? creatorInfo
+)
+        {
+            DateTime? createdAt = d.CreatedAt;
+
+            if (string.Equals(d.DocumentType, StockDocumentType.PurchaseOrder.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                var po = await _unitOfWork.PurchaseOrder.GetByIdAsync(d.ReferenceId ?? 0);
+                if (po != null)
+                {
+                    createdAt = po.CreatedAt;
+                }
+            }
+
+            return new StockDocumentListItemDto
+            {
+                Id = d.Id,
+                DocumentNo = d.DocumentNo,
+                DocumentType = d.DocumentType,
+                Status = d.Status,
+                Origin = d.Origin,
+                FromLocationId = d.FromLocationId,
+                FromLocationName = d.FromLocation?.Name,
+                ToLocationId = d.ToLocationId,
+                ToLocationName = d.ToLocation?.Name,
+                CreatedById = creatorInfo?.CreatedById,
+                CreatedByName = creatorInfo?.CreatedByName,
+                CreatedAt = createdAt,
+                CompletedAt = d.CompletedAt,
+            };
+        }
+
+
 
     }
+
 }
+

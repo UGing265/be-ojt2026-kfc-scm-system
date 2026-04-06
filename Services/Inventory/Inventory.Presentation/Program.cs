@@ -49,8 +49,7 @@ if (app.Environment.IsDevelopment() || app.Environment.EnvironmentName == "Docke
     app.UseSwagger();
     app.UseSwaggerUI();
 }
-
-app.UseCors("Default");
+app.UseCors("AllowReactApp");
 app.UseGlobalExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();

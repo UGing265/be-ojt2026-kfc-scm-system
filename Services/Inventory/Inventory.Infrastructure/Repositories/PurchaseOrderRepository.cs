@@ -235,5 +235,6 @@ namespace Inventory.Infrastructure.Repositories
             return result;
         }
 
+
     }
 }

@@ -14,6 +14,19 @@ public static class PresentationExtensions
                 options.JsonSerializerOptions.PropertyNamingPolicy = null;
             });
         // config cors
+        services.AddCors(options =>
+        {
+            options.AddPolicy("AllowReactApp",
+                policy =>
+                {
+                    policy.WithOrigins("http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://localhost:3003", "http://localhost:3004", "http://localhost:3005")
+                          .AllowAnyHeader()
+                          .AllowAnyMethod()
+                          .AllowCredentials();
+                });
+           
+        });
+
 
         // AddHttp
         services.AddHttpContextAccessor();
