@@ -89,9 +89,6 @@ namespace Inventory.Presentation.Controllers
                 var managerId = GetManagerIdFromClaims();
                 var userId = GetUserIdFromClaims() ?? 0;
 
-                if (managerId != null && managerId > 0)
-                    return BadRequest("Chỉ manager mới được phép gọi API này");
-
                 var inventories = await _voucherService.GetManagerInventoriesAsync(managerId, userId, lotId, locationId, warehouseId, status);
                 if (inventories == null || !inventories.Any())
                     return NotFound("Không tìm thấy inventory nào");

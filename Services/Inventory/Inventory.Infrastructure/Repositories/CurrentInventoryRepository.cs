@@ -1,4 +1,6 @@
 using Inventory.Application.IRepositories;
+using Inventory.Application.DTOs;
+using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +14,86 @@ namespace Inventory.Infrastructure.Repositories
         public CurrentInventoryRepository(InventoryDbContext context)
         {
             _context = context;
+        }
+
+        private async Task SyncDraftAdjustmentItemsSystemQtyAsync(CurrentInventory inventory)
+        {
+            if (inventory == null)
+                return;
+
+            if (!inventory.ProductId.HasValue || inventory.ProductId.Value <= 0)
+                return;
+
+            if (!inventory.LocationId.HasValue || inventory.LocationId.Value <= 0)
+                return;
+
+            // LotId có thể null (không bắt buộc luôn tồn tại theo model).
+            var productId = inventory.ProductId.Value;
+            var locationId = inventory.LocationId.Value;
+            var lotId = inventory.LotId;
+            var systemQty = inventory.Quantity ?? 0m;
+
+            // Chỉ sync cho phiếu kiểm kê đang ở trạng thái Draft
+            var draftItems = await _context.InventoryAdjustmentItems
+                .Where(i =>
+                    i.ProductId == productId
+                    && i.LocationId == locationId
+                    && i.LotId == lotId
+                    && i.AdjustmentId != null
+                    && i.Adjustment!.Status == "Draft")
+                .ToListAsync();
+
+            if (draftItems.Count == 0)
+                return;
+
+            foreach (var item in draftItems)
+            {
+                item.SystemQty = systemQty;
+                // Nếu staff đã nhập CountedQty thì cập nhật lại chênh lệch theo system mới.
+                // Nếu chưa nhập thì giữ DifferenceQty = null để tránh hiển thị sai.
+                item.DifferenceQty = item.CountedQty.HasValue
+                    ? item.CountedQty.Value - systemQty
+                    : null;
+            }
+
+            // Đồng bộ luôn "Kế hoạch" trên StockTransaction của nghiệp vụ kiểm kê (ADJ-...)
+            // để màn "lịch sử" hiển thị System (Planned) mới thay vì snapshot lúc tạo draft.
+            var draftAdjustmentIds = draftItems
+                .Select(x => x.AdjustmentId)
+                .Where(x => x.HasValue)
+                .Select(x => x!.Value)
+                .Distinct()
+                .ToList();
+
+            if (draftAdjustmentIds.Count == 0)
+                return;
+
+            var draftDocIds = await _context.StockDocuments
+                .Where(d =>
+                    d.ReferenceType == StockDocumentReferenceType.InventoryAdjustment.ToString()
+                    && d.ReferenceId.HasValue
+                    && draftAdjustmentIds.Contains(d.ReferenceId.Value))
+                .Select(d => d.Id)
+                .ToListAsync();
+
+            if (draftDocIds.Count == 0)
+                return;
+
+            var draftAdjTransactions = await _context.StockTransactions
+                .Where(t =>
+                    t.DocumentId.HasValue
+                    && draftDocIds.Contains(t.DocumentId.Value)
+                    && t.TransactionType == StockTransactionType.Adjustment.ToString()
+                    && t.Status == StockTransactionStatus.Draft.ToString()
+                    && t.ProductId == productId
+                    && t.FromLocationId == locationId
+                    && t.LotId == lotId)
+                .ToListAsync();
+
+            foreach (var t in draftAdjTransactions)
+            {
+                t.PlannedQty = systemQty;
+            }
         }
 
         public async Task<IEnumerable<CurrentInventory>> GetAllAsync()
@@ -62,12 +144,13 @@ namespace Inventory.Infrastructure.Repositories
         public async Task AddAsync(CurrentInventory currentInventory)
         {
             await _context.CurrentInventories.AddAsync(currentInventory);
+            await SyncDraftAdjustmentItemsSystemQtyAsync(currentInventory);
         }
 
-        public Task UpdateAsync(CurrentInventory currentInventory)
+        public async Task UpdateAsync(CurrentInventory currentInventory)
         {
             _context.CurrentInventories.Update(currentInventory);
-            return Task.CompletedTask;
+            await SyncDraftAdjustmentItemsSystemQtyAsync(currentInventory);
         }
 
         public async Task<CurrentInventory?> GetCurrentInventoryById(int id)
@@ -82,6 +165,7 @@ namespace Inventory.Infrastructure.Repositories
             {
                 currentInventory.Quantity = quantity;
                 _context.CurrentInventories.Update(currentInventory);
+                await SyncDraftAdjustmentItemsSystemQtyAsync(currentInventory);
             }
         }
 
@@ -108,7 +192,7 @@ namespace Inventory.Infrastructure.Repositories
         public async Task UpdateCurrentInventory(CurrentInventory inventory)
         {
             _context.CurrentInventories.Update(inventory);
-            await Task.CompletedTask;
+            await SyncDraftAdjustmentItemsSystemQtyAsync(inventory);
         }
         public async Task<IEnumerable<CurrentInventory>> GetByIdsAsync(List<int> ids)
         {

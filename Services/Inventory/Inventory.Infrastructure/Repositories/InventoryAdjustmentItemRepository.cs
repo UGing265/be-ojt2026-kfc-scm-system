@@ -40,14 +40,17 @@ namespace Inventory.Infrastructure.Repositories
             await _context.InventoryAdjustmentItems.AddAsync(item);
         }
 
-        public async Task UpdateCountAdjustmentItem(int adjItemId, decimal count)
+        public async Task UpdateCountAdjustmentItem(int adjItemId, decimal count, decimal? systemQty = null)
         {
             var existingItem = await _context.InventoryAdjustmentItems.FindAsync(adjItemId);
             if (existingItem == null)
                 throw new KeyNotFoundException($"AdjustmentItem {adjItemId} not found");
 
+            if (systemQty.HasValue)
+                existingItem.SystemQty = systemQty.Value;
+
             existingItem.CountedQty = count;
-            existingItem.DifferenceQty = count -(existingItem.SystemQty ?? 0);
+            existingItem.DifferenceQty = count - (existingItem.SystemQty ?? 0);
 
             _context.InventoryAdjustmentItems.Update(existingItem);
         }

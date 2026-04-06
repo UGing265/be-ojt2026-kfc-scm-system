@@ -140,9 +140,19 @@ namespace Inventory.Application.Services
 
                     if (transactions == null || !transactions.Any()) continue;
 
+                    // Chỉ lấy transaction thuộc nghiệp vụ kiểm kê để tránh lấy nhầm
+                    // transaction của xuất/nhập/điều chuyển khi cùng product/location/lot.
+                    var adjustmentTransactions = transactions
+                        .Where(t => string.Equals(t.TransactionType, "Adjustment", StringComparison.OrdinalIgnoreCase))
+                        .ToList();
+
+                    if (!adjustmentTransactions.Any()) continue;
+
                     var currentInv = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
                         item.ProductId ?? 0, item.LotId ?? 0, item.LocationId ?? 0);             
-                    var latestTran = transactions.OrderByDescending(t => t.CreatedAt).FirstOrDefault();
+                    var latestTran = adjustmentTransactions.OrderByDescending(t => t.CreatedAt).FirstOrDefault();
+
+                    var liveSystemQty = currentInv?.Quantity ?? item.SystemQty ?? 0;
 
                     responseList.Add(new StaffWorkResponseDto
                     {
@@ -154,9 +164,11 @@ namespace Inventory.Application.Services
                         LotId = item.LotId,
                         TranId = latestTran?.Id ?? 0,
                         PlanDate = latestTran?.PlannedDate,
-                        SystemQty = item.SystemQty ?? 0,
+                        SystemQty = liveSystemQty,
                         CountQty = item.CountedQty,
-                        DifferenceQty = item.DifferenceQty,
+                        DifferenceQty = item.CountedQty.HasValue
+                            ? item.CountedQty.Value - liveSystemQty
+                            : item.DifferenceQty,
                         Status = adj.Status
                     });
                 }
@@ -197,9 +209,11 @@ namespace Inventory.Application.Services
             // if (adjItem.CountedQty != null && adjItem.CountedQty > 0)
             //     throw new InvalidOperationException("AdjustmentItem đã có số lượng đếm, không thể update lại");
 
-            adjItem.CountedQty = request.CountQty;
-            adjItem.DifferenceQty = (request.CountQty - (adjItem.SystemQty ?? 0));
-            await _adjustmentItemService.UpdateCount(adjItem.Id, request.CountQty);
+            var currentInvForCount = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
+                adjItem.ProductId ?? 0, adjItem.LotId ?? 0, adjItem.LocationId ?? 0);
+            var liveSystemQty = currentInvForCount?.Quantity ?? adjItem.SystemQty ?? 0;
+
+            await _adjustmentItemService.UpdateCount(adjItem.Id, request.CountQty, liveSystemQty);
 
             tx.ActualQty = request.CountQty;
             tx.Status = StockTransactionStatus.Draft.ToString();
@@ -224,9 +238,9 @@ namespace Inventory.Application.Services
                 LotId = tx.LotId,
                 TranId = tx.Id,
                 PlanDate = tx.PlannedDate,
-                SystemQty = adjItem.SystemQty ?? 0,
-                CountQty = adjItem.CountedQty ?? 0,
-                DifferenceQty = adjItem.DifferenceQty ?? 0,
+                SystemQty = liveSystemQty,
+                CountQty = request.CountQty,
+                DifferenceQty = request.CountQty - liveSystemQty,
                 Status = tx.Status
             };
         }
@@ -235,12 +249,13 @@ namespace Inventory.Application.Services
 
         public async Task<List<ManagerWorkResponseDto>> GetManagerInventoriesAsync(int? managerId, int userId, int? lotId = null, int? locationId = null,int? warehouseId = null, string? status = null)
         {
-            if (managerId != null && managerId > 0)
-                throw new ArgumentException("Chỉ manager mới được phép gọi API này");
+            var effectiveManagerId = (managerId.HasValue && managerId.Value > 0) ? managerId.Value : userId;
+            if (effectiveManagerId <= 0)
+                throw new ArgumentException("Không xác định được manager hợp lệ");
 
-            var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId);
+            var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(effectiveManagerId);
             if (warehouses == null || !warehouses.Any())
-                throw new KeyNotFoundException($"Không tìm thấy kho nào cho manager/user {userId}");
+                throw new KeyNotFoundException($"Không tìm thấy kho nào cho manager/user {effectiveManagerId}");
 
             if (warehouseId.HasValue)
             {
@@ -347,8 +362,9 @@ namespace Inventory.Application.Services
         }
         public async Task<CreateDraftResponseDto> CreateDraftAsync(CreateDraftRequestDto request, int? managerId, int userId)
         {
-            if (managerId != null && managerId > 0)
-                throw new ArgumentException("Chỉ manager mới được phép tạo phiếu kiểm kê");
+            var effectiveManagerId = (managerId.HasValue && managerId.Value > 0) ? managerId.Value : userId;
+            if (effectiveManagerId <= 0)
+                throw new ArgumentException("Không xác định được manager hợp lệ");
 
             if (request == null || request.InventoryId <= 0 || request.AssigneeId <= 0)
                 throw new ArgumentException("Thông tin request không hợp lệ");
@@ -362,13 +378,13 @@ namespace Inventory.Application.Services
             var warehouse = await _warehouse.GetWarehouseByLocationIdAsync(currentInv.LocationId ?? 0)
                            ?? throw new KeyNotFoundException($"Không tìm thấy warehouse cho location {currentInv.LocationId}");
 
-            var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId);
+            var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(effectiveManagerId);
             if (!warehouses.Any(w => w.Id == warehouse.Id))
-                throw new InvalidOperationException($"User {userId} không quản lý warehouse {warehouse.Id}");
+                throw new InvalidOperationException($"User {effectiveManagerId} không quản lý warehouse {warehouse.Id}");
 
             var locs = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
             if (locs == null || !locs.Any(l => l.Id == currentInv.LocationId))
-                throw new InvalidOperationException($"User {userId} không quản lý location {currentInv.LocationId}");
+                throw new InvalidOperationException($"User {effectiveManagerId} không quản lý location {currentInv.LocationId}");
 
             var adjustments = await _adjustmentService.GetAdjustmentsByLocation(currentInv.LocationId ?? 0);
             foreach (var adj in adjustments.Where(a => a.Status == "Draft"))
@@ -532,10 +548,8 @@ namespace Inventory.Application.Services
                     ? (item.CountedQty ?? 0)
                     : req.FinalCountQty.Value;
 
-
-                item.CountedQty = finalQty;
-                item.DifferenceQty = (finalQty - (item.SystemQty ?? 0));
-                await _adjustmentItemService.UpdateCount(item.Id, finalQty);
+                var liveSystemQty = currentInv.Quantity ?? item.SystemQty ?? 0;
+                await _adjustmentItemService.UpdateCount(item.Id, finalQty, liveSystemQty);
 
                 tx.ActualQty = finalQty;
                 tx.Status = StockTransactionStatus.Completed.ToString();
@@ -565,9 +579,9 @@ namespace Inventory.Application.Services
                     LotId = item.LotId,
                     TranId = tx.Id,
                     PlanDate = tx.PlannedDate ?? DateTime.UtcNow,
-                    SystemQty = item.SystemQty ?? 0,
-                    CountQty = item.CountedQty ?? 0,
-                    DifferenceQty = item.DifferenceQty ?? 0,
+                    SystemQty = liveSystemQty,
+                    CountQty = finalQty,
+                    DifferenceQty = finalQty - liveSystemQty,
                     Status = "Completed",
                     CompletedAt = DateTime.UtcNow
                 });
