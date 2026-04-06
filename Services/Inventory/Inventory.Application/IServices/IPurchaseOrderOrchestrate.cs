@@ -13,6 +13,7 @@ namespace Inventory.Application.IServices
         Task<CreateCompletePurchaseOrderInputDto> CompletePurchaseOrderAsync(CreateCompletePurchaseOrderInputDto input, int? managerId, int userId);
         Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int? managerId, int userId);
         Task DeleteDraftPurchaseOrderItemAsync(int itemId, int userId);
+        Task CancelPurchaseOrderAsync(int id, int userId);
         Task<HashSet<int>> GetAuthorizedLocationIdsAsync(int managerId);
     }
 }

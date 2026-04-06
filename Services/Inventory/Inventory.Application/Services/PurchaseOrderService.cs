@@ -151,11 +151,11 @@ namespace Inventory.Application.Services
         public async Task<PagedResultDto<PurchaseOrderResponseDto>> SearchAsync(PurchaseOrderSearchDto searchDto)
         {
             if (searchDto == null) throw new ArgumentNullException(nameof(searchDto));
-            
+
             var (items, totalCount) = await _unitOfWork.PurchaseOrder.SearchAsync(searchDto);
-            
+
             var totalPages = (int)Math.Ceiling(totalCount / (double)searchDto.PageSize);
-            
+
             return new PagedResultDto<PurchaseOrderResponseDto>
             {
                 Items = items,
@@ -173,5 +173,16 @@ namespace Inventory.Application.Services
             if (id <= 0) throw new ArgumentException("Id must be greater than zero.");
             return await _unitOfWork.PurchaseOrder.GetDetailByIdAsync(id);
         }
+
+        public async Task DeleteAsync(int id)
+        {
+            if (id <= 0) throw new ArgumentException("Id must be greater than zero.");
+            var order = await _unitOfWork.PurchaseOrder.GetByIdAsync(id);
+            if (order == null) throw new KeyNotFoundException($"PurchaseOrder {id} not found.");
+
+            await _unitOfWork.PurchaseOrder.DeleteAsync(order);
+            await _unitOfWork.SaveChangesAsync();
+        }
     }
 }
+
