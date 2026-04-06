@@ -163,7 +163,7 @@ namespace Inventory.Presentation.Controllers
             if (input == null) return BadRequest("Dữ liệu đầu vào không hợp lệ");
 
             var managerId = GetManagerId();
-            var userId = GetUserId();       
+            var userId = GetUserId();
             var result = await _purchaseOrderOrchestrate.CreateDraftPurchaseOrderAsync(input, managerId, userId);
             return Ok(result);
         }
@@ -174,8 +174,8 @@ namespace Inventory.Presentation.Controllers
             if (input == null)
                 return BadRequest("Dữ liệu đầu vào không hợp lệ");
 
-            var managerId = GetManagerId();  
-            var userId = GetUserId();       
+            var managerId = GetManagerId();
+            var userId = GetUserId();
 
             var result = await _purchaseOrderOrchestrate.ConfirmPurchaseOrderAsync(input, managerId, userId);
             return Ok(result);
@@ -199,16 +199,38 @@ namespace Inventory.Presentation.Controllers
             if (input == null)
                 return BadRequest("Dữ liệu đầu vào không hợp lệ");
 
-            var managerId = GetManagerId();  
-            var userId = GetUserId();       
+            var managerId = GetManagerId();
+            var userId = GetUserId();
 
             var result = await _purchaseOrderOrchestrate.CompletePurchaseOrderAsync(input, managerId, userId);
             return Ok(result);
         }
+        [HttpPut("{id}/cancel")]
+        public async Task<IActionResult> CancelPurchaseOrder(int id)
+        {
+            if (id <= 0) return BadRequest("Id là bắt buộc");
 
-
-
+            var userId = GetUserId();
+            try
+            {
+                await _purchaseOrderOrchestrate.CancelPurchaseOrderAsync(id, userId);
+                return Ok(new { message = $"Purchase Order {id} cancelled successfully." });
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(ex.Message);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"An error occurred while cancelling the purchase order: {ex.Message}");
+            }
+        }
     }
 }
+
 
 

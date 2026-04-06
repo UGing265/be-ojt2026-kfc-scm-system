@@ -12,6 +12,8 @@ namespace Inventory.Domain.Common.Constants
         Confirmed,
         Completed,
         PartiallyReceived,
-        Draft
+        Draft,
+        Cancelled
     }
 }
+

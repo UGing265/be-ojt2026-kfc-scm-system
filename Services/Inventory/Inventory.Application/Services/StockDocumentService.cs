@@ -1,10 +1,10 @@
+using System.Collections.Generic;
 using BuildingBlocks.Exceptions;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
-using System.Collections.Generic;
 
 namespace Inventory.Application.Services
 {
@@ -517,6 +517,17 @@ namespace Inventory.Application.Services
             await _unitOfWork.StockDocument.UpdateStockDocument(doc);
             await _unitOfWork.SaveChangesAsync();
         }
+
+        public async Task DeleteAsync(int id)
+        {
+            if (id <= 0) throw new ArgumentException("Id must be greater than zero.");
+            var doc = await _unitOfWork.StockDocument.GetByIdAsync(id);
+            if (doc == null) throw new KeyNotFoundException($"StockDocument {id} not found.");
+
+            await _unitOfWork.StockDocument.DeleteAsync(doc);
+            await _unitOfWork.SaveChangesAsync();
+        }
+
         public async Task<List<StockDocument>> GetStockDocumentsByTypeAsync(string type, int? managerId, int userId)
         {
             if (string.IsNullOrWhiteSpace(type))
@@ -554,7 +565,7 @@ namespace Inventory.Application.Services
                 ? managerId.Value
                 : userId;
 
- 
+
             var warehouse = await _unitOfWork.Warehouse.GetWarehouseByManagerIdAsync(effectiveManagerId);
             if (warehouse == null)
                 throw new UnauthorizedAccessException("Không tìm thấy warehouse cho manager/user này");

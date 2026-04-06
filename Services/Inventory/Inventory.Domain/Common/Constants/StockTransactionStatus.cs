@@ -11,6 +11,8 @@ namespace Inventory.Application.DTOs
         Pending,
         Completed,
         Draft,
-        Confirmed
+        Confirmed,
+        Cancelled
     }
 }
+

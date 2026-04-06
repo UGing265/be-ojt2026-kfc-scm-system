@@ -248,5 +248,12 @@ namespace Inventory.Infrastructure.Repositories
             return result;
         }
 
+        public async Task DeleteAsync(PurchaseOrder order)
+        {
+            if (order == null) throw new ArgumentNullException(nameof(order));
+            _context.PurchaseOrders.Remove(order);
+            await Task.CompletedTask;
+        }
     }
 }
+
