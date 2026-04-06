@@ -83,6 +83,49 @@ namespace Inventory.Application.Services
             if (!hasAccess)
                 throw new ForbiddenException("You do not have permission to view this stock document.");
 
+            // For TransferOrder (phiếu điều chuyển) that is not completed/cancelled yet:
+            // "Kế hoạch" shown on FE should reflect what can be transferred now based on current inventory.
+            // We cap PlannedQty by current available qty (Quantity - ReservedQuantity) at the source location.
+            if (!string.IsNullOrWhiteSpace(doc.DocumentType)
+                && string.Equals(doc.DocumentType, StockDocumentType.TransferOrder.ToString(), StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(doc.Status, Done, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(doc.Status, Cancelled, StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var tx in doc.StockTransactions ?? Enumerable.Empty<StockTransaction>())
+                {
+                    if (!tx.ProductId.HasValue || tx.ProductId.Value <= 0) continue;
+                    if (!tx.FromLocationId.HasValue || tx.FromLocationId.Value <= 0) continue;
+
+                    var planned = tx.PlannedQty;
+                    if (planned <= 0) continue;
+
+                    decimal available;
+
+                    if (tx.LotId.HasValue && tx.LotId.Value > 0)
+                    {
+                        var currentInv = await _unitOfWork.CurrentInventory
+                            .GetCurrentInventoryByLotIdAndProductIdAndLocationId(
+                                tx.ProductId.Value,
+                                tx.LotId.Value,
+                                tx.FromLocationId.Value);
+
+                        var qty = currentInv?.Quantity ?? 0m;
+                        var reserved = currentInv?.ReservedQuantity ?? 0m;
+                        available = qty - reserved;
+                    }
+                    else
+                    {
+                        var inventories = await _unitOfWork.CurrentInventory
+                            .GetAvailableByProductLocationAsync(tx.ProductId.Value, tx.FromLocationId.Value);
+
+                        available = inventories.Sum(x => (x.Quantity ?? 0m) - (x.ReservedQuantity ?? 0m));
+                    }
+
+                    if (available < 0m) available = 0m;
+                    tx.PlannedQty = planned > available ? available : planned;
+                }
+            }
+
             var creatorMap = await BuildCreatorInfoMapAsync(new List<StockDocument> { doc });
             return MapDetail(doc, creatorMap.GetValueOrDefault(doc.Id));
         }
