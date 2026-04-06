@@ -1,12 +1,11 @@
 using BuildingBlocks.Exceptions;
+using BuildingBlocks.Utils;
 using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.ScrapOrder;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
-using System.Globalization;
-using System.Text;
 
 namespace Inventory.Application.Services;
 
@@ -67,16 +66,16 @@ public class ScrapOrderService : IScrapOrderService
 
             if (hasScrapNo || hasLocationName || hasCreatedBy)
             {
-                var scrapNoTerm = NormalizeForSearch(scrapNo);
-                var locationTerm = NormalizeForSearch(locationName);
-                var createdByTerm = NormalizeForSearch(createdBy);
+                var scrapNoTerm = TextNormalizer.NormalizeForSearch(scrapNo);
+                var locationTerm = TextNormalizer.NormalizeForSearch(locationName);
+                var createdByTerm = TextNormalizer.NormalizeForSearch(createdBy);
 
                 list = list.Where(x =>
-                    (hasScrapNo && NormalizeForSearch(x.ScrapNo).Contains(scrapNoTerm, StringComparison.Ordinal))
+                    (hasScrapNo && TextNormalizer.NormalizeForSearch(x.ScrapNo).Contains(scrapNoTerm, StringComparison.Ordinal))
                     || (hasLocationName && (
-                        NormalizeForSearch(x.Location?.Name).Contains(locationTerm, StringComparison.Ordinal)
-                        || NormalizeForSearch(x.Warehouse?.Name).Contains(locationTerm, StringComparison.Ordinal)))
-                    || (hasCreatedBy && NormalizeForSearch(x.CreatedByName).Contains(createdByTerm, StringComparison.Ordinal))
+                        TextNormalizer.NormalizeForSearch(x.Location?.Name).Contains(locationTerm, StringComparison.Ordinal)
+                        || TextNormalizer.NormalizeForSearch(x.Warehouse?.Name).Contains(locationTerm, StringComparison.Ordinal)))
+                    || (hasCreatedBy && TextNormalizer.NormalizeForSearch(x.CreatedByName).Contains(createdByTerm, StringComparison.Ordinal))
                 );
             }
 
@@ -710,25 +709,5 @@ public class ScrapOrderService : IScrapOrderService
 
         var scrapLocation = scrapWarehouse.Locations.FirstOrDefault(l => l.Type?.ToLower() == "scrap");
         return scrapLocation?.Id;
-    }
-
-    private static string NormalizeForSearch(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var normalized = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var stringBuilder = new StringBuilder();
-
-        foreach (var c in normalized)
-        {
-            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
-            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
-            {
-                stringBuilder.Append(c == 'đ' ? 'd' : c);
-            }
-        }
-
-        return stringBuilder.ToString().Normalize(NormalizationForm.FormC);
     }
 }
