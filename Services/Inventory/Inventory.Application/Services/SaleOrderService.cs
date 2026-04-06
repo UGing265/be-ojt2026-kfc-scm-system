@@ -756,7 +756,7 @@ namespace Inventory.Application.Services
                 var totalQty = inventories.Sum(x => x.Quantity ?? 0);
 
                 if (totalQty < item.OrderedQty)
-                    throw new BadRequestException($"Insufficient stock for product {item.ProductId}. Required {item.OrderedQty}, available {totalQty}.");
+                    throw new BadRequestException("Tồn kho hiện tại không đủ.");
             }
 
             var now = DateTime.UtcNow;
@@ -803,7 +803,7 @@ namespace Inventory.Application.Services
                 }
 
                 if (remaining > 0)
-                    throw new BadRequestException($"Insufficient stock for product {item.ProductId} while completing.");
+                    throw new BadRequestException("Tồn kho hiện tại không đủ.");
 
                 item.ShippedQty = item.OrderedQty;
                 await _unitOfWork.SaleOrderItem.UpdateAsync(item);

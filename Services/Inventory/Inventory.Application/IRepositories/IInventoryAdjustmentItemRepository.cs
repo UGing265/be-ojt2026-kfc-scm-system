@@ -8,7 +8,7 @@ namespace Inventory.Application.IRepositories
         Task CreateInventoryAdjustmentItem(InventoryAdjustmentItem item);
         Task<InventoryAdjustmentItem?> GetInventoryAdjustmentItemByIdAsync(int id);
         Task<List<InventoryAdjustmentItem>> GetInventoryAdjustmentItemsByAdjustmentIdAsync(int adjId);
-        Task UpdateCountAdjustmentItem(int adjItemId, decimal count);
+        Task UpdateCountAdjustmentItem(int adjItemId, decimal count, decimal? systemQty = null);
         Task<InventoryAdjustmentItem?> GetByAdjustmentAndProduct(int adjustmentId, int productId);
     }
 }

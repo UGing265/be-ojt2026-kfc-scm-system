@@ -27,7 +27,7 @@ namespace Inventory.Application.Services
 
         public async Task<InventoryAdjustmentItem?> GetAdjustmentItemById(int id)
         {
-            if (id <= 0)
+            if (id < 0)
                 throw new ArgumentException("Invalid adjustment item id");
 
             return await _unitOfWork.InventoryAdjustmentItem.GetInventoryAdjustmentItemByIdAsync(id);
@@ -42,15 +42,15 @@ namespace Inventory.Application.Services
             return await _unitOfWork.InventoryAdjustmentItem.GetInventoryAdjustmentItemsByAdjustmentIdAsync(adjId);
         }
 
-        public async Task UpdateCount(int adjItemId, decimal countedQty)
+        public async Task UpdateCount(int adjItemId, decimal countedQty, decimal? systemQty = null)
         {
-            if (adjItemId <= 0)
+            if (adjItemId < 0)
                 throw new ArgumentException("Invalid adjustment item id");
 
             if (countedQty < 0)
                 throw new ArgumentException("Counted quantity cannot be negative");
 
-            await _unitOfWork.InventoryAdjustmentItem.UpdateCountAdjustmentItem(adjItemId, countedQty);
+            await _unitOfWork.InventoryAdjustmentItem.UpdateCountAdjustmentItem(adjItemId, countedQty, systemQty);
             await _unitOfWork.SaveChangesAsync();
         }
 
