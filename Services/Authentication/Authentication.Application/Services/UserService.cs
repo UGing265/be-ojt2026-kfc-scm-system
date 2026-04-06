@@ -197,7 +197,7 @@ namespace Authentication.Application.Services
             }
 
             //check current password
-            if (!_passwordHasher.VerifyPassword(existingUser.PasswordHash, user.CurrentPassword))
+            if (!_passwordHasher.VerifyPassword(user.CurrentPassword, existingUser.PasswordHash))
             {
                 throw new BadRequestException("Mật khẩu hiện tại không đúng");
             }
