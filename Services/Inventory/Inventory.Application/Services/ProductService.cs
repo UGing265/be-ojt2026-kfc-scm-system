@@ -1,4 +1,5 @@
 using BuildingBlocks.Exceptions;
+using BuildingBlocks.Utils;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
@@ -41,22 +42,22 @@ public class ProductService : IProductService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var normalizedSearch = NormalizeForSearch(search);
+            var normalizedSearch = TextNormalizer.NormalizeForSearch(search);
 
             if (string.Equals(searchField, "code", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(p => NormalizeForSearch(p.Code).Contains(normalizedSearch, StringComparison.Ordinal));
+                query = query.Where(p => TextNormalizer.NormalizeForSearch(p.Code).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else if (string.Equals(searchField, "name", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(p => NormalizeForSearch(p.Name).Contains(normalizedSearch, StringComparison.Ordinal));
+                query = query.Where(p => TextNormalizer.NormalizeForSearch(p.Name).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else
             {
                 query = query.Where(p =>
-                    NormalizeForSearch(p.Name).Contains(normalizedSearch, StringComparison.Ordinal)
-                    || NormalizeForSearch(p.Code).Contains(normalizedSearch, StringComparison.Ordinal)
-                    || (p.Category != null && NormalizeForSearch(p.Category.Name).Contains(normalizedSearch, StringComparison.Ordinal)));
+                    TextNormalizer.NormalizeForSearch(p.Name).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || TextNormalizer.NormalizeForSearch(p.Code).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || (p.Category != null && TextNormalizer.NormalizeForSearch(p.Category.Name).Contains(normalizedSearch, StringComparison.Ordinal)));
             }
         }
 
@@ -434,26 +435,6 @@ public class ProductService : IProductService
             throw new BadRequestException($"{fieldName} must not exceed 255 characters.");
 
         return normalized;
-    }
-
-    private static string NormalizeForSearch(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var normalized = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var stringBuilder = new StringBuilder();
-
-        foreach (var c in normalized)
-        {
-            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
-            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
-            {
-                stringBuilder.Append(c);
-            }
-        }
-
-        return stringBuilder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     private static void EnsureMoneyFitsDatabase(decimal? value, string fieldName)
