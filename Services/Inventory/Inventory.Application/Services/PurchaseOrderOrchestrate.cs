@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.PurchaseOrder;
+using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
@@ -24,6 +25,8 @@ namespace Inventory.Application.Services
         private readonly IWarehouseService _warehouseService;
         private readonly ILocationService _locationService;
 
+        private readonly IUnitOfWork _unitOfWork;
+
         public PurchaseOrderOrchestrate(
             IPurchaseOrderService purchaseOrderService,
             IStockDocumentService stockDocumentService,
@@ -35,7 +38,8 @@ namespace Inventory.Application.Services
             IProductLotService lotService,
             IUomService uomService,
             IWarehouseService warehouseService,
-            ILocationService locationService)
+            ILocationService locationService,
+            IUnitOfWork unitOfWork)
         {
             _purchaseOrderService = purchaseOrderService;
             _stockDocumentService = stockDocumentService;
@@ -48,6 +52,7 @@ namespace Inventory.Application.Services
             _uomService = uomService;
             _warehouseService = warehouseService;
             _locationService = locationService;
+            _unitOfWork = unitOfWork;
         }
 
         public async Task<CreateDraftPurchaseOrderInputDto> CreateDraftPurchaseOrderAsync(CreateDraftPurchaseOrderInputDto input, int? managerId, int userId)
@@ -873,5 +878,101 @@ namespace Inventory.Application.Services
                 }
             }
         }
+
+        public async Task CancelPurchaseOrderAsync(int id, int userId)
+        {
+            var po = await _unitOfWork.PurchaseOrder.GetByIdAsync(id);
+            if (po == null) throw new KeyNotFoundException($"PurchaseOrder {id} not found.");
+
+            if (po.Status == PurchaseOrderStatus.Completed.ToString() || po.Status == PurchaseOrderStatus.PartiallyReceived.ToString())
+            {
+                throw new InvalidOperationException("Cannot cancel a completed or partially received purchase order.");
+            }
+
+            await _unitOfWork.BeginTransactionAsync();
+            try
+            {
+                var stockDoc = await _unitOfWork.StockDocument.GetStockDocumentByReferenceId(id);
+
+                if (po.Status == PurchaseOrderStatus.Draft.ToString())
+                {
+                    // Hard delete for Draft
+                    if (stockDoc != null)
+                    {
+                        var transactions = await _unitOfWork.StockTransaction.GetByDocumentIdAsync(stockDoc.Id);
+                        foreach (var trans in transactions)
+                        {
+                            await _unitOfWork.StockTransaction.DeleteAsync(trans);
+                        }
+                        await _unitOfWork.StockDocument.DeleteAsync(stockDoc);
+                    }
+
+                    var items = po.PurchaseOrderItems.ToList();
+                    foreach (var item in items)
+                    {
+                        if (item.LotId.HasValue)
+                        {
+                            var lotId = item.LotId.Value;
+                            await _unitOfWork.PurchaseOrderItem.DeleteAsync(item);
+                            // Cleanup lot if not used elsewhere
+                            var isLotUsed = await _unitOfWork.ProductLot.IsLotReferencedAsync(lotId);
+                            if (!isLotUsed)
+                            {
+                                var lot = await _unitOfWork.ProductLot.GetByIdAsync(lotId);
+                                if (lot != null)
+                                {
+                                    await _unitOfWork.ProductLot.DeleteAsync(lot);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            await _unitOfWork.PurchaseOrderItem.DeleteAsync(item);
+                        }
+                    }
+
+
+
+
+                    await _unitOfWork.PurchaseOrder.DeleteAsync(po);
+                }
+                else if (po.Status == PurchaseOrderStatus.Confirmed.ToString() || po.Status == PurchaseOrderStatus.Pending.ToString())
+                {
+                    // Cancel for Confirmed/Pending
+                    po.Status = PurchaseOrderStatus.Cancelled.ToString();
+                    po.CompletedAt = null; // Ensure it's not set
+                    await _unitOfWork.PurchaseOrder.UpdatePurchaseOrder(po);
+
+                    if (stockDoc != null)
+                    {
+                        stockDoc.Status = StockDocumentStatus.Cancelled.ToString();
+                        stockDoc.CompletedAt = null; // Ensure it's not set
+                        await _unitOfWork.StockDocument.UpdateStockDocument(stockDoc);
+
+                        var transactions = await _unitOfWork.StockTransaction.GetByDocumentIdAsync(stockDoc.Id);
+                        foreach (var trans in transactions)
+                        {
+                            trans.Status = StockTransactionStatus.Cancelled.ToString();
+                            trans.CompletedAt = null; // Ensure it's not set
+                            await _unitOfWork.StockTransaction.UpdateAsync(trans);
+                        }
+                    }
+                }
+                else
+                {
+                    throw new InvalidOperationException($"Cannot cancel purchase order with status {po.Status}.");
+                }
+
+                await _unitOfWork.SaveChangesAsync();
+                await _unitOfWork.CommitTransactionAsync();
+            }
+            catch (Exception)
+            {
+                await _unitOfWork.RollbackTransactionAsync();
+                throw;
+            }
+        }
     }
 }
+
+

@@ -25,4 +25,6 @@ public interface IPurchaseOrderRepository
     Task UpdatePurchaseOrder(PurchaseOrder po);
     Task<(List<PurchaseOrderResponseDto> Items, int TotalCount)> SearchAsync(PurchaseOrderSearchDto searchDto);
     Task<PurchaseOrderResponseDto?> GetDetailByIdAsync(int id);
+    Task DeleteAsync(PurchaseOrder order);
 }
+

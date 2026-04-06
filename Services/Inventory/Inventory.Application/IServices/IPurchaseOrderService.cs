@@ -25,5 +25,7 @@ namespace Inventory.Application.IServices
         Task UpdatePurchaseOrder(PurchaseOrder po);
         Task<PagedResultDto<PurchaseOrderResponseDto>> SearchAsync(PurchaseOrderSearchDto searchDto);
         Task<PurchaseOrderResponseDto?> GetDetailByIdAsync(int id);
+        Task DeleteAsync(int id);
     }
 }
+
