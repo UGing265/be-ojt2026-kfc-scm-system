@@ -1,10 +1,9 @@
 using BuildingBlocks.Exceptions;
+using BuildingBlocks.Utils;
 using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.ProductWarehouse;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
-using System.Globalization;
-using System.Text;
 namespace Inventory.Application.Services;
 
 public class ProductWarehouseService : IProductWarehouseService
@@ -40,21 +39,21 @@ public class ProductWarehouseService : IProductWarehouseService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var normalizedSearch = NormalizeForSearch(search);
+            var normalizedSearch = TextNormalizer.NormalizeForSearch(search);
 
             if (string.Equals(searchField, "code", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal));
+                query = query.Where(pw => pw.Product != null && TextNormalizer.NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else if (string.Equals(searchField, "name", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal));
+                query = query.Where(pw => pw.Product != null && TextNormalizer.NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else
             {
                 query = query.Where(pw => pw.Product != null &&
-                    (NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal)
-                    || NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal)));
+                    (TextNormalizer.NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || TextNormalizer.NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal)));
             }
         }
 
@@ -143,21 +142,21 @@ public class ProductWarehouseService : IProductWarehouseService
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var normalizedSearch = NormalizeForSearch(search);
+            var normalizedSearch = TextNormalizer.NormalizeForSearch(search);
 
             if (string.Equals(searchField, "code", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal));
+                query = query.Where(pw => pw.Product != null && TextNormalizer.NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else if (string.Equals(searchField, "name", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(pw => pw.Product != null && NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal));
+                query = query.Where(pw => pw.Product != null && TextNormalizer.NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal));
             }
             else
             {
                 query = query.Where(pw => pw.Product != null &&
-                    (NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal)
-                    || NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal)));
+                    (TextNormalizer.NormalizeForSearch(pw.Product.Name).Contains(normalizedSearch, StringComparison.Ordinal)
+                    || TextNormalizer.NormalizeForSearch(pw.Product.Code).Contains(normalizedSearch, StringComparison.Ordinal)));
             }
         }
 
@@ -332,24 +331,5 @@ public class ProductWarehouseService : IProductWarehouseService
             SalePrice = x.Product?.SalePrice,
             HasReorderingRule = activeRule != null
         };
-    }
-    private static string NormalizeForSearch(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
-
-        var normalized = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var stringBuilder = new StringBuilder();
-
-        foreach (var c in normalized)
-        {
-            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
-            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
-            {
-                stringBuilder.Append(c);
-            }
-        }
-
-        return stringBuilder.ToString().Normalize(NormalizationForm.FormC);
     }
 }

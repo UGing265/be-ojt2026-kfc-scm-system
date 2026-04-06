@@ -1,5 +1,6 @@
 using System;
 using BuildingBlocks.Exceptions;
+using BuildingBlocks.Utils;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
@@ -49,23 +50,20 @@ namespace Inventory.Application.Services
 
             if (!string.IsNullOrWhiteSpace(transferNo))
             {
-                var term = transferNo.Trim();
-                list = list.Where(x => x.TransferNo.Contains(term, StringComparison.OrdinalIgnoreCase));
+                list = list.Where(x => TextNormalizer.ContainsNormalized(x.TransferNo, transferNo));
             }
 
             if (!string.IsNullOrWhiteSpace(locationName))
             {
-                var term = locationName.Trim();
                 list = list.Where(x =>
-                    (x.FromLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (x.ToLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+                    (TextNormalizer.ContainsNormalized(x.FromLocation?.Name, locationName)) ||
+                    (TextNormalizer.ContainsNormalized(x.ToLocation?.Name, locationName))
                 );
             }
 
             if (!string.IsNullOrWhiteSpace(createdBy))
             {
-                var term = createdBy.Trim();
-                list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
+                list = list.Where(x => TextNormalizer.ContainsNormalized(x.CreatedByName, createdBy));
             }
 
             if (createdById.HasValue)

@@ -1,5 +1,6 @@
 using System;
 using BuildingBlocks.Exceptions;
+using BuildingBlocks.Utils;
 using Inventory.Application.DTOs;
 using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
@@ -76,31 +77,28 @@ namespace Inventory.Application.Services
 
             if (!string.IsNullOrWhiteSpace(orderNo))
             {
-                var term = orderNo.Trim();
-                list = list.Where(x => x.OrderNo.Contains(term, StringComparison.OrdinalIgnoreCase));
+                list = list.Where(x => TextNormalizer.ContainsNormalized(x.OrderNo, orderNo));
             }
 
             if (!string.IsNullOrWhiteSpace(locationName))
             {
-                var term = locationName.Trim();
-
                 // Fetch all StockDocuments with FromLocation to search by source location name
                 var saleOrderStockDocs = (await _unitOfWork.StockDocument.GetAllWithLocationsAsync())
                     .Where(sd => sd.ReferenceType == StockDocumentReferenceType.SaleOrder.ToString() && sd.ReferenceId.HasValue)
                     .GroupBy(sd => sd.ReferenceId!.Value)
                     .ToDictionary(g => g.Key, g => g.First());
 
+                var term = TextNormalizer.NormalizeForSearch(locationName);
                 list = list.Where(x =>
-                    (x.Customer?.CustomerName?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (x.Customer?.Address?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (saleOrderStockDocs.TryGetValue(x.Id, out var sd) && (sd.FromLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false))
+                    (TextNormalizer.ContainsNormalized(x.Customer?.CustomerName, locationName)) ||
+                    (TextNormalizer.ContainsNormalized(x.Customer?.Address, locationName)) ||
+                    (saleOrderStockDocs.TryGetValue(x.Id, out var sd) && TextNormalizer.ContainsNormalized(sd.FromLocation?.Name, locationName))
                 );
             }
 
             if (!string.IsNullOrWhiteSpace(createdBy))
             {
-                var term = createdBy.Trim();
-                list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
+                list = list.Where(x => TextNormalizer.ContainsNormalized(x.CreatedByName, createdBy));
             }
 
             if (createdById.HasValue)

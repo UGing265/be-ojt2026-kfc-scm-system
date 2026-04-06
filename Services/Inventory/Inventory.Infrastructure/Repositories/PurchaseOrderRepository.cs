@@ -1,4 +1,7 @@
+using System.Globalization;
 using System.Linq;
+using System.Text;
+using BuildingBlocks.Utils;
 using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Common.Constants;
@@ -139,15 +142,6 @@ namespace Inventory.Infrastructure.Repositories
                         from sd in sdGroup.DefaultIfEmpty()
                         select new { po, sd };
 
-            // Tìm theo từ khoá: match supplierName HOẶC toLocationName
-            if (!string.IsNullOrWhiteSpace(searchDto.Search))
-            {
-                var kw = searchDto.Search.Trim().ToLower();
-                query = query.Where(x =>
-                    (x.po.Supplier != null && x.po.Supplier.Name.ToLower().Contains(kw)) ||
-                    (x.po.ToLocation != null && x.po.ToLocation.Name.ToLower().Contains(kw)));
-            }
-
             // Lọc theo trạng thái
             if (!string.IsNullOrWhiteSpace(searchDto.Status))
                 query = query.Where(x => x.po.Status == searchDto.Status);
@@ -177,11 +171,8 @@ namespace Inventory.Infrastructure.Repositories
             // Sắp xếp mới nhất lên đầu
             query = query.OrderByDescending(x => x.po.CreatedAt);
 
-            var totalCount = await query.CountAsync();
-
-            var items = await query
-                .Skip((searchDto.Page - 1) * searchDto.PageSize)
-                .Take(searchDto.PageSize)
+            // Lấy tất cả dữ liệu về memory để search tiếng Việt
+            var allItems = await query
                 .Select(x => new PurchaseOrderResponseDto
                 {
                     Id = x.po.Id,
@@ -201,6 +192,24 @@ namespace Inventory.Infrastructure.Repositories
                     TotalQuantity = x.po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
                 })
                 .ToListAsync();
+
+            // Tìm theo từ khoá: match supplierName HOẶC toLocationName (Vietnamese search)
+            if (!string.IsNullOrWhiteSpace(searchDto.Search))
+            {
+                allItems = allItems.Where(x =>
+                    TextNormalizer.ContainsNormalized(x.SupplierName, searchDto.Search) ||
+                    TextNormalizer.ContainsNormalized(x.ToLocationName, searchDto.Search) ||
+                    TextNormalizer.ContainsNormalized(x.DocumentNo, searchDto.Search)
+                ).ToList();
+            }
+
+            var totalCount = allItems.Count;
+
+            // Phân trang client-side
+            var items = allItems
+                .Skip((searchDto.Page - 1) * searchDto.PageSize)
+                .Take(searchDto.PageSize)
+                .ToList();
 
             return (items, totalCount);
         }
