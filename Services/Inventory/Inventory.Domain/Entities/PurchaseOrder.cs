@@ -10,6 +10,8 @@ public partial class PurchaseOrder
 
     public int SupplierId { get; set; }
 
+    public int? CreatedById { get; set; }
+
     public string? Status { get; set; }
 
     public DateTime? CreatedAt { get; set; }

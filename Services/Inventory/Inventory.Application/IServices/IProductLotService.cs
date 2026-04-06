@@ -16,6 +16,8 @@ public interface IProductLotService
 
     Task<ProductLotDto?> GetByIdAsync(int id);
 
+    Task<PagedResultDto<ProductLotDto>> SearchAsync(int page, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter, int? expiresWithinDays);
+
     Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId);
 
     Task<ProductLot> CreateProductLot(ProductLot productLot);
@@ -25,6 +27,8 @@ public interface IProductLotService
     Task<ProductLotDto> UpdateAsync(int id, CreateProductLotDto dto);
 
     Task DeleteAsync(int id);
-
+    Task<bool> IsLotReferencedAsync(int id);
     Task<IEnumerable<ProductLotDto>> GetByLocationIdAsync(int locationId);
+
+    Task<IEnumerable<ProductLotDto>> GetByLocationAndProductAsync(int locationId, int productId);
 }

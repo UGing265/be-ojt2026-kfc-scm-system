@@ -12,6 +12,7 @@ public class StockDocumentItemDto
     public int? ToLocationId { get; set; }
     public string? ToLocationName { get; set; }
     public int? LotId { get; set; }
+    public string? LotNumber { get; set; }
     public decimal? PlannedQty { get; set; }
     public decimal? ReservedQty { get; set; }
     public decimal? ActualQty { get; set; }

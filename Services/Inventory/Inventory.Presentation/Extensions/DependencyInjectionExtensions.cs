@@ -18,6 +18,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IInventoryAdjustmentItemRepository, InventoryAdjustmentItemRepository>();
         services.AddScoped<ILocationRepository, LocationRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IProductWarehouseRepository, ProductWarehouseRepository>();
         services.AddScoped<IProductLotRepository, ProductLotRepository>();
         services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
         services.AddScoped<IPurchaseOrderItemRepository, PurchaseOrderItemRepository>();
@@ -42,6 +43,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IInventoryAdjustmentItemService, InventoryAdjustmentItemService>();
         services.AddScoped<ILocationService, LocationService>();
         services.AddScoped<IProductService, ProductService>();
+        services.AddScoped<IProductWarehouseService, ProductWarehouseService>();
         services.AddScoped<IProductLotService, ProductLotService>();
         services.AddScoped<IPurchaseOrderService, PurchaseOrderService>();
         services.AddScoped<IPurchaseOrderItemService, PurchaseOrderItemService>();
@@ -58,6 +60,7 @@ public static class DependencyInjectionExtensions
         services.AddScoped<IWarehouseService, WarehouseService>();
         services.AddScoped<IInventoryVoucherService, InventoryVoucherService>();
         services.AddScoped<IPurchaseOrderOrchestrate, PurchaseOrderOrchestrate>();
+        services.AddScoped<IDashBoardService, DashBoardService>();
 
         //unit of work
         services.AddScoped<IUnitOfWork, UnitOfWork>();

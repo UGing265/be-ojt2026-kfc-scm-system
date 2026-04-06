@@ -1,4 +1,4 @@
-﻿using Authentication.Application.DTOs.User;
+using Authentication.Application.DTOs.User;
 using Authentication.Domain.Entities;
 using System;
 using System.Collections.Generic;
@@ -11,7 +11,7 @@ namespace Authentication.Application.IRepositories
     public interface IUserRepository
     {
         //querry
-        Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null);
+        Task<(IEnumerable<User> Items, int TotalCount)> GetPaginatedAsync(int page, int pageSize, bool? isActive = null, string? search = null, int? roleId = null, bool? isActiveEmail = null, bool? isUnassignedManager = null);
         Task<User?> GetUserByIdAsync(int id);
         Task<User?> GetUserByUsernameAsync(string username);
         Task<User?> GetUserByEmailAsync(string email);
@@ -26,7 +26,6 @@ namespace Authentication.Application.IRepositories
         Task<bool> ReactivateUserAsync(int id);
 
 
-        Task<User?> GetByIdAsync(int id);
         Task<List<User>> GetEmployeesByManagerIdAsync(int managerId);
 
     }

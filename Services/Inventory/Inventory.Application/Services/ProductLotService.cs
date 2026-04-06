@@ -21,7 +21,7 @@ public class ProductLotService : IProductLotService
         var lotIds = lots.Select(l => l.Id).ToList();
         var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
 
-        return lots.Select(lot => 
+        return lots.Select(lot =>
         {
             var dto = MapToDto(lot);
             var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
@@ -52,12 +52,12 @@ public class ProductLotService : IProductLotService
 
         var (items, totalCount) = await _unitOfWork.ProductLot.GetPaginatedAsync(
             page, pageSize, lotNumber, expirationDateFrom, expirationDateTo);
-        
+
         var itemList = items.ToList();
         var lotIds = itemList.Select(x => x.Id).ToList();
         var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
 
-        var data = itemList.Select(lot => 
+        var data = itemList.Select(lot =>
         {
             var dto = MapToDto(lot);
             var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
@@ -105,6 +105,47 @@ public class ProductLotService : IProductLotService
         }
 
         return dto;
+    }
+
+    public async Task<PagedResultDto<ProductLotDto>> SearchAsync(int page, int pageSize, string? keyword, int? productId, int? managerId, int? locationId, DateTime? expirationDateBefore, DateTime? expirationDateAfter, int? expiresWithinDays)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1 || pageSize > 100) pageSize = 10;
+
+        var (items, totalCount) = await _unitOfWork.ProductLot.SearchAsync(page, pageSize, keyword, productId, managerId, locationId, expirationDateBefore, expirationDateAfter, expiresWithinDays);
+
+        var itemList = items.ToList();
+        var lotIds = itemList.Select(l => l.Id).ToList();
+        var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
+
+        var data = itemList.Select(lot =>
+        {
+            var dto = MapToDto(lot);
+            var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
+            if (lotInventories.Count > 0)
+            {
+                dto.Locations = lotInventories.Select(i => new LotLocationDto
+                {
+                    LocationId = i.Location!.Id,
+                    LocationName = i.Location!.Name,
+                    Quantity = i.Quantity ?? 0
+                }).ToList();
+            }
+            return dto;
+        }).ToList();
+
+        var totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)pageSize);
+
+        return new PagedResultDto<ProductLotDto>
+        {
+            Items = data,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = totalCount,
+            TotalPages = totalPages,
+            HasNext = page < totalPages,
+            HasPrevious = page > 1 && totalCount > 0
+        };
     }
 
     public async Task<ProductLot?> GetProductLotByLotIdAndProductId(int productId, int lotId)
@@ -206,12 +247,19 @@ public class ProductLotService : IProductLotService
         await _unitOfWork.SaveChangesAsync();
     }
 
+    public async Task<bool> IsLotReferencedAsync(int id)
+    {
+        return await _unitOfWork.ProductLot.IsLotReferencedAsync(id);
+    }
+
     private static ProductLotDto MapToDto(ProductLot pl)
     {
         return new ProductLotDto
         {
             Id = pl.Id,
             ProductId = pl.ProductId,
+            ProductName = pl.Product?.Name,
+            ProductCode = pl.Product?.Code,
             LotNumber = pl.LotNumber,
             ExpirationDate = pl.ExpirationDate
         };
@@ -225,7 +273,38 @@ public class ProductLotService : IProductLotService
         var lotIds = lots.Select(l => l.Id).ToList();
         var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
 
-        return lots.Select(lot => 
+        return lots.Select(lot =>
+        {
+            var dto = MapToDto(lot);
+            var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();
+            if (lotInventories.Count > 0)
+            {
+                dto.Locations = lotInventories.Select(i => new LotLocationDto
+                {
+                    LocationId = i.Location!.Id,
+                    LocationName = i.Location!.Name,
+                    Quantity = i.Quantity ?? 0
+                }).ToList();
+            }
+            return dto;
+        }).ToList();
+    }
+
+    public async Task<IEnumerable<ProductLotDto>> GetByLocationAndProductAsync(int locationId, int productId)
+    {
+        if (locationId <= 0)
+            throw new BadRequestException("locationId must be greater than 0.");
+
+        if (productId <= 0)
+            throw new BadRequestException("productId must be greater than 0.");
+
+        var lots = (await _unitOfWork.ProductLot.GetLotsByLocationAndProductAsync(locationId, productId)).ToList();
+        if (!lots.Any()) return new List<ProductLotDto>();
+
+        var lotIds = lots.Select(l => l.Id).ToList();
+        var inventories = await _unitOfWork.CurrentInventory.GetCurrentInventoriesByLotIdsAsync(lotIds);
+
+        return lots.Select(lot =>
         {
             var dto = MapToDto(lot);
             var lotInventories = inventories.Where(i => i.LotId == lot.Id && i.Location != null).ToList();

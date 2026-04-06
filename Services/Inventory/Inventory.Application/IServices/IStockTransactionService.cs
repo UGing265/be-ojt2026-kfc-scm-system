@@ -18,5 +18,7 @@ namespace Inventory.Application.IServices
         Task UpdateStockTransaction(StockTransaction transaction);
         Task<IEnumerable<StockTransaction>> GetByInventoryIds(List<int> inventoryIds);
         Task<StockTransaction?> GetByProductLocationLot(int productId, int locationId, int? lotId);
+        Task<List<StockTransaction>> GetByProductLocationLotAllAsync(int productId, int locationId, int? lotId);
+        Task DeleteAsync(int id);
     }
 }

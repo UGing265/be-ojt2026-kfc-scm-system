@@ -34,7 +34,6 @@
         "Delete"
       ],
       "AuthenticationOptions": {
-        "AuthenticationProviderKey": "Bearer",
         "AllowedScopes": []
       }
     },

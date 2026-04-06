@@ -1,4 +1,4 @@
-﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -124,12 +124,21 @@ public class WarehousesController : ControllerBase
             if (warehouses == null || !warehouses.Any())
                 return NotFound("Không tìm thấy kho nào cho user/manager hiện tại");
 
-            var response = warehouses.Select(w => new
+            var response = warehouses.Select(w => new WarehouseDto
             {
-                w.Id,
-                w.Name,
-                w.ManagerId,
-                w.Address
+                Id = w.Id,
+                WarehouseCode = w.WarehouseCode,
+                Name = w.Name,
+                Address = w.Address,
+                Phone = w.Phone,
+                Email = w.Email,
+                ManagerId = w.ManagerId,
+                WarehouseType = w.WarehouseType,
+                AreaSqm = w.AreaSqm,
+                IsActive = w.IsActive ?? false,
+                Notes = w.Notes,
+                CreatedAt = w.CreatedAt,
+                UpdatedAt = w.UpdatedAt
             });
 
             return Ok(response);

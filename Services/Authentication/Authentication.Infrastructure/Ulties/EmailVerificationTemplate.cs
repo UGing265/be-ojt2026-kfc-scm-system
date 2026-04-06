@@ -8,7 +8,7 @@ namespace Authentication.Infrastructure.Ulties
 {
     public class EmailVerificationTemplate
     {
-        public static string Build(string userName, string to, string otp, string systemUrl)
+        public static string Build(string userName, string to, string otp)
         {
             return $@"
             <!DOCTYPE html>
@@ -26,9 +26,6 @@ namespace Authentication.Infrastructure.Ulties
                     <h1 style='letter-spacing:5px; background:#f1f1f1; padding:10px; display:inline-block; color:#28a745;'>{otp}</h1>
                     <p>This code will expire after 30 minutes.</p>
                     <p>If you didn't create an account, please ignore this email.</p>
-                    <a href='{systemUrl}' 
-                       style='display:inline-block; background:#28a745; color:#fff; text-decoration:none; 
-                              padding:10px 20px; border-radius:5px; margin-top:10px;'>Verify Email</a>
                     <p style='margin-top:20px; font-size:12px; color:#888;'>© {DateTime.Now.Year} KFC System Management</p>
                 </div>
             </body>

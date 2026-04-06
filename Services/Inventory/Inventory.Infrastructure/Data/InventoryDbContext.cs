@@ -28,6 +28,8 @@ public class InventoryDbContext : DbContext
 
     public virtual DbSet<Product> Products { get; set; }
 
+    public virtual DbSet<ProductWarehouse> ProductWarehouses { get; set; }
+
     public virtual DbSet<ProductLot> ProductLots { get; set; }
 
     public virtual DbSet<PurchaseOrder> PurchaseOrders { get; set; }

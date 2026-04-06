@@ -1,17 +1,17 @@
-﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs;
 using Inventory.Application.IServices;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
-using Microsoft.AspNetCore.Authorization;
 
 namespace Inventory.Presentation.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    //[Authorize]
-    //[Produces("application/json")]
-    //[SwaggerTag("Manage Stock Documents (read-only, filtered by manager's warehouses)")]
+    [Authorize]
+    [Produces("application/json")]
+    [SwaggerTag("Manage Stock Documents (read-only, filtered by manager's warehouses)")]
     public class StockDocumentsController : ControllerBase
     {
         private readonly IStockDocumentService _stockDocumentService;
@@ -32,13 +32,22 @@ namespace Inventory.Presentation.Controllers
         public async Task<IActionResult> GetAll(
             [FromQuery] string? status,
             [FromQuery] string? documentType,
+            [FromQuery] string? search,
+            [FromQuery] int? warehouseId,
+            [FromQuery] int? locationId,
+            [FromQuery] int? productId,
+            [FromQuery] int? lotId,
+            [FromQuery] DateTime? fromDate,
+            [FromQuery] DateTime? toDate,
+            [FromQuery] int? createdByUserId,
+            [FromQuery] string? dateType,
             [FromQuery] int page = 1,
             [FromQuery] int pageSize = 5)
         {
             var managerId = GetEffectiveManagerId();
             if (pageSize > 20) pageSize = 20;
 
-            var result = await _stockDocumentService.GetStockDocumentsAsync(managerId, status, documentType, page, pageSize);
+            var result = await _stockDocumentService.GetStockDocumentsAsync(managerId, status, documentType, search, warehouseId, locationId, page, pageSize, productId, lotId, fromDate, toDate, createdByUserId, dateType);
             return Ok(result);
         }
 
@@ -64,10 +73,14 @@ namespace Inventory.Presentation.Controllers
         [ProducesResponseType(typeof(StockDocumentStatusCountDto), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
-        public async Task<IActionResult> GetStatusCount([FromQuery] string? documentType)
+        public async Task<IActionResult> GetStatusCount(
+            [FromQuery] string? documentType,
+            [FromQuery] string? search,
+            [FromQuery] int? warehouseId,
+            [FromQuery] int? locationId)
         {
             var managerId = GetEffectiveManagerId();
-            var result = await _stockDocumentService.GetStatusCountAsync(managerId, documentType);
+            var result = await _stockDocumentService.GetStatusCountAsync(managerId, documentType, search, warehouseId, locationId);
             return Ok(result);
         }
 
@@ -76,8 +89,8 @@ namespace Inventory.Presentation.Controllers
             var managerIdStr = User.FindFirst("ManagerId")?.Value;
             if (int.TryParse(managerIdStr, out var mId)) return mId;
 
-            var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value 
-                         ?? User.FindFirst("sub")?.Value 
+            var userIdStr = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                         ?? User.FindFirst("sub")?.Value
                          ?? User.FindFirst("UserId")?.Value;
 
             if (int.TryParse(userIdStr, out var userId)) return userId;
@@ -90,7 +103,7 @@ namespace Inventory.Presentation.Controllers
             if (claim != null && int.TryParse(claim.Value, out var managerId))
                 return managerId;
 
-            return null; 
+            return null;
         }
 
         private int GetUserId()

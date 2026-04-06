@@ -5,6 +5,8 @@ using Inventory.Application.IRepositories;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
+using System.Globalization;
+using System.Text;
 
 namespace Inventory.Application.Services;
 
@@ -25,6 +27,8 @@ public class ScrapOrderService : IScrapOrderService
     }
 
         public async Task<PagedResultDto<ScrapOrderListItemDto>> GetAllAsync(
+            int? managerId,
+            int? userId,
             string? status,
             int page,
             int pageSize,
@@ -39,26 +43,41 @@ public class ScrapOrderService : IScrapOrderService
             var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
             var list = all.AsEnumerable();
 
+            int? effectiveManagerId = managerId;
+            if (!effectiveManagerId.HasValue && userId.HasValue)
+                effectiveManagerId = userId;
+
+            if (effectiveManagerId.HasValue)
+            {
+                var managerWarehouses = await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId.Value);
+                var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+
+                list = list.Where(x => managerWarehouseIds.Contains(x.WarehouseId));
+            }
+
             if (!string.IsNullOrWhiteSpace(status))
             {
                 var normalized = status.Trim().ToLowerInvariant();
                 list = list.Where(x => x.Status != null && x.Status.Equals(normalized, StringComparison.OrdinalIgnoreCase));
             }
 
-            if (!string.IsNullOrWhiteSpace(scrapNo))
-            {
-                list = list.Where(x => x.ScrapNo.Contains(scrapNo, StringComparison.OrdinalIgnoreCase));
-            }
+            var hasScrapNo = !string.IsNullOrWhiteSpace(scrapNo);
+            var hasLocationName = !string.IsNullOrWhiteSpace(locationName);
+            var hasCreatedBy = !string.IsNullOrWhiteSpace(createdBy);
 
-            if (!string.IsNullOrWhiteSpace(locationName))
+            if (hasScrapNo || hasLocationName || hasCreatedBy)
             {
-                list = list.Where(x => (x.Location?.Name ?? "").Contains(locationName, StringComparison.OrdinalIgnoreCase) ||
-                                       (x.Warehouse?.Name ?? "").Contains(locationName, StringComparison.OrdinalIgnoreCase));
-            }
+                var scrapNoTerm = NormalizeForSearch(scrapNo);
+                var locationTerm = NormalizeForSearch(locationName);
+                var createdByTerm = NormalizeForSearch(createdBy);
 
-            if (!string.IsNullOrWhiteSpace(createdBy))
-            {
-                list = list.Where(x => (x.CreatedByName ?? "").Contains(createdBy, StringComparison.OrdinalIgnoreCase));
+                list = list.Where(x =>
+                    (hasScrapNo && NormalizeForSearch(x.ScrapNo).Contains(scrapNoTerm, StringComparison.Ordinal))
+                    || (hasLocationName && (
+                        NormalizeForSearch(x.Location?.Name).Contains(locationTerm, StringComparison.Ordinal)
+                        || NormalizeForSearch(x.Warehouse?.Name).Contains(locationTerm, StringComparison.Ordinal)))
+                    || (hasCreatedBy && NormalizeForSearch(x.CreatedByName).Contains(createdByTerm, StringComparison.Ordinal))
+                );
             }
 
             var filtered = list.ToList();
@@ -90,14 +109,28 @@ public class ScrapOrderService : IScrapOrderService
         return MapDetail(order, stockDoc?.Id);
     }
 
-    public async Task<ScrapOrderStatusCountDto> GetStatusCountAsync(CancellationToken cancellationToken = default)
+    public async Task<ScrapOrderStatusCountDto> GetStatusCountAsync(int? managerId, int? userId, CancellationToken cancellationToken = default)
     {
+        var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
+        var list = all.AsEnumerable();
+
+        int? effectiveManagerId = managerId;
+        if (!effectiveManagerId.HasValue && userId.HasValue)
+            effectiveManagerId = userId;
+
+        if (effectiveManagerId.HasValue)
+        {
+            var managerWarehouses = await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId.Value);
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+            list = list.Where(x => managerWarehouseIds.Contains(x.WarehouseId));
+        }
+
         return new ScrapOrderStatusCountDto
         {
-            Draft = await _unitOfWork.ScrapOrder.CountByStatusAsync(Draft, cancellationToken),
-            Ready = await _unitOfWork.ScrapOrder.CountByStatusAsync(Ready, cancellationToken),
-            Done = await _unitOfWork.ScrapOrder.CountByStatusAsync(Done, cancellationToken),
-            Cancelled = await _unitOfWork.ScrapOrder.CountByStatusAsync(Cancelled, cancellationToken)
+            Draft = list.Count(x => x.Status != null && x.Status.Equals(Draft, StringComparison.OrdinalIgnoreCase)),
+            Ready = list.Count(x => x.Status != null && x.Status.Equals(Ready, StringComparison.OrdinalIgnoreCase)),
+            Done = list.Count(x => x.Status != null && x.Status.Equals(Done, StringComparison.OrdinalIgnoreCase)),
+            Cancelled = list.Count(x => x.Status != null && x.Status.Equals(Cancelled, StringComparison.OrdinalIgnoreCase))
         };
     }
 
@@ -174,7 +207,7 @@ public class ScrapOrderService : IScrapOrderService
                 // Tạo StockDocument liên kết
                 var stockDoc = new StockDocument
                 {
-                    DocumentNo = $"SD/{order.Id:D5}",
+                    DocumentNo = scrapNo,
                     DocumentType = "scrap_order",
                     ReferenceType = "scrap_order",
                     ReferenceId = order.Id,
@@ -257,12 +290,16 @@ public class ScrapOrderService : IScrapOrderService
             var inventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
                 item.ProductId.Value, order.LocationId, item.LotId);
 
-            if (inventory == null)
-                throw new BadRequestException($"Lot {item.LotId} does not exist for product {item.ProductId}.");
-
             var qty = item.Quantity ?? 0;
-            if ((inventory.Quantity ?? 0) < qty)
-                throw new BadRequestException($"Insufficient quantity for product {item.ProductId} in lot {item.LotId}.");
+            var actualQty = inventory?.Quantity ?? 0;
+            var reservedQty = inventory?.ReservedQuantity ?? 0;
+            var availableQty = actualQty - reservedQty;
+
+            if (inventory == null)
+                throw new BadRequestException($"Không đủ hàng cho sản phẩm {item.ProductId} ở lot {item.LotId}. Tồn khả dụng: {availableQty}, tồn thực tế: {actualQty}, đã giữ: {reservedQty}, yêu cầu: {qty}.");
+
+            if (availableQty < qty)
+                throw new BadRequestException($"Không đủ hàng cho sản phẩm {item.ProductId} ở lot {item.LotId}. Tồn khả dụng: {availableQty}, tồn thực tế: {actualQty}, đã giữ: {reservedQty}, yêu cầu: {qty}.");
         }
 
         order.Status = Ready;
@@ -308,8 +345,9 @@ public class ScrapOrderService : IScrapOrderService
                 throw new BadRequestException($"Lot {item.LotId} does not exist for product {item.ProductId}.");
 
             var qty = item.Quantity ?? 0;
-            if ((inventory.Quantity ?? 0) < qty)
-                throw new BadRequestException($"Insufficient quantity for product {item.ProductId} in lot {item.LotId}.");
+            var availableQty = (inventory.Quantity ?? 0) - (inventory.ReservedQuantity ?? 0);
+            if (availableQty < qty)
+                throw new BadRequestException($"Insufficient available quantity for product {item.ProductId} in lot {item.LotId}. Available: {availableQty}, required: {qty}.");
 
             inventory.Quantity = (inventory.Quantity ?? 0) - qty;
             await _unitOfWork.CurrentInventory.UpdateAsync(inventory);
@@ -562,27 +600,14 @@ public class ScrapOrderService : IScrapOrderService
 
     private async Task<string> GenerateScrapNoAsync(CancellationToken cancellationToken)
     {
-        const string prefix = "SP";
-        const int padWidth = 3;
+        const string prefix = "SCR";
+        var year = DateTime.UtcNow.Year;
 
         var all = await _unitOfWork.ScrapOrder.GetAllAsync(cancellationToken);
 
-        var maxNumber = all
-            .Select(o => o.ScrapNo)
-            .Where(no => !string.IsNullOrWhiteSpace(no)
-                && no!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .Select(no =>
-            {
-                var raw = no![prefix.Length..];
-                return int.TryParse(raw, out var value) ? value : 0;
-            })
-            .DefaultIfEmpty(0)
-            .Max();
+        var count = all.Count(x => x.CreatedAt.HasValue && x.CreatedAt.Value.Year == year);
 
-        var next = maxNumber + 1;
-        return next < 1000
-            ? $"{prefix}{next.ToString($"D{padWidth}")}"
-            : $"{prefix}{next}";
+        return $"{prefix}-{year}-{count + 1:D3}";
     }
 
     private async Task<ScrapOrder> GetOrderWithItemsOrThrow(int id, CancellationToken cancellationToken)
@@ -685,5 +710,25 @@ public class ScrapOrderService : IScrapOrderService
 
         var scrapLocation = scrapWarehouse.Locations.FirstOrDefault(l => l.Type?.ToLower() == "scrap");
         return scrapLocation?.Id;
+    }
+
+    private static string NormalizeForSearch(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+
+        var normalized = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var stringBuilder = new StringBuilder();
+
+        foreach (var c in normalized)
+        {
+            var unicodeCategory = CharUnicodeInfo.GetUnicodeCategory(c);
+            if (unicodeCategory != UnicodeCategory.NonSpacingMark)
+            {
+                stringBuilder.Append(c == 'đ' ? 'd' : c);
+            }
+        }
+
+        return stringBuilder.ToString().Normalize(NormalizationForm.FormC);
     }
 }

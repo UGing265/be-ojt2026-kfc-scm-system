@@ -24,6 +24,8 @@ namespace Authentication.Infrastructure.Repositories
         public IEmailRepository EmailRepository => new EmailRepository(_context);
         public IEmailVerificationRepository EmailVerificationRepository => new EmailVerificationRepository(_context);
 
+        public IOtpRepository OtpRepository => new OtpRepository(_context);
+
         public async Task<int> SaveChangesAsync()
         {
             return await _context.SaveChangesAsync();

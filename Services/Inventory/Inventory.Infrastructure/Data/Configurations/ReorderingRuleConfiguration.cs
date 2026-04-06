@@ -17,24 +17,22 @@ public class ReorderingRuleConfiguration : IEntityTypeConfiguration<ReorderingRu
         entity.Property(e => e.IsActive)
             .HasDefaultValue(true)
             .HasColumnName("is_active");
-        entity.Property(e => e.LocationId).HasColumnName("location_id");
-        entity.Property(e => e.MaxQty)
-            .HasColumnType("decimal(18, 3)")
-            .HasColumnName("max_qty");
+        entity.Property(e => e.ProductWarehouseId).HasColumnName("product_warehouse_id");
+        
         entity.Property(e => e.MinQty)
-            .HasColumnType("decimal(18, 3)")
+            .HasColumnType("decimal(18, 2)")
             .HasColumnName("min_qty");
-        entity.Property(e => e.ProductId).HasColumnName("product_id");
+
+        entity.Property(e => e.MaxQty)
+            .HasColumnType("decimal(18, 2)")
+            .HasColumnName("max_qty");
+
         entity.Property(e => e.TriggerType)
             .HasMaxLength(255)
             .HasColumnName("trigger_type");
 
-        entity.HasOne(d => d.Location).WithMany(p => p.ReorderingRules)
-            .HasForeignKey(d => d.LocationId)
-            .HasConstraintName("FK__reorderin__locat__123EB7A3");
-
-        entity.HasOne(d => d.Product).WithMany(p => p.ReorderingRules)
-            .HasForeignKey(d => d.ProductId)
-            .HasConstraintName("FK__reorderin__produ__114A936A");
+        entity.HasOne(d => d.ProductWarehouse).WithMany(p => p.ReorderingRules)
+            .HasForeignKey(d => d.ProductWarehouseId)
+            .HasConstraintName("FK__reorderin__produ__DDDDDDDD");
     }
 }

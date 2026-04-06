@@ -1,8 +1,9 @@
+using System.Security.Claims;
+using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IServices;
 using Inventory.Domain.Entities;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
-using Inventory.Application.DTOs.PurchaseOrder;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Inventory.Presentation.Controllers
 {
@@ -12,10 +13,18 @@ namespace Inventory.Presentation.Controllers
     public class PurchaseOrderItemController : ControllerBase
     {
         private readonly IPurchaseOrderItemService _service;
+        private readonly IPurchaseOrderOrchestrate _orchestrate;
 
-        public PurchaseOrderItemController(IPurchaseOrderItemService service)
+        public PurchaseOrderItemController(IPurchaseOrderItemService service, IPurchaseOrderOrchestrate orchestrate)
         {
             _service = service ?? throw new ArgumentNullException(nameof(service));
+            _orchestrate = orchestrate ?? throw new ArgumentNullException(nameof(orchestrate));
+        }
+
+        private int? GetUserIdFromClaims()
+        {
+            var claim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+            return int.TryParse(claim?.Value, out var userId) ? userId : null;
         }
 
 
@@ -122,6 +131,25 @@ namespace Inventory.Presentation.Controllers
         {
             var lots = await _service.GetProductLotsByItemIdAsync(id);
             return Ok(lots);
+        }
+
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            try
+            {
+                var userId = GetUserIdFromClaims() ?? 0;
+                await _orchestrate.DeleteDraftPurchaseOrderItemAsync(id, userId);
+                return NoContent();
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is KeyNotFoundException || ex is InvalidOperationException)
+            {
+                return BadRequest(ex.Message);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Lỗi hệ thống: {ex.Message}");
+            }
         }
     }
 }

@@ -1,12 +1,12 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IServices;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Inventory.Application.Services
 {
@@ -111,6 +111,7 @@ namespace Inventory.Application.Services
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
                     SupplierId = supplier.Id,
+                    CreatedById = userId,
                     Status = PurchaseOrderStatus.Draft.ToString(),
                     CreatedAt = DateTime.UtcNow,
                     ConfirmedAt = null,
@@ -149,12 +150,15 @@ namespace Inventory.Application.Services
                     ExpirationDate = g.Max(x => x.ExpirationDate)
                 }).ToList();
 
+            var transactions = await _stockTransactionService.GetByDocumentId(doc.Id);
+
             foreach (var item in groupedItems)
             {
                 if (item.ExpirationDate == default || item.ExpirationDate <= DateTime.UtcNow.Date)
                     throw new ArgumentException("Ngày hết hạn phải từ ngày mai trở đi");
 
                 var lot = await _lotService.GetByIdAsync(item.LotId);
+                // ... (lot creation logic remains same)
                 if (lot == null)
                 {
                     if (string.IsNullOrWhiteSpace(item.LotName))
@@ -201,23 +205,38 @@ namespace Inventory.Application.Services
                 var inventory = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(item.ProductId, item.LotId, (int)input.ToLocationId);
                 var reservedQty = inventory?.ReservedQuantity ?? 0;
 
-                await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
+                var existingTransaction = transactions.FirstOrDefault(t =>
+                    t.ProductId == item.ProductId &&
+                    t.LotId == item.LotId &&
+                    t.Status == StockTransactionStatus.Draft.ToString());
+
+                if (existingTransaction != null)
                 {
-                    DocumentId = doc.Id,
-                    ProductId = item.ProductId,
-                    LotId = item.LotId,
-                    PlannedQty = item.Quantity,
-                    ActualQty = null,
-                    UomId = product.PurchaseUomId,
-                    FromLocationId = input.SupplierId,
-                    ToLocationId = input.ToLocationId,
-                    ReservedQty = reservedQty,
-                    TransactionType = StockTransactionType.Receipt.ToString(),
-                    Status = StockTransactionStatus.Draft.ToString(),
-                    PlannedDate = input.PlannedDate,
-                    CreatedAt = null,
-                    CompletedAt = null
-                });
+                    existingTransaction.PlannedQty = item.Quantity;
+                    existingTransaction.ReservedQty = reservedQty;
+                    existingTransaction.PlannedDate = input.PlannedDate;
+                    await _stockTransactionService.UpdateStockTransaction(existingTransaction);
+                }
+                else
+                {
+                    await _stockTransactionService.CreateStockTransactionPurchase(new StockTransaction
+                    {
+                        DocumentId = doc.Id,
+                        ProductId = item.ProductId,
+                        LotId = item.LotId,
+                        PlannedQty = item.Quantity,
+                        ActualQty = null,
+                        UomId = product.PurchaseUomId,
+                        FromLocationId = input.SupplierId,
+                        ToLocationId = input.ToLocationId,
+                        ReservedQty = reservedQty,
+                        TransactionType = StockTransactionType.Receipt.ToString(),
+                        Status = StockTransactionStatus.Draft.ToString(),
+                        PlannedDate = input.PlannedDate,
+                        CreatedAt = null,
+                        CompletedAt = null
+                    });
+                }
             }
             return input;
 
@@ -296,6 +315,7 @@ namespace Inventory.Application.Services
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
                     SupplierId = supplier.Id,
+                    CreatedById = userId,
                     Status = PurchaseOrderStatus.Confirmed.ToString(),
                     ToLocationId = input.ToLocationId,
                     CreatedAt = DateTime.UtcNow,
@@ -643,7 +663,14 @@ namespace Inventory.Application.Services
 
                 po.Status = PurchaseOrderStatus.Confirmed.ToString();
                 po.ConfirmedAt = DateTime.UtcNow;
+                po.PlannedDate = input.PlannedDate;
                 await _purchaseOrderService.UpdatePurchaseOrder(po);
+
+                // Update Origin if provided
+                if (!string.IsNullOrEmpty(input.Origin))
+                {
+                    existingDoc.Origin = input.Origin;
+                }
 
                 existingDoc.Status = StockDocumentStatus.Confirmed.ToString();
                 existingDoc.CreatedAt = DateTime.UtcNow;
@@ -656,6 +683,7 @@ namespace Inventory.Application.Services
                 po = await _purchaseOrderService.CreatePurchaseOrder(new PurchaseOrder
                 {
                     SupplierId = input.SupplierId,
+                    CreatedById = userId,
                     Status = PurchaseOrderStatus.Confirmed.ToString(),
                     ToLocationId = input.ToLocationId,
                     CreatedAt = DateTime.UtcNow,
@@ -672,6 +700,7 @@ namespace Inventory.Application.Services
                     DocumentType = StockDocumentType.PurchaseOrder.ToString(),
                     ReferenceType = StockDocumentReferenceType.PurchaseOrder.ToString(),
                     ReferenceId = po.Id,
+                    Origin = input.Origin,
                     FromLocationId = input.SupplierId,
                     ToLocationId = input.ToLocationId,
                     Status = StockDocumentStatus.Confirmed.ToString(),
@@ -732,12 +761,14 @@ namespace Inventory.Application.Services
                 var existingTran = transactions.FirstOrDefault(t =>
                     t.ProductId == item.ProductId &&
                     t.LotId == item.LotId &&
-                    t.Status == StockTransactionStatus.Confirmed.ToString());
+                    t.Status == StockTransactionStatus.Draft.ToString());
 
                 if (existingTran != null)
                 {
                     existingTran.PlannedQty = item.Quantity;
                     existingTran.ReservedQty = existingTran.ReservedQty ?? 0;
+                    existingTran.Status = StockTransactionStatus.Confirmed.ToString();
+                    existingTran.PlannedDate = input.PlannedDate;
                     await _stockTransactionService.UpdateStockTransaction(existingTran);
                 }
                 else
@@ -789,6 +820,58 @@ namespace Inventory.Application.Services
                 }
             }
             return locationIds;
+        }
+
+        public async Task DeleteDraftPurchaseOrderItemAsync(int itemId, int userId)
+        {
+            if (itemId <= 0) throw new ArgumentException("ItemId must be greater than zero.");
+
+            var item = await _purchaseOrderItemService.GetByIdAsync(itemId);
+            if (item == null) throw new KeyNotFoundException($"PurchaseOrderItem {itemId} not found");
+
+            var po = await _purchaseOrderService.GetByIdAsync(item.PurchaseOrderId ?? 0);
+            if (po == null) throw new KeyNotFoundException($"PurchaseOrder {item.PurchaseOrderId} not found");
+
+            if (po.Status != PurchaseOrderStatus.Draft.ToString())
+                throw new InvalidOperationException("Chỉ có thể xóa dòng sản phẩm khi đơn hàng ở trạng thái Nháp (Draft)");
+
+            // Find the StockDocument related to this PO
+            var documents = await _stockDocumentService.GetAllAsync();
+            var doc = documents.FirstOrDefault(d =>
+                d.ReferenceId == po.Id &&
+                d.ReferenceType == "PurchaseOrder" &&
+                d.Status == StockDocumentStatus.Draft.ToString());
+
+            if (doc != null)
+            {
+                // Find all draft transactions for this document and product/lot
+                var transactions = await _stockTransactionService.GetByDocumentId(doc.Id);
+                var relatedTransactions = transactions.Where(t =>
+                    t.ProductId == item.ProductId &&
+                    t.LotId == item.LotId &&
+                    t.Status == StockTransactionStatus.Draft.ToString());
+
+                foreach (var tx in relatedTransactions)
+                {
+                    await _stockTransactionService.DeleteAsync(tx.Id);
+                }
+            }
+
+            // Keep LotId for cleanup check
+            int? lotId = item.LotId;
+
+            // Delete the PurchaseOrderItem
+            await _purchaseOrderItemService.DeleteAsync(item);
+
+            // Cleanup Lot if unused
+            if (lotId.HasValue)
+            {
+                var isUsed = await _lotService.IsLotReferencedAsync(lotId.Value);
+                if (!isUsed)
+                {
+                    await _lotService.DeleteAsync(lotId.Value);
+                }
+            }
         }
     }
 }

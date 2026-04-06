@@ -67,6 +67,17 @@ namespace Inventory.Application.Services
         {
             return await _unitOfWork.InventoryAdjustment.GetAllAsync();
         }
+        public async Task UpdateAdjustment(InventoryAdjustment adjustment)
+{
+    if (adjustment == null)
+        throw new ArgumentNullException(nameof(adjustment));
+
+    if (adjustment.Id <= 0)
+        throw new ArgumentException("Invalid adjustment id");
+
+    await _unitOfWork.InventoryAdjustment.UpdateAdjustment(adjustment);
+    await _unitOfWork.SaveChangesAsync();
+}
 
     }
 }

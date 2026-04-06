@@ -88,6 +88,7 @@ namespace Inventory.Infrastructure.Repositories
         public async Task<IEnumerable<CurrentInventory>> GetByLocationAsync(int locationId)
         {
             return await _context.CurrentInventories
+                                 .Include(ci => ci.Product)
                                  .Where(ci => ci.LocationId == locationId)
                                  .ToListAsync();
         }
@@ -112,15 +113,17 @@ namespace Inventory.Infrastructure.Repositories
         public async Task<IEnumerable<CurrentInventory>> GetByIdsAsync(List<int> ids)
         {
             return await _context.CurrentInventories
+                .Include(ci => ci.Product)
                 .Where(ci => ids.Contains(ci.Id))
                 .ToListAsync();
         }
         public async Task<List<CurrentInventory>> GetCurrentInventoriesByLocationIdsAsync(List<int> locationIds)
         {
             if (locationIds == null || !locationIds.Any())
-                throw new ArgumentException("Danh sách locationId không được rỗng");
+                return new List<CurrentInventory>();
 
             var inventories = await _context.CurrentInventories
+                .Include(ci => ci.Product)
                 .Where(inv => inv.LocationId.HasValue && locationIds.Contains(inv.LocationId.Value))
                 .ToListAsync();
 
@@ -144,6 +147,15 @@ namespace Inventory.Infrastructure.Repositories
                 .Include(ci => ci.Location)
                 .Where(ci => ci.LotId.HasValue && lotIds.Contains(ci.LotId.Value))
                 .ToListAsync();
+        }
+
+        public async Task<List<string>> GetDistinctProductTypesAsync()
+        {
+            return await _context.Products
+                 .Where(p => p.IsActive == true && !string.IsNullOrWhiteSpace(p.ProductType))
+                 .Select(p => p.ProductType!)
+                 .Distinct()
+                 .ToListAsync();
         }
     }
 }

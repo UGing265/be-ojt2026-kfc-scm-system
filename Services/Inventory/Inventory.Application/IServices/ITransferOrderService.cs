@@ -5,7 +5,7 @@ namespace Inventory.Application.IServices;
 public interface ITransferOrderService
 {
     // === Query ===
-    Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(string? status, string? transferNo, string? locationName, string? createdBy, int page, int pageSize);
+    Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(string? status, string? transferNo, string? locationName, string? createdBy, int? createdById, int page, int pageSize);
     Task<TransferOrderDetailDto> GetByIdAsync(int id);
     Task<TransferOrderStatusCountDto> GetStatusCountAsync();
 
@@ -23,4 +23,8 @@ public interface ITransferOrderService
     Task<TransferOrderDetailDto> CheckAvailabilityAsync(int id);
     Task<TransferOrderDetailDto> MarkDoneAsync(int id);
     Task<TransferOrderDetailDto> CancelAsync(int id);
+
+
+    Task<TransferOrderDetailDto> CreateTransferOrderAsync(
+     int? managerId, int userId, string? userName, CreateTransferOrderDto dto);
 }

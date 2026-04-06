@@ -26,6 +26,7 @@ public interface IPurchaseOrderItemRepository
 
     Task<PurchaseOrderItem> CreatePurchaseOrderItem(PurchaseOrderItem dto);
     Task<PurchaseOrderItem?> GetByPurchaseOrderIdAndProductIdAndLotId(int purchaseOrderId, int productId, int lotId);
-   Task UpdatePurchaseOrderItem(PurchaseOrderItem item);
-   Task<List<ProductLot>> GetProductLotsByItemIdAsync(int itemId);
+    Task UpdatePurchaseOrderItem(PurchaseOrderItem item);
+    Task<List<ProductLot>> GetProductLotsByItemIdAsync(int itemId);
+    Task DeleteAsync(PurchaseOrderItem item);
 }

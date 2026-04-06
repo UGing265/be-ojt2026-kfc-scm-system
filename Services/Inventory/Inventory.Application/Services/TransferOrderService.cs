@@ -27,11 +27,12 @@ namespace Inventory.Application.Services
         // ===== QUERY =====
 
         public async Task<PagedResultDto<TransferOrderListItemDto>> GetAllAsync(
-            string? status, 
-            string? transferNo, 
-            string? locationName, 
-            string? createdBy, 
-            int page, 
+            string? status,
+            string? transferNo,
+            string? locationName,
+            string? createdBy,
+            int? createdById,
+            int page,
             int pageSize)
         {
             if (page <= 0) throw new BadRequestException("page must be greater than 0.");
@@ -55,7 +56,7 @@ namespace Inventory.Application.Services
             if (!string.IsNullOrWhiteSpace(locationName))
             {
                 var term = locationName.Trim();
-                list = list.Where(x => 
+                list = list.Where(x =>
                     (x.FromLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (x.ToLocation?.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
                 );
@@ -67,15 +68,26 @@ namespace Inventory.Application.Services
                 list = list.Where(x => x.CreatedByName != null && x.CreatedByName.Contains(term, StringComparison.OrdinalIgnoreCase));
             }
 
+            if (createdById.HasValue)
+            {
+                list = list.Where(x => x.CreatedById == createdById.Value);
+            }
+
             var filtered = list.ToList();
             var totalItems = filtered.Count;
             var totalPages = totalItems == 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
 
-            var items = filtered
+            var pagedOrders = filtered
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
-                .Select(MapListItem)
                 .ToList();
+
+            var items = new List<TransferOrderListItemDto>();
+            foreach (var o in pagedOrders)
+            {
+                var plannedDate = await GetPlannedDateFromOrderAsync(o.Id);
+                items.Add(MapListItem(o, plannedDate));
+            }
 
             return new PagedResultDto<TransferOrderListItemDto>
             {
@@ -93,7 +105,8 @@ namespace Inventory.Application.Services
         {
             var order = await GetOrderWithItemsOrThrow(id);
             var stockDoc = await FindLinkedStockDocument(id);
-            return MapDetail(order, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(order, stockDoc?.Id, plannedDate);
         }
 
         public async Task<TransferOrderStatusCountDto> GetStatusCountAsync()
@@ -127,7 +140,7 @@ namespace Inventory.Application.Services
             // 2. Lấy danh sách kho cùng manager
             var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            
+
             if (!managerWarehouseIds.Any())
                 throw new BadRequestException("No warehouses found for this manager/user.");
 
@@ -186,7 +199,7 @@ namespace Inventory.Application.Services
             // Tạo StockDocument liên kết
             var stockDoc = new StockDocument
             {
-                DocumentNo = $"SD/{order.Id:D5}",
+                DocumentNo = transferNo,
                 DocumentType = StockDocumentType.TransferOrder.ToString(),
                 ReferenceType = StockDocumentReferenceType.TransferOrder.ToString(),
                 ReferenceId = order.Id,
@@ -225,7 +238,7 @@ namespace Inventory.Application.Services
             }
             await _unitOfWork.SaveChangesAsync();
 
-            return MapDetail(createdOrder, stockDoc.Id);
+            return MapDetail(createdOrder, stockDoc.Id, dto.PlannedDate.Date);
         }
 
         // ===== UPDATE HEADER =====
@@ -241,7 +254,7 @@ namespace Inventory.Application.Services
             // 2. Lấy danh sách kho cùng manager
             var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
             var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
-            
+
             if (!managerWarehouseIds.Any())
                 throw new BadRequestException("No warehouses found for this manager/user.");
 
@@ -297,6 +310,16 @@ namespace Inventory.Application.Services
                             await _unitOfWork.StockTransaction.UpdateAsync(t);
                         }
                     }
+
+                    if (dto.PlannedDate.HasValue)
+                    {
+                        foreach (var t in docDetail.StockTransactions)
+                        {
+                            t.PlannedDate = dto.PlannedDate.Value.Date;
+                            await _unitOfWork.StockTransaction.UpdateAsync(t);
+                        }
+                    }
+
                     await _unitOfWork.StockDocument.UpdateAsync(docDetail);
                 }
             }
@@ -304,7 +327,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         // ===== DELETE =====
@@ -386,7 +410,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(orderId);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         public async Task<TransferOrderDetailDto> UpdateItemAsync(int orderId, int itemId, TransferOrderItemUpsertDto dto)
@@ -434,7 +459,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(orderId);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         public async Task<TransferOrderDetailDto> DeleteItemAsync(int orderId, int itemId)
@@ -464,7 +490,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var updated = await GetOrderWithItemsOrThrow(orderId);
-            return MapDetail(updated, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(orderId);
+            return MapDetail(updated, stockDoc?.Id, plannedDate);
         }
 
         // ===== STATUS WORKFLOW =====
@@ -537,7 +564,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(result, stockDoc.Id, plannedDate);
         }
 
         private async Task<ProductLot?> SelectLotForTransaction(int productId, int fromLocationId)
@@ -612,7 +640,7 @@ namespace Inventory.Application.Services
                 }
             }
 
-            // Trừ kho From, cộng kho To (dùng GetOrderedInventoriesForCompletion)
+            // Trừ kho From, cộng kho To theo từng lot (giữ nguyên ProductId + LotId)
             foreach (var item in order.TransferOrderItems)
             {
                 var qty = item.RequestedQty ?? 0;
@@ -627,34 +655,37 @@ namespace Inventory.Application.Services
                     var take = Math.Min(availableQty, remaining);
                     if (take <= 0) continue;
 
+                    // 1) Trừ kho nguồn
                     fromInventory.Quantity = availableQty - take;
                     await _unitOfWork.CurrentInventory.UpdateAsync(fromInventory);
+
+                    // 2) Cộng kho đích với cùng ProductId + LotId
+                    var toInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
+                        item.ProductId, order.ToLocationId, fromInventory.LotId);
+
+                    if (toInventory == null)
+                    {
+                        toInventory = new CurrentInventory
+                        {
+                            ProductId = item.ProductId,
+                            LocationId = order.ToLocationId,
+                            LotId = fromInventory.LotId,
+                            Quantity = take,
+                            ReservedQuantity = 0
+                        };
+                        await _unitOfWork.CurrentInventory.AddAsync(toInventory);
+                    }
+                    else
+                    {
+                        toInventory.Quantity = (toInventory.Quantity ?? 0) + take;
+                        await _unitOfWork.CurrentInventory.UpdateAsync(toInventory);
+                    }
+
                     remaining -= take;
                 }
 
                 if (remaining > 0)
                     throw new BadRequestException($"Insufficient stock for product {item.ProductId} while completing.");
-
-                // Cộng kho đích (tổng theo sản phẩm, không theo lot)
-                var toInventory = await _unitOfWork.CurrentInventory.GetByProductLocationLotAsync(
-                    item.ProductId, order.ToLocationId, null);
-                if (toInventory == null)
-                {
-                    toInventory = new CurrentInventory
-                    {
-                        ProductId = item.ProductId,
-                        LocationId = order.ToLocationId,
-                        LotId = null,
-                        Quantity = qty,
-                        ReservedQuantity = 0
-                    };
-                    await _unitOfWork.CurrentInventory.AddAsync(toInventory);
-                }
-                else
-                {
-                    toInventory.Quantity = (toInventory.Quantity ?? 0) + qty;
-                    await _unitOfWork.CurrentInventory.UpdateAsync(toInventory);
-                }
 
                 // Cập nhật TransferredQty
                 item.TransferredQty = qty;
@@ -681,7 +712,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(result, stockDoc.Id, plannedDate);
         }
 
         private async Task<List<CurrentInventory>> GetOrderedInventoriesForLotSplit(int productId, int fromLocationId)
@@ -779,7 +811,8 @@ namespace Inventory.Application.Services
             await _unitOfWork.SaveChangesAsync();
 
             var result = await GetOrderWithItemsOrThrow(id);
-            return MapDetail(result, stockDoc?.Id);
+            var plannedDate = await GetPlannedDateFromOrderAsync(id);
+            return MapDetail(result, stockDoc?.Id, plannedDate);
         }
 
         // ===== PRIVATE HELPERS =====
@@ -787,26 +820,13 @@ namespace Inventory.Application.Services
         private async Task<string> GenerateTransferNoAsync()
         {
             const string prefix = "TO";
-            const int padWidth = 3;
+            var year = DateTime.UtcNow.Year;
 
             var all = await _unitOfWork.TransferOrder.GetAllAsync();
 
-            var maxNumber = all
-                .Select(o => o.TransferNo)
-                .Where(no => !string.IsNullOrWhiteSpace(no)
-                    && no!.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                .Select(no =>
-                {
-                    var raw = no![prefix.Length..];
-                    return int.TryParse(raw, out var value) ? value : 0;
-                })
-                .DefaultIfEmpty(0)
-                .Max();
+            var count = all.Count(x => x.CreatedAt.HasValue && x.CreatedAt.Value.Year == year);
 
-            var next = maxNumber + 1;
-            return next < 1000
-                ? $"{prefix}{next.ToString($"D{padWidth}")}" 
-                : $"{prefix}{next}";
+            return $"{prefix}-{year}-{count + 1:D3}";
         }
 
         private async Task<TransferOrder> GetOrderOrThrow(int id)
@@ -839,14 +859,19 @@ namespace Inventory.Application.Services
 
         private async Task<StockDocument?> FindLinkedStockDocument(int orderId)
         {
-            var allDocs = await _unitOfWork.StockDocument.GetAllWithLocationsAsync();
-            return allDocs.FirstOrDefault(d =>
-                d.ReferenceType == StockDocumentReferenceType.TransferOrder.ToString() && d.ReferenceId == orderId);
+            return await _unitOfWork.StockDocument.GetByReferenceWithDetailsAsync(
+                StockDocumentReferenceType.TransferOrder.ToString(), orderId);
+        }
+
+        private async Task<DateTime?> GetPlannedDateFromOrderAsync(int orderId)
+        {
+            var doc = await FindLinkedStockDocument(orderId);
+            return doc?.StockTransactions?.FirstOrDefault()?.PlannedDate;
         }
 
         // ===== MAPPING =====
 
-        private TransferOrderListItemDto MapListItem(TransferOrder o)
+        private TransferOrderListItemDto MapListItem(TransferOrder o, DateTime? plannedDate)
         {
             return new TransferOrderListItemDto
             {
@@ -861,11 +886,12 @@ namespace Inventory.Application.Services
                 Note = o.Note,
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
-                CompletedAt = o.CompletedAt
+                CompletedAt = o.CompletedAt,
+                PlannedDate = plannedDate
             };
         }
 
-        private TransferOrderDetailDto MapDetail(TransferOrder o, int? stockDocumentId)
+        private TransferOrderDetailDto MapDetail(TransferOrder o, int? stockDocumentId, DateTime? plannedDate)
         {
             return new TransferOrderDetailDto
             {
@@ -881,6 +907,7 @@ namespace Inventory.Application.Services
                 CreatedAt = o.CreatedAt,
                 ConfirmedAt = o.ConfirmedAt,
                 CompletedAt = o.CompletedAt,
+                PlannedDate = plannedDate,
                 StockDocumentId = stockDocumentId,
                 Items = o.TransferOrderItems
                     .OrderBy(x => x.Id)
@@ -895,5 +922,140 @@ namespace Inventory.Application.Services
                     .ToList()
             };
         }
+
+        // khac warehouse
+
+
+        private async Task<Location> ValidateLocationBelongsToManagerWarehouses(
+     int locationId, HashSet<int> managerWarehouseIds, string fieldName)
+        {
+            var loc = await _unitOfWork.Location.GetByIdAsync(locationId);
+            if (loc == null)
+                throw new NotFoundException($"{fieldName} location not found.");
+
+            if (!loc.WarehouseId.HasValue || !managerWarehouseIds.Contains(loc.WarehouseId.Value))
+                throw new BadRequestException($"{fieldName} location must belong to manager warehouses.");
+
+            return loc;
+        }
+
+        private async Task ValidateProductLocationCompatibilityAsync(int productId, int locationId, string fieldName)
+        {
+            var product = await _unitOfWork.Product.GetByIdAsync(productId);
+            if (product == null || product.IsActive != true)
+                throw new BadRequestException("Product is inactive.");
+
+            var location = await _unitOfWork.Location.GetByIdAsync(locationId);
+            if (location == null || location.IsActive != true)
+                throw new BadRequestException("Location is inactive.");
+
+            if (location.Type != product.ProductType)
+                throw new BadRequestException($"Product {productId} cannot be stored in {fieldName} location {locationId} because types do not match.");
+        }
+        public async Task<TransferOrderDetailDto> CreateTransferOrderAsync(
+    int? managerId, int userId, string? userName, CreateTransferOrderDto dto)
+        {
+            if (dto.FromLocationId <= 0) throw new BadRequestException("FromLocationId is required.");
+            if (dto.ToLocationId <= 0) throw new BadRequestException("ToLocationId is required.");
+            if (dto.FromLocationId == dto.ToLocationId)
+                throw new BadRequestException("FromLocation and ToLocation must be different.");
+
+            var now = DateTime.UtcNow;
+            if (dto.PlannedDate == default || dto.PlannedDate.Date < now.Date)
+                throw new BadRequestException("PlannedDate must be provided and cannot be in the past.");
+
+            int effectiveManagerId = managerId ?? userId;
+            var managerWarehouses = (await _unitOfWork.Warehouse.GetByManagerIdAsync(effectiveManagerId)).ToList();
+            var managerWarehouseIds = managerWarehouses.Select(w => w.Id).ToHashSet();
+
+            if (!managerWarehouseIds.Any())
+                throw new BadRequestException("No warehouses found for this manager/user.");
+
+            var fromLoc = await ValidateLocationBelongsToManagerWarehouses(dto.FromLocationId, managerWarehouseIds, "From");
+            var toLoc = await ValidateLocationBelongsToManagerWarehouses(dto.ToLocationId, managerWarehouseIds, "To");
+
+            var productIds = new HashSet<int>();
+            foreach (var itemDto in dto.Items)
+            {
+                if (!productIds.Add(itemDto.ProductId))
+                    throw new BadRequestException($"Product {itemDto.ProductId} already exists.");
+                await ValidateProduct(itemDto.ProductId);
+                if (itemDto.RequestedQty <= 0) throw new BadRequestException("RequestedQty must be greater than 0.");
+
+                await ValidateProductLocationCompatibilityAsync(itemDto.ProductId, dto.FromLocationId, "From");
+                await ValidateProductLocationCompatibilityAsync(itemDto.ProductId, dto.ToLocationId, "To");
+            }
+
+            var transferNo = await GenerateTransferNoAsync();
+            var order = new TransferOrder
+            {
+                TransferNo = transferNo,
+                FromLocationId = dto.FromLocationId,
+                ToLocationId = dto.ToLocationId,
+                Status = Draft,
+                CreatedAt = now,
+                CreatedById = userId,
+                CreatedByName = userName,
+                Note = dto.Note
+            };
+            await _unitOfWork.TransferOrder.AddAsync(order);
+            await _unitOfWork.SaveChangesAsync();
+
+            foreach (var itemDto in dto.Items)
+            {
+                var item = new TransferOrderItem
+                {
+                    TransferOrderId = order.Id,
+                    ProductId = itemDto.ProductId,
+                    RequestedQty = itemDto.RequestedQty,
+                    TransferredQty = 0
+                };
+                await _unitOfWork.TransferOrderItem.AddAsync(item);
+            }
+
+            var stockDoc = new StockDocument
+            {
+                DocumentNo = transferNo,
+                DocumentType = StockDocumentType.TransferOrder.ToString(),
+                ReferenceType = StockDocumentReferenceType.TransferOrder.ToString(),
+                ReferenceId = order.Id,
+                Origin = $"Transfer Order {transferNo}",
+                FromLocationId = dto.FromLocationId,
+                ToLocationId = dto.ToLocationId,
+                Status = StockPending,
+                CreatedAt = now
+            };
+            await _unitOfWork.StockDocument.AddAsync(stockDoc);
+            await _unitOfWork.SaveChangesAsync();
+
+            var createdOrder = await GetOrderWithItemsOrThrow(order.Id);
+            foreach (var item in createdOrder.TransferOrderItems)
+            {
+                var product = await _unitOfWork.Product.GetByIdAsync(item.ProductId);
+                var selectedLot = await SelectLotForTransaction(item.ProductId, dto.FromLocationId);
+                var transaction = new StockTransaction
+                {
+                    DocumentId = stockDoc.Id,
+                    ProductId = item.ProductId,
+                    UomId = product?.BaseUomId,
+                    PlannedQty = item.RequestedQty,
+                    ActualQty = 0,
+                    ReservedQty = 0,
+                    FromLocationId = dto.FromLocationId,
+                    ToLocationId = dto.ToLocationId,
+                    LotId = selectedLot?.Id,
+                    TransactionType = StockTransactionType.TransferOrder.ToString(),
+                    Status = StockPending,
+                    CreatedAt = now,
+                    PlannedDate = dto.PlannedDate.Date
+                };
+                await _unitOfWork.StockTransaction.AddAsync(transaction);
+            }
+            await _unitOfWork.SaveChangesAsync();
+
+            return MapDetail(createdOrder, stockDoc.Id, dto.PlannedDate.Date);
+        }
+
+
     }
 }

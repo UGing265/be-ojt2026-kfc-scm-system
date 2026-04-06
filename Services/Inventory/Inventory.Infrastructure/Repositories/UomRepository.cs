@@ -106,8 +106,6 @@ public class UomRepository : IUomRepository
         return usedByStockTransactions;
     }
 
-   
-
     public async Task<decimal> ValidateUomAsync(int uomBaseId, int purchaseUomId)
     {
         var baseUom = await _context.Uoms.FindAsync(uomBaseId);
@@ -119,23 +117,19 @@ public class UomRepository : IUomRepository
         if (purchaseUom == null)
             throw new ArgumentException($"Purchase UOM {purchaseUomId} not found");
 
-        if (baseUom.IsBaseUnit != true)
-            throw new InvalidOperationException("Base UOM must be marked as IsBaseUnit = true");
-
-        if (purchaseUom.IsBaseUnit == true)
-            throw new InvalidOperationException("Purchase UOM must be marked as IsBaseUnit = false");
 
         if (baseUom.Category != purchaseUom.Category)
             throw new InvalidOperationException("Base UOM and Purchase UOM must belong to the same category");
 
-     
+        if (baseUom.Id == purchaseUom.Id)
+        {
+            return 1;
+        }
+
         if (purchaseUom.ConversionRatio == null || purchaseUom.ConversionRatio <= 0)
             throw new InvalidOperationException("Purchase UOM must have a valid ConversionRatio");
 
         return purchaseUom.ConversionRatio.Value;
     }
-
-
-
 
 }

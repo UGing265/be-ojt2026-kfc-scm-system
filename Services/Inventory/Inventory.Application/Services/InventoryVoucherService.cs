@@ -1,9 +1,10 @@
-﻿using Inventory.Application.DTOs;
+using Inventory.Application.DTOs;
 using Inventory.Application.DTOs.InventoryAdjustment;
 using Inventory.Application.IServices;
 using Inventory.Application.Services;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
+using System.Linq;
 
 namespace Inventory.Application.Services
 {
@@ -96,322 +97,27 @@ namespace Inventory.Application.Services
                 return allLocations;
             }
         }
-
-        public async Task<List<CurrentInventory>> GetCurrentInventoriesByManagerOrUser(
-       int? managerId, int? userId, int? warehouseId = null)
+        public async Task<List<StaffWorkResponseDto>> GetStaffWorkAsync(
+        int staffId, int? lotId = null, int? locationId = null, int? warehouseId = null)
         {
-            int id;
+            if (staffId <= 0)
+                throw new ArgumentException("StaffId không hợp lệ");
 
-            if (managerId.HasValue && managerId.Value > 0)
-            {
-                id = managerId.Value;
-            }
-            else if (userId.HasValue && userId.Value > 0)
-            {
-                id = userId.Value;
-            }
-            else
-            {
-                throw new ArgumentException("Phải có managerId hoặc userId hợp lệ");
-            }
-
-
-            List<Warehouse> warehouses;
-
-            if (managerId.HasValue && managerId.Value > 0)
-            {
-                warehouses = await _warehouse.GetWarehousesByManagerIdAsync(managerId.Value);
-                if (warehouses == null || !warehouses.Any())
-                    throw new KeyNotFoundException($"Không tìm thấy kho nào cho manager {managerId}");
-            }
-            else
-            {
-                warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId.Value);
-                if (warehouses == null || !warehouses.Any())
-                    throw new KeyNotFoundException($"Không tìm thấy kho nào cho user {userId}");
-            }
-
-            List<Location> locations;
-
-            if (warehouseId.HasValue)
-            {
-                var warehouse = warehouses.FirstOrDefault(w => w.Id == warehouseId.Value)
-                                ?? throw new KeyNotFoundException($"Manager/User không quản lý kho {warehouseId}");
-
-                locations = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
-                if (locations == null || !locations.Any())
-                    throw new KeyNotFoundException($"Kho {warehouse.Id} không có vị trí nào");
-            }
-            else
-            {
-                locations = new List<Location>();
-                foreach (var wh in warehouses)
-                {
-                    var locs = await _locationService.GetLocationByWarehouseIdAsync(wh.Id);
-                    if (locs != null && locs.Any())
-                        locations.AddRange(locs);
-                }
-
-                if (!locations.Any())
-                    throw new KeyNotFoundException("Không tìm thấy vị trí nào trong các kho manager quản lý");
-            }
-
-            var inventories = await _currentInventoryService.GetCurrentInventoriesByLocationIds(
-                locations.Select(l => l.Id).ToList());
-
-            if (inventories == null || !inventories.Any())
-                throw new KeyNotFoundException("Không tìm thấy inventory nào");
-
-            return inventories.ToList();
-        }
-
-        public async Task<List<CreateVoucherResponse>> CreateInventoryVoucher(
-         CreateVoucherRequest request, int? managerId, int? userId)
-        {
-            if (request == null || request.Items == null || !request.Items.Any())
-                throw new ArgumentException("Danh sách kiểm kê không được rỗng");
-
-            if (!managerId.HasValue && (!userId.HasValue || userId.Value <= 0))
-                throw new ArgumentException("Phải có managerId hoặc userId hợp lệ");
-
-            int assigneeId;
-            if (managerId == null)
-            {
-                assigneeId = request.AssigneeId ?? throw new ArgumentException("Manager phải chọn nhân viên để gán");
-            }
-            else
-            {
-                assigneeId = userId.Value;
-            }
-
-            List<Warehouse> warehouses = managerId.HasValue && managerId.Value > 0
-                ? await _warehouse.GetWarehousesByManagerIdAsync(managerId.Value)
-                : await _warehouse.GetWarehousesByManagerIdAsync(userId.Value);
-
-            if (warehouses == null || !warehouses.Any())
-                throw new KeyNotFoundException("Không tìm thấy kho nào cho user/manager");
-
-            var allLocations = new List<Location>();
-            foreach (var wh in warehouses)
-            {
-                var locs = await _locationService.GetLocationByWarehouseIdAsync(wh.Id);
-                if (locs != null && locs.Any())
-                    allLocations.AddRange(locs);
-            }
-
-            if (!allLocations.Any())
-                throw new KeyNotFoundException("Không tìm thấy vị trí nào trong các kho manager quản lý");
-
-            var inventoryIds = request.Items.Select(i => i.InventoryId).ToList();
-            var inventories = await _currentInventoryService.GetCurrentInventoryByIds(inventoryIds);
-            if (inventories == null || !inventories.Any())
-                throw new KeyNotFoundException("Không tìm thấy dữ liệu kiểm kê");
-
-            var locationIds = allLocations.Select(l => l.Id).ToHashSet();
-            if (inventories.Any(inv => !locationIds.Contains(inv.LocationId ?? 0)))
-                throw new InvalidOperationException("Danh sách kiểm kê phải thuộc các warehouse mà manager quản lý");
-
-            var adjustment = await _adjustmentService.CreateAdjustment()
-                             ?? throw new InvalidOperationException("Không thể tạo phiếu kiểm kê");
-            adjustment.Status = "Draft";
-            adjustment.AssigneeId = assigneeId;
-
-            var commonLocationId = inventories.First().LocationId.Value;
-            var stockDocDto = new CreateStockDocumentDto
-            {
-                FromLocationId = commonLocationId,
-                ToLocationId = commonLocationId,
-                ReferenceId = adjustment.Id,
-                DocumentType = StockDocumentType.Adjustment.ToString(),
-            };
-            var stockDoc = await _stockDocumentService.CreateStockDocument(stockDocDto)
-                           ?? throw new InvalidOperationException("Không thể tạo chứng từ kiểm kê");
-
-            var responseList = new List<CreateVoucherResponse>();
-
-            foreach (var item in request.Items)
-            {
-                var inv = inventories.First(i => i.Id == item.InventoryId);
-
-                var countedQty = item.CountedQty ?? 0;
-
-                var adjItem = new InventoryAdjustmentItem
-                {
-                    AdjustmentId = adjustment.Id,
-                    ProductId = inv.ProductId.Value,
-                    LocationId = inv.LocationId.Value,
-                    LotId = inv.LotId,
-                    SystemQty = inv.Quantity,
-                    CountedQty = item.CountedQty,
-                    DifferenceQty = countedQty - (inv.Quantity ?? 0),
-                };
-
-                await _adjustmentItemService.CreateAdjustmentItem(adjItem);
-
-                var product = await _productService.GetByIdAsync(inv.ProductId.Value)
-                              ?? throw new KeyNotFoundException($"Không tìm thấy sản phẩm {inv.ProductId}");
-
-                var stockTran = new StockTransaction
-                {
-                    DocumentId = stockDoc.Id,
-                    ProductId = adjItem.ProductId,
-                    UomId = product.BaseUomId,
-                    FromLocationId = inv.LocationId.Value,
-                    ToLocationId = inv.LocationId.Value,
-                    PlannedQty = adjItem.SystemQty ?? 0,
-                    ActualQty = adjItem.CountedQty ?? 0,
-                    ReservedQty = inv.ReservedQuantity ?? 0,
-                    LotId = adjItem.LotId,
-                    TransactionType = StockTransactionType.Adjustment.ToString(),
-                    Status = StockTransactionStatus.Draft.ToString(),
-                    CreatedAt = DateTime.UtcNow,
-                };
-
-                var savedTran = await _stockTransactionService.CreateStockTransaction(stockTran)
-                                ?? throw new InvalidOperationException("Không thể tạo giao dịch kiểm kê");
-                responseList.Add(new CreateVoucherResponse
-                {
-                    InventoryId = inv.Id,
-                    ProductId = inv.ProductId.Value,
-                    TransactionId = savedTran.Id,
-                    SystemQty = adjItem.SystemQty ?? 0,
-                    CountQty = adjItem.CountedQty ?? 0,
-                    Different = adjItem.DifferenceQty ?? 0,
-                    Status = "Draft",
-                    AssigneeId = assigneeId,
-                    CreatedAt = savedTran.CreatedAt ?? DateTime.UtcNow,
-                    DocNo = stockDoc.DocumentNo,
-                    warehouseCode = (int)inv.Location.WarehouseId
-                });
-            }
-
-            return responseList;
-        }
-        public async Task<List<CompleteVoucherResponse>> CompleteInventoryVoucher(
-            CompleteAdjustmentDto request, int? managerId, int? userId)
-        {
-            if (request == null || request.CompleteAdjustmentLists == null || !request.CompleteAdjustmentLists.Any())
-                throw new ArgumentException("Danh sách kiểm kê không được rỗng");
-
-            if (!managerId.HasValue && (!userId.HasValue || userId.Value <= 0))
-                throw new ArgumentException("Phải có managerId hoặc userId hợp lệ");
-
-            int assigneeId = managerId == null
-                ? request.AssigneeId ?? throw new ArgumentException("Manager phải chọn nhân viên để gán")
-                : userId.Value;
-
-            var warehouses = managerId.HasValue
-                ? await _warehouse.GetWarehousesByManagerIdAsync(managerId.Value)
-                : await _warehouse.GetWarehousesByManagerIdAsync(userId.Value);
-
-            if (warehouses == null || !warehouses.Any())
-                throw new KeyNotFoundException("Không tìm thấy kho cho user/manager");
-
-            var allLocations = new List<Location>();
-            foreach (var wh in warehouses)
-            {
-                var locs = await _locationService.GetLocationByWarehouseIdAsync(wh.Id);
-                if (locs != null && locs.Any()) allLocations.AddRange(locs);
-            }
-            if (!allLocations.Any())
-                throw new KeyNotFoundException("Không tìm thấy vị trí nào trong các kho manager quản lý");
-
-            var inventoryIds = request.CompleteAdjustmentLists.Select(x => x.InventoryId).ToList();
-            var inventories = await _currentInventoryService.GetCurrentInventoryByIds(inventoryIds);
-            if (inventories == null || !inventories.Any())
-                throw new KeyNotFoundException("Không tìm thấy dữ liệu kiểm kê");
-
-            var locationIds = allLocations.Select(l => l.Id).ToHashSet();
-            if (inventories.Any(inv => !locationIds.Contains(inv.LocationId ?? 0)))
-                throw new InvalidOperationException("Danh sách kiểm kê phải thuộc các warehouse mà manager quản lý");
-
-            var responseList = new List<CompleteVoucherResponse>();
-
-            foreach (var item in request.CompleteAdjustmentLists)
-            {
-                var inv = await _currentInventoryService.GetCurrentInventoryById(item.InventoryId)
-                          ?? throw new KeyNotFoundException($"Không tìm thấy Inventory {item.InventoryId}");
-
-                var tx = await _stockTransactionService.GetTransactionById(item.TransactionId)
-                         ?? throw new KeyNotFoundException($"Không tìm thấy Transaction {item.TransactionId}");
-
-                tx.ActualQty = item.Quantity;
-                tx.Status = StockTransactionStatus.Completed.ToString();
-                tx.CompletedAt = DateTime.UtcNow;
-                await _stockTransactionService.UpdateStockTransaction(tx);
-
-                var stockDoc = await _stockDocumentService.GetStockDocumentById(tx.DocumentId.Value)
-                               ?? throw new KeyNotFoundException($"Không tìm thấy StockDocument {tx.DocumentId}");
-                stockDoc.Origin = request.Origin;
-                stockDoc.Status = StockDocumentStatus.Completed.ToString();
-                stockDoc.CompletedAt = DateTime.UtcNow;
-                await _stockDocumentService.UpdateStockDocument(stockDoc);
-
-                var adjustment = await _adjustmentService.GetById(stockDoc.ReferenceId.Value)
-                                 ?? throw new KeyNotFoundException($"Không tìm thấy Adjustment {stockDoc.ReferenceId}");
-                adjustment.CompletedAt = DateTime.UtcNow;
-                adjustment.Status = "Completed";
-                adjustment.AssigneeId = assigneeId;
-                await _adjustmentService.CompleteAdjustment(adjustment.Id);
-
-                var adjItem = await _adjustmentItemService.GetByAdjustmentAndProduct(adjustment.Id, tx.ProductId.Value)
-                              ?? throw new KeyNotFoundException($"Không tìm thấy AdjustmentItem cho Adjustment {adjustment.Id} và Product {tx.ProductId}");
-
-                var systemQty = adjItem.SystemQty ?? 0;
-                var countQty = item.Quantity;
-                var differenceQty = countQty - systemQty;
-
-                adjItem.CountedQty = countQty;
-                adjItem.DifferenceQty = differenceQty;
-                await _adjustmentItemService.UpdateCount(adjItem.Id, countQty);
-
-                var currentInv = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
-                    tx.ProductId.Value, tx.LotId ?? 0, tx.FromLocationId.Value);
-
-                if (currentInv == null)
-                    throw new KeyNotFoundException($"Không tìm thấy CurrentInventory cho Product {tx.ProductId}, Lot {adjItem.LotId}, Location {adjItem.LocationId}");
-
-                await _currentInventoryService.UpdateQuantity(currentInv.Id, countQty);
-
-                responseList.Add(new CompleteVoucherResponse
-                {
-                    TransactionId = tx.Id,
-                    InventoryId = inv.Id,
-                    ProductId = tx.ProductId.Value,
-                    SystemQty = systemQty,
-                    CountQty = countQty,
-                    Different = differenceQty,
-                    CreatedAt = tx.CreatedAt ?? DateTime.UtcNow,
-                    CompletedAt = tx.CompletedAt ?? DateTime.UtcNow,
-                    Status = "Completed",
-                    AssigneeId = assigneeId,
-                    DocNo = stockDoc.DocumentNo,
-                    warehouseCode = (int)inv.Location.WarehouseId
-                });
-            }
-
-            return responseList;
-        }
-        public async Task<List<DocumentVoucherResponse>> GetInventoryAdjustmentByAssigneeIdAsync(
-        int assigneeId, string? status = null, int? lotId = null, int? locationId = null, int? warehouseId = null)
-        {
-            if (assigneeId <= 0)
-                throw new ArgumentException("AssigneeId không hợp lệ");
-
-            var adjustments = await _adjustmentService.GetInventoryAdjustmentByAssigneeIdAsync(assigneeId);
+            var adjustments = await _adjustmentService.GetInventoryAdjustmentByAssigneeIdAsync(staffId);
             if (adjustments == null || !adjustments.Any())
-                throw new KeyNotFoundException($"Không tìm thấy phiếu kiểm kê nào cho assignee {assigneeId}");
+                throw new KeyNotFoundException($"Không tìm thấy phiếu kiểm kê nào cho staff {staffId}");
 
-            if (!string.IsNullOrEmpty(status))
-                adjustments = adjustments.Where(a => string.Equals(a.Status, status, StringComparison.OrdinalIgnoreCase)).ToList();
+            adjustments = adjustments.Where(a => a.Status == "Draft").ToList();
 
-            var responseList = new List<DocumentVoucherResponse>();
+            var responseList = new List<StaffWorkResponseDto>();
 
             foreach (var adj in adjustments)
             {
                 var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adj.Id);
 
-                // filter theo Lot, Location, Warehouse nếu có
+                // Hiển thị tất cả item trừ item đã Complete
+                // adjItems = adjItems.Where(i => i.CountedQty == null || i.CountedQty == 0).ToList();
+
                 if (lotId.HasValue)
                     adjItems = adjItems.Where(i => i.LotId == lotId.Value).ToList();
 
@@ -427,68 +133,122 @@ namespace Inventory.Application.Services
 
                 if (!adjItems.Any()) continue;
 
-                var stockDoc = await _stockDocumentService.GetStockDocumentByReferenceId(adj.Id);
-                if (stockDoc == null) continue;
-
-                var docResponse = new DocumentVoucherResponse
-                {
-                    DocNo = stockDoc.DocumentNo ?? string.Empty,
-                    WarehouseCode = adjItems.FirstOrDefault()?.LocationId ?? 0,
-                    Transactions = new List<CompleteVoucherResponse>()
-                };
-
                 foreach (var item in adjItems)
                 {
-                    var tx = await _stockTransactionService.GetByProductLocationLot(item.ProductId ?? 0, item.LocationId ?? 0, item.LotId);
-                    if (tx == null) continue;
+                    var transactions = await _stockTransactionService.GetByProductLocationLotAllAsync(
+                        item.ProductId ?? 0, item.LocationId ?? 0, item.LotId);
+
+                    if (transactions == null || !transactions.Any()) continue;
 
                     var currentInv = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
-                        item.ProductId ?? 0, item.LotId ?? 0, item.LocationId ?? 0);
+                        item.ProductId ?? 0, item.LotId ?? 0, item.LocationId ?? 0);             
+                    var latestTran = transactions.OrderByDescending(t => t.CreatedAt).FirstOrDefault();
 
-                    var systemQty = item.SystemQty ?? 0;
-                    var countQty = item.CountedQty ?? 0;
-                    var differenceQty = countQty - systemQty;
-
-                    docResponse.Transactions.Add(new CompleteVoucherResponse
+                    responseList.Add(new StaffWorkResponseDto
                     {
-                        TransactionId = tx.Id,
                         InventoryId = currentInv?.Id ?? 0,
+                        WarehouseId = (await _warehouse.GetWarehouseByLocationIdAsync(item.LocationId ?? 0))?.Id ?? 0,
+                        AssigneeId = adj.AssigneeId,
                         ProductId = item.ProductId ?? 0,
-                        SystemQty = systemQty,
-                        CountQty = countQty,
-                        Different = differenceQty,
-                        CreatedAt = tx.CreatedAt ?? DateTime.UtcNow,
-                        CompletedAt = adj.Status == "Completed" ? (adj.CompletedAt ?? DateTime.UtcNow) : DateTime.UtcNow,
-                        Status = adj.Status ?? "Draft",
-                        AssigneeId = adj.AssigneeId ?? 0,
-                        DocNo = stockDoc.DocumentNo ?? string.Empty,
-                        warehouseCode = item.LocationId ?? 0
+                        LocationId = item.LocationId ?? 0,
+                        LotId = item.LotId,
+                        TranId = latestTran?.Id ?? 0,
+                        PlanDate = latestTran?.PlannedDate,
+                        SystemQty = item.SystemQty ?? 0,
+                        CountQty = item.CountedQty,
+                        DifferenceQty = item.DifferenceQty,
+                        Status = adj.Status
                     });
                 }
-
-                responseList.Add(docResponse);
             }
 
             return responseList;
         }
-        public async Task<List<DocumentVoucherResponse>> GetInventoryAdjustmentsForManagerAsync(
-      int userId, int? managerId, string? status = null, int? lotId = null, int? locationId = null, int? warehouseId = null)
+
+
+        public async Task<StaffWorkResponseDto> UpdateCountAsync(UpdateCountRequestDto request, int staffId)
         {
-            if (userId <= 0)
-                throw new ArgumentException("UserId không hợp lệ");
-            if (managerId != null)
-                throw new InvalidOperationException("Account này là staff, không phải manager");
+            if (staffId <= 0)
+                throw new ArgumentException("StaffId không hợp lệ");
+
+            var tx = await _stockTransactionService.GetTransactionById(request.TranId)
+                     ?? throw new KeyNotFoundException($"Không tìm thấy StockTransaction {request.TranId}");
+
+            var document = await _stockDocumentService.GetStockDocumentById(tx.DocumentId ?? 0)
+                           ?? throw new KeyNotFoundException($"Không tìm thấy Document {tx.DocumentId}");
+
+            var adjustment = await _adjustmentService.GetById(document.ReferenceId ?? 0)
+                             ?? throw new KeyNotFoundException($"Không tìm thấy Adjustment {document.ReferenceId}");
+
+            var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adjustment.Id);
+            var adjItem = adjItems.FirstOrDefault(i =>
+                i.LocationId == tx.FromLocationId &&
+                i.ProductId == tx.ProductId &&
+                i.LotId == tx.LotId)
+                ?? throw new KeyNotFoundException($"Không tìm thấy AdjustmentItem cho Transaction {request.TranId}");
+
+            if (adjustment.AssigneeId != staffId)
+                throw new InvalidOperationException("Staff không được gán cho Adjustment này");
+
+            if (adjustment.Status != "Draft")
+                throw new InvalidOperationException("Chỉ được update khi Adjustment đang ở trạng thái Draft");
+
+            // Cho phép Staff cập nhật lại số lượng đếm khi ở trạng thái Draft
+            // if (adjItem.CountedQty != null && adjItem.CountedQty > 0)
+            //     throw new InvalidOperationException("AdjustmentItem đã có số lượng đếm, không thể update lại");
+
+            adjItem.CountedQty = request.CountQty;
+            adjItem.DifferenceQty = (request.CountQty - (adjItem.SystemQty ?? 0));
+            await _adjustmentItemService.UpdateCount(adjItem.Id, request.CountQty);
+
+            tx.ActualQty = request.CountQty;
+            tx.Status = StockTransactionStatus.Draft.ToString();
+            tx.CompletedAt = null;
+            await _stockTransactionService.UpdateStockTransaction(tx);
+
+            adjustment.Status = "Draft";
+            adjustment.CompletedAt = null;
+            await _adjustmentService.UpdateAdjustment(adjustment);
+
+            document.Status = "Draft";
+            document.CompletedAt = null;
+            await _stockDocumentService.UpdateStockDocument(document);
+
+            return new StaffWorkResponseDto
+            {
+                InventoryId = adjustment.Id, 
+                WarehouseId = document.FromLocationId ?? 0, 
+                AssigneeId = adjustment.AssigneeId,
+                ProductId = tx.ProductId ?? 0,
+                LocationId = tx.FromLocationId ?? 0,
+                LotId = tx.LotId,
+                TranId = tx.Id,
+                PlanDate = tx.PlannedDate,
+                SystemQty = adjItem.SystemQty ?? 0,
+                CountQty = adjItem.CountedQty ?? 0,
+                DifferenceQty = adjItem.DifferenceQty ?? 0,
+                Status = tx.Status
+            };
+        }
+
+
+
+        public async Task<List<ManagerWorkResponseDto>> GetManagerInventoriesAsync(int? managerId, int userId, int? lotId = null, int? locationId = null,int? warehouseId = null, string? status = null)
+        {
+            if (managerId != null && managerId > 0)
+                throw new ArgumentException("Chỉ manager mới được phép gọi API này");
+
             var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId);
             if (warehouses == null || !warehouses.Any())
-                throw new KeyNotFoundException($"Không tìm thấy kho nào cho manager {userId}");
+                throw new KeyNotFoundException($"Không tìm thấy kho nào cho manager/user {userId}");
+
             if (warehouseId.HasValue)
             {
-                var warehouse = warehouses.FirstOrDefault(w => w.Id == warehouseId.Value);
-                if (warehouse == null)
-                    throw new InvalidOperationException($"Manager {userId} không quản lý warehouse {warehouseId}");
-
-                warehouses = new List<Warehouse> { warehouse };
+                warehouses = warehouses.Where(w => w.Id == warehouseId.Value).ToList();
+                if (!warehouses.Any())
+                    throw new InvalidOperationException($"User {userId} không quản lý warehouse {warehouseId}");
             }
+
             var allLocations = new List<Location>();
             foreach (var wh in warehouses)
             {
@@ -496,133 +256,326 @@ namespace Inventory.Application.Services
                 if (locs != null && locs.Any())
                     allLocations.AddRange(locs);
             }
+            if (!allLocations.Any())
+                throw new KeyNotFoundException("Không tìm thấy vị trí nào trong các kho user quản lý");
 
-            var locationIds = allLocations.Select(l => l.Id).ToHashSet();
+            var locationWarehouseMap = allLocations.ToDictionary(l => l.Id, l => l.WarehouseId);
 
-            var adjustments = await _adjustmentService.GetAllAdjustment();
-            var filteredAdjustments = new List<InventoryAdjustment>();
+            var locationIds = allLocations.Select(l => l.Id).ToList();
+            var inventories = await _currentInventoryService.GetCurrentInventoriesByLocationIds(locationIds);
+            if (inventories == null || !inventories.Any())
+                throw new KeyNotFoundException("Không tìm thấy inventory nào");
 
-            foreach (var adj in adjustments)
+            var responseList = new List<ManagerWorkResponseDto>();
+
+            foreach (var inv in inventories)
             {
-                var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adj.Id);
+                if (lotId.HasValue && inv.LotId != lotId.Value) continue;
+                if (locationId.HasValue && inv.LocationId != locationId.Value) continue;
 
-                if (adjItems.Any(item => locationIds.Contains(item.LocationId ?? 0)))
+                var adjustments = await _adjustmentService.GetAdjustmentsByLocation(inv.LocationId ?? 0);
+
+                InventoryAdjustment? adj = null;
+                InventoryAdjustmentItem? adjItem = null;
+                StockTransaction? latestTran = null;
+
+                foreach (var a in adjustments)
                 {
-                    filteredAdjustments.Add(adj);
+                    var items = await _adjustmentItemService.GetItemsByAdjustmentId(a.Id);
+                    var adjItemMatch = items.FirstOrDefault(i => i.ProductId == inv.ProductId && i.LotId == inv.LotId);
+
+                    if (adjItemMatch != null)
+                    {
+                        adj = a;
+                        adjItem = adjItemMatch;
+
+                        var trans = await _stockTransactionService.GetByProductLocationLotAllAsync(
+    adjItem.ProductId ?? 0, adjItem.LocationId ?? 0, adjItem.LotId);
+
+                        var newest = trans?
+                            .Where(t => string.Equals(t.TransactionType, "Adjustment", StringComparison.OrdinalIgnoreCase))
+                            .OrderByDescending(t => t.CreatedAt)
+                            .FirstOrDefault();
+                        if (newest != null) latestTran = newest;
+                    }
                 }
-            }
 
-
-            if (!string.IsNullOrEmpty(status))
-                filteredAdjustments = filteredAdjustments
-                    .Where(a => string.Equals(a.Status, status, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-
-            var responseList = new List<DocumentVoucherResponse>();
-
-            foreach (var adj in filteredAdjustments)
-            {
-                var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adj.Id);
-
-                if (lotId.HasValue)
-                    adjItems = adjItems.Where(i => i.LotId == lotId.Value).ToList();
-
-                if (locationId.HasValue)
-                    adjItems = adjItems.Where(i => i.LocationId == locationId.Value).ToList();
-
-                if (!adjItems.Any()) continue;
-
-                var stockDoc = await _stockDocumentService.GetStockDocumentByReferenceId(adj.Id);
-                if (stockDoc == null) continue;
-
-                var docResponse = new DocumentVoucherResponse
+                if (!string.IsNullOrEmpty(status))
                 {
-                    DocNo = stockDoc.DocumentNo ?? string.Empty,
-                    WarehouseCode = adjItems.FirstOrDefault()?.LocationId ?? 0,
-                    Transactions = new List<CompleteVoucherResponse>()
+                    if (adj == null || !string.Equals(adj.Status, status, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                }
+
+                var dto = new ManagerWorkResponseDto
+                {
+                    InventoryId = inv.Id,
+                    WarehouseId = (int)(locationWarehouseMap.ContainsKey(inv.LocationId ?? 0)
+                                  ? locationWarehouseMap[inv.LocationId ?? 0]
+                                  : 0),
+                    AssigneeId = adj?.AssigneeId,
+                    ProductId = inv.ProductId ?? 0,
+                    LocationId = inv.LocationId ?? 0,
+                    LotId = inv.LotId,
+                    TranId = latestTran?.Id ?? 0,
+                    PlanDate = latestTran?.PlannedDate,
+                    SystemQty = inv.Quantity ?? 0,
+                    ReservedQty = inv.ReservedQuantity ?? 0,
+                    CountQty = adjItem?.CountedQty,
+                    DifferenceQty = adjItem?.DifferenceQty,
+                    Status = latestTran?.Status, 
+                    CreateAt = latestTran?.CreatedAt ?? DateTime.MinValue,
+                    CompleteAt = latestTran?.CompletedAt
                 };
 
-                foreach (var item in adjItems)
+                if (dto.Status == "Completed" || dto.TranId == 0)
                 {
-                    var tx = await _stockTransactionService.GetByProductLocationLot(item.ProductId ?? 0, item.LocationId ?? 0, item.LotId);
-                    if (tx == null) continue;
-
-                    var currentInv = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
-                        item.ProductId ?? 0, item.LotId ?? 0, item.LocationId ?? 0);
-
-                    var systemQty = item.SystemQty ?? 0;
-                    var countQty = item.CountedQty ?? 0;
-                    var differenceQty = countQty - systemQty;
-
-                    docResponse.Transactions.Add(new CompleteVoucherResponse
-                    {
-                        TransactionId = tx.Id,
-                        InventoryId = currentInv?.Id ?? 0,
-                        ProductId = item.ProductId ?? 0,
-                        SystemQty = systemQty,
-                        CountQty = countQty,
-                        Different = differenceQty,
-                        CreatedAt = tx.CreatedAt ?? DateTime.UtcNow,
-                        CompletedAt = adj.Status == "Completed" ? (adj.CompletedAt ?? DateTime.UtcNow) : DateTime.UtcNow,
-                        Status = adj.Status ?? "Draft",
-                        AssigneeId = adj.AssigneeId ?? 0,
-                        DocNo = stockDoc.DocumentNo ?? string.Empty,
-                        warehouseCode = item.LocationId ?? 0
-                    });
+                    dto.CountQty = 0;
+                    dto.DifferenceQty = 0;
+                    dto.AssigneeId = null;
                 }
 
-                responseList.Add(docResponse);
+
+                responseList.Add(dto);
+            }
+
+            var distinctResponse = responseList
+                .GroupBy(r => r.InventoryId)
+                .Select(g => g.OrderByDescending(x => x.CreateAt).First())
+                .ToList();
+
+            return distinctResponse;
+        }
+        public async Task<CreateDraftResponseDto> CreateDraftAsync(CreateDraftRequestDto request, int? managerId, int userId)
+        {
+            if (managerId != null && managerId > 0)
+                throw new ArgumentException("Chỉ manager mới được phép tạo phiếu kiểm kê");
+
+            if (request == null || request.InventoryId <= 0 || request.AssigneeId <= 0)
+                throw new ArgumentException("Thông tin request không hợp lệ");
+
+            if (request.PlanDate <= DateTime.UtcNow)
+                throw new ArgumentException("PlanDate phải là ngày trong tương lai");
+
+            var currentInv = await _currentInventoryService.GetCurrentInventoryById(request.InventoryId)
+                             ?? throw new KeyNotFoundException($"Không tìm thấy Inventory {request.InventoryId}");
+
+            var warehouse = await _warehouse.GetWarehouseByLocationIdAsync(currentInv.LocationId ?? 0)
+                           ?? throw new KeyNotFoundException($"Không tìm thấy warehouse cho location {currentInv.LocationId}");
+
+            var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId);
+            if (!warehouses.Any(w => w.Id == warehouse.Id))
+                throw new InvalidOperationException($"User {userId} không quản lý warehouse {warehouse.Id}");
+
+            var locs = await _locationService.GetLocationByWarehouseIdAsync(warehouse.Id);
+            if (locs == null || !locs.Any(l => l.Id == currentInv.LocationId))
+                throw new InvalidOperationException($"User {userId} không quản lý location {currentInv.LocationId}");
+
+            var adjustments = await _adjustmentService.GetAdjustmentsByLocation(currentInv.LocationId ?? 0);
+            foreach (var adj in adjustments.Where(a => a.Status == "Draft"))
+            {
+                var items = await _adjustmentItemService.GetItemsByAdjustmentId(adj.Id);
+                var existingItem = items.FirstOrDefault(i =>
+                    i.ProductId == currentInv.ProductId && i.LotId == currentInv.LotId);
+
+                if (existingItem != null)
+                    throw new InvalidOperationException("Inventory này đang kiểm kê (Draft chưa hoàn thành), không thể tạo thêm draft mới");
+            }
+
+            var adjustment = await _adjustmentService.CreateAdjustment()
+                             ?? throw new InvalidOperationException("Không thể tạo Adjustment");
+            adjustment.Status = "Draft";
+            adjustment.AssigneeId = request.AssigneeId;
+
+            var stockDocDto = new CreateStockDocumentDto
+            {
+                FromLocationId = currentInv.LocationId ?? 0,
+                ToLocationId = currentInv.LocationId ?? 0,
+                ReferenceId = adjustment.Id,
+                DocumentType = StockDocumentType.Adjustment.ToString(),
+            };
+            var stockDoc = await _stockDocumentService.CreateStockDocument(stockDocDto)
+                           ?? throw new InvalidOperationException("Không thể tạo StockDocument");
+
+            var adjItem = new InventoryAdjustmentItem
+            {
+                AdjustmentId = adjustment.Id,
+                ProductId = currentInv.ProductId ?? 0,
+                LocationId = currentInv.LocationId ?? 0,
+                LotId = currentInv.LotId,
+                SystemQty = currentInv.Quantity,
+                CountedQty = null,
+                DifferenceQty = null
+            };
+            await _adjustmentItemService.CreateAdjustmentItem(adjItem);
+
+            var product = await _productService.GetByIdAsync(currentInv.ProductId ?? 0)
+                          ?? throw new KeyNotFoundException($"Không tìm thấy sản phẩm {currentInv.ProductId}");
+
+            var stockTran = new StockTransaction
+            {
+                DocumentId = stockDoc.Id,
+                ProductId = adjItem.ProductId,
+                UomId = product.BaseUomId,
+                FromLocationId = currentInv.LocationId ?? 0,
+                ToLocationId = currentInv.LocationId ?? 0,
+                PlannedQty = adjItem.SystemQty ?? 0,
+                ActualQty = 0,
+                ReservedQty = currentInv.ReservedQuantity ?? 0,
+                LotId = adjItem.LotId,
+                TransactionType = StockTransactionType.Adjustment.ToString(),
+                Status = StockTransactionStatus.Draft.ToString(),
+                CreatedAt = DateTime.UtcNow,
+                PlannedDate = request.PlanDate
+            };
+            var createdTran = await _stockTransactionService.CreateStockTransaction(stockTran);
+
+            return new CreateDraftResponseDto
+            {
+                InventoryId = currentInv.Id,
+                WarehouseId = warehouse.Id,
+                AssigneeId = request.AssigneeId,
+                ProductId = currentInv.ProductId ?? 0,
+                LocationId = currentInv.LocationId ?? 0,
+                LotId = currentInv.LotId,
+                TranId = createdTran.Id,
+                PlanDate = request.PlanDate,
+                SystemQty = currentInv.Quantity ?? 0,
+                CountQty = null,
+                DifferenceQty = null,
+                Status = adjustment.Status
+            };
+        }
+
+
+        public async Task<List<CompleteResponseDto>> CompleteAsync(List<CompleteRequestDto> requests, int? managerId, int userId)
+        {
+            // Cho phép cả Manager và Staff đã được gán (Assignee) thực hiện hoàn tất
+            // Bỏ qua check managerId bắt buộc nếu người dùng là Staff được gán việc
+            // if (managerId == null || managerId <= 0)
+            //     throw new ArgumentException("Chỉ manager mới được phép hoàn tất phiếu kiểm kê");
+
+
+            if (requests == null || !requests.Any())
+                throw new ArgumentException("Danh sách request không hợp lệ");
+
+            var responseList = new List<CompleteResponseDto>();
+
+            foreach (var req in requests)
+            {
+                if (req == null)
+                    throw new ArgumentException("Một trong các yêu cầu được gửi lên bị null.");
+
+                if (req.TranId <= 0)
+                    throw new ArgumentException($"TranId (Mã giao dịch) không hợp lệ: {req.TranId}. Đảm bảo bạn đang gửi danh sách các đối tượng có thuộc tính TranId.");
+
+                var tx = await _stockTransactionService.GetTransactionById(req.TranId)
+                         ?? throw new KeyNotFoundException($"Không tìm thấy StockTransaction với ID {req.TranId} trong hệ thống.");
+
+                var document = await _stockDocumentService.GetStockDocumentById(tx.DocumentId ?? 0)
+                               ?? throw new KeyNotFoundException($"Không tìm thấy StockDocument liên quan đến Transaction {req.TranId} (DocumentId: {tx.DocumentId}).");
+
+        
+                var adjustment = await _adjustmentService.GetById(document.ReferenceId ?? 0)
+                                 ?? throw new KeyNotFoundException($"Không tìm thấy InventoryAdjustment liên quan đến Document {document.Id} (ReferenceId: {document.ReferenceId}).");
+
+                if (adjustment.Status != "Draft" && adjustment.Status != "Completed")
+                    throw new InvalidOperationException($"Chỉ có thể hoàn tất Adjustment đang ở trạng thái Draft. Trạng thái hiện tại của phiếu #{adjustment.Id} là: {adjustment.Status}");
+
+                if (adjustment.Status == "Completed")
+                {
+                    // Tiếp tục nếu đây là item tiếp theo của cùng một phiếu đã được chốt ở item trước
+                }
+
+                var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adjustment.Id);
+                var item = adjItems.FirstOrDefault(i =>
+                    i.ProductId == tx.ProductId && i.LotId == tx.LotId && i.LocationId == tx.FromLocationId)
+                    ?? throw new KeyNotFoundException($"Không tìm thấy AdjustmentItem khớp với Transaction {req.TranId} trong phiếu #{adjustment.Id}.");
+
+              
+                var warehouse = await _warehouse.GetWarehouseByLocationIdAsync(item.LocationId ?? 0)
+                               ?? throw new KeyNotFoundException($"Không tìm thấy kho (Warehouse) cho vị trí ID {item.LocationId}.");
+
+                // Kiểm tra xem người dùng có quyền hoàn tất không:
+                // Ưu tiên kiểm tra xem có phải là Người được gán (Assignee) không trước khi gọi service manager
+                bool isAssignee = adjustment.AssigneeId == userId;
+                bool isManager = false;
+
+                if (!isAssignee)
+                {
+                    try
+                    {
+                        var warehouses = await _warehouse.GetWarehousesByManagerIdAsync(userId);
+                        isManager = warehouses != null && warehouses.Any(w => w.Id == warehouse.Id);
+                    }
+                    catch
+                    {
+                        // Nếu userId không phải là manager, service có thể ném ngoại lệ. 
+                        // Chúng ta coi như isManager = false và tiếp tục kiểm tra quyền.
+                        isManager = false;
+                    }
+                }
+
+                if (!isManager && !isAssignee)
+                {
+                    throw new InvalidOperationException($"User ID {userId} không có quyền hoàn tất phiếu kiểm kê này. Bạn không phải là người được gán thực hiện phiếu này (AssigneeId: {adjustment.AssigneeId}) và cũng không phải là Manager quản lý kho {warehouse.Name}.");
+                }
+
+
+                var currentInv = await _currentInventoryService.GetCurrentInventoryByLotIdAndProductIdAndLocationId(
+                    item.ProductId ?? 0, item.LotId ?? 0, item.LocationId ?? 0);
+
+                if (currentInv == null)
+                    throw new KeyNotFoundException($"Không tìm thấy bản ghi tồn kho tương ứng (CurrentInventory) cho mặt hàng trong Transaction {req.TranId}.");
+
+        
+                var finalQty = (req.FinalCountQty == null || req.FinalCountQty < 0)
+                    ? (item.CountedQty ?? 0)
+                    : req.FinalCountQty.Value;
+
+
+                item.CountedQty = finalQty;
+                item.DifferenceQty = (finalQty - (item.SystemQty ?? 0));
+                await _adjustmentItemService.UpdateCount(item.Id, finalQty);
+
+                tx.ActualQty = finalQty;
+                tx.Status = StockTransactionStatus.Completed.ToString();
+                tx.CompletedAt = DateTime.UtcNow;
+                await _stockTransactionService.UpdateStockTransaction(tx);
+
+                await _currentInventoryService.UpdateQuantity(currentInv.Id, finalQty);
+
+                if (adjustment.Status != "Completed")
+                {
+                    adjustment.Status = "Completed";
+                    adjustment.CompletedAt = DateTime.UtcNow;
+                    await _adjustmentService.UpdateAdjustment(adjustment);
+
+                    document.Status = StockDocumentStatus.Completed.ToString();
+                    document.CompletedAt = DateTime.UtcNow;
+                    await _stockDocumentService.UpdateStockDocument(document);
+                }
+
+                responseList.Add(new CompleteResponseDto
+                {
+                    InventoryId = currentInv.Id,
+                    WarehouseId = warehouse.Id,
+                    AssigneeId = null,
+                    ProductId = item.ProductId ?? 0,
+                    LocationId = item.LocationId ?? 0,
+                    LotId = item.LotId,
+                    TranId = tx.Id,
+                    PlanDate = tx.PlannedDate ?? DateTime.UtcNow,
+                    SystemQty = item.SystemQty ?? 0,
+                    CountQty = item.CountedQty ?? 0,
+                    DifferenceQty = item.DifferenceQty ?? 0,
+                    Status = "Completed",
+                    CompletedAt = DateTime.UtcNow
+                });
             }
 
             return responseList;
         }
-        public async Task ClearByTransactionAsync(int transactionId)
-        {
-            var tx = await _stockTransactionService.GetTransactionById(transactionId)
-                     ?? throw new KeyNotFoundException($"Không tìm thấy Transaction {transactionId}");
 
-            tx.ActualQty = 0;
-            tx.Status = StockTransactionStatus.Draft.ToString();
-            await _stockTransactionService.UpdateStockTransaction(tx);
-
-            var adjItem = await _adjustmentItemService.GetByAdjustmentAndProduct(
-                tx.Document.ReferenceId.Value, tx.ProductId.Value);
-
-            if (adjItem != null)
-            {
-                adjItem.CountedQty = null;
-                adjItem.DifferenceQty = null;
-                await _adjustmentItemService.UpdateCount(adjItem.Id, 0);
-            }
-        }
-        public async Task ClearAllDraftAdjustmentsAsync()
-        {
-            var adjustments = await _adjustmentService.GetAllAdjustment();
-
-            var draftAdjustments = adjustments.Where(a => a.Status == "Draft").ToList();
-
-            foreach (var adj in draftAdjustments)
-            {
-                var adjItems = await _adjustmentItemService.GetItemsByAdjustmentId(adj.Id);
-
-                foreach (var item in adjItems)
-                {
-                    item.CountedQty = null;
-                    item.DifferenceQty = null;
-                    await _adjustmentItemService.UpdateCount(item.Id, 0);
-
-                    var tx = await _stockTransactionService.GetByProductLocationLot(
-                        item.ProductId ?? 0, item.LocationId ?? 0, item.LotId);
-
-                    if (tx != null)
-                    {
-                        tx.ActualQty = 0;
-                        tx.Status = StockTransactionStatus.Draft.ToString();
-                        await _stockTransactionService.UpdateStockTransaction(tx);
-                    }
-                }
-            }
-        }
 
     }
 }

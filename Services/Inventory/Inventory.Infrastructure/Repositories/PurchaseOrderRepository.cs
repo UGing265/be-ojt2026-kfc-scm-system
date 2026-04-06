@@ -1,10 +1,10 @@
+using System.Linq;
 using Inventory.Application.DTOs.PurchaseOrder;
 using Inventory.Application.IRepositories;
 using Inventory.Domain.Common.Constants;
 using Inventory.Domain.Entities;
 using Inventory.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using System.Linq;
 
 
 namespace Inventory.Infrastructure.Repositories
@@ -95,7 +95,7 @@ namespace Inventory.Infrastructure.Repositories
         }
         public async Task AddAsync(CreatePurchaseOrderDto order)
         {
-            string status = (order.ReceivedQty == order.OrderedQty)?PurchaseOrderStatus.Pending.ToString(): PurchaseOrderStatus.PartiallyReceived.ToString();
+            string status = (order.ReceivedQty == order.OrderedQty) ? PurchaseOrderStatus.Pending.ToString() : PurchaseOrderStatus.PartiallyReceived.ToString();
 
             var newOrder = new PurchaseOrder
             {
@@ -144,7 +144,7 @@ namespace Inventory.Infrastructure.Repositories
             {
                 var kw = searchDto.Search.Trim().ToLower();
                 query = query.Where(x =>
-                    (x.po.Supplier  != null && x.po.Supplier.Name.ToLower().Contains(kw)) ||
+                    (x.po.Supplier != null && x.po.Supplier.Name.ToLower().Contains(kw)) ||
                     (x.po.ToLocation != null && x.po.ToLocation.Name.ToLower().Contains(kw)));
             }
 
@@ -170,6 +170,10 @@ namespace Inventory.Infrastructure.Repositories
             if (searchDto.AuthorizedLocationIds != null && searchDto.AuthorizedLocationIds.Any())
                 query = query.Where(x => x.po.ToLocationId.HasValue && searchDto.AuthorizedLocationIds.Contains(x.po.ToLocationId.Value));
 
+            // Lọc theo người tạo
+            if (searchDto.CreatedById.HasValue)
+                query = query.Where(x => x.po.CreatedById == searchDto.CreatedById);
+
             // Sắp xếp mới nhất lên đầu
             query = query.OrderByDescending(x => x.po.CreatedAt);
 
@@ -180,20 +184,21 @@ namespace Inventory.Infrastructure.Repositories
                 .Take(searchDto.PageSize)
                 .Select(x => new PurchaseOrderResponseDto
                 {
-                    Id             = x.po.Id,
-                    DocumentNo     = x.sd != null ? x.sd.DocumentNo : null,
-                    Origin         = x.sd != null ? x.sd.Origin : null,
-                    SupplierId     = x.po.SupplierId,
-                    SupplierName   = x.po.Supplier != null ? x.po.Supplier.Name : null,
-                    ToLocationId   = x.po.ToLocationId,
+                    Id = x.po.Id,
+                    DocId = x.sd != null ? x.sd.Id : 0,
+                    DocumentNo = x.sd != null ? x.sd.DocumentNo : null,
+                    Origin = x.sd != null ? x.sd.Origin : null,
+                    SupplierId = x.po.SupplierId,
+                    SupplierName = x.po.Supplier != null ? x.po.Supplier.Name : null,
+                    ToLocationId = x.po.ToLocationId,
                     ToLocationName = x.po.ToLocation != null ? x.po.ToLocation.Name : null,
-                    Status         = x.po.Status,
-                    CreatedAt      = x.po.CreatedAt,
-                    ConfirmedAt    = x.po.ConfirmedAt,
-                    CompletedAt    = x.po.CompletedAt,
-                    PlannedDate    = x.po.PlannedDate,
-                    ItemCount      = x.po.PurchaseOrderItems.Count(),
-                    TotalQuantity  = x.po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
+                    Status = x.po.Status,
+                    CreatedAt = x.po.CreatedAt,
+                    ConfirmedAt = x.po.ConfirmedAt,
+                    CompletedAt = x.po.CompletedAt,
+                    PlannedDate = x.po.PlannedDate,
+                    ItemCount = x.po.PurchaseOrderItems.Count(),
+                    TotalQuantity = x.po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
                 })
                 .ToListAsync();
 
@@ -213,20 +218,21 @@ namespace Inventory.Infrastructure.Repositories
                 where po.Id == id
                 select new PurchaseOrderResponseDto
                 {
-                    Id             = po.Id,
-                    DocumentNo     = sd != null ? sd.DocumentNo : null,
-                    Origin         = sd != null ? sd.Origin : null,
-                    SupplierId     = po.SupplierId,
-                    SupplierName   = po.Supplier != null ? po.Supplier.Name : null,
-                    ToLocationId   = po.ToLocationId,
+                    Id = po.Id,
+                    DocId = sd != null ? sd.Id : 0,
+                    DocumentNo = sd != null ? sd.DocumentNo : null,
+                    Origin = sd != null ? sd.Origin : null,
+                    SupplierId = po.SupplierId,
+                    SupplierName = po.Supplier != null ? po.Supplier.Name : null,
+                    ToLocationId = po.ToLocationId,
                     ToLocationName = po.ToLocation != null ? po.ToLocation.Name : null,
-                    Status         = po.Status,
-                    CreatedAt      = po.CreatedAt,
-                    ConfirmedAt    = po.ConfirmedAt,
-                    CompletedAt    = po.CompletedAt,
-                    PlannedDate    = po.PlannedDate,
-                    ItemCount      = po.PurchaseOrderItems.Count(),
-                    TotalQuantity  = po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
+                    Status = po.Status,
+                    CreatedAt = po.CreatedAt,
+                    ConfirmedAt = po.ConfirmedAt,
+                    CompletedAt = po.CompletedAt,
+                    PlannedDate = po.PlannedDate,
+                    ItemCount = po.PurchaseOrderItems.Count(),
+                    TotalQuantity = po.PurchaseOrderItems.Sum(oi => oi.OrderedQty ?? 0),
                 }
             ).FirstOrDefaultAsync();
 
