@@ -940,17 +940,20 @@ namespace Inventory.Application.Services
                 {
                     // Cancel for Confirmed/Pending
                     po.Status = PurchaseOrderStatus.Cancelled.ToString();
+                    po.CompletedAt = null; // Ensure it's not set
                     await _unitOfWork.PurchaseOrder.UpdatePurchaseOrder(po);
 
                     if (stockDoc != null)
                     {
                         stockDoc.Status = StockDocumentStatus.Cancelled.ToString();
+                        stockDoc.CompletedAt = null; // Ensure it's not set
                         await _unitOfWork.StockDocument.UpdateStockDocument(stockDoc);
 
                         var transactions = await _unitOfWork.StockTransaction.GetByDocumentIdAsync(stockDoc.Id);
                         foreach (var trans in transactions)
                         {
                             trans.Status = StockTransactionStatus.Cancelled.ToString();
+                            trans.CompletedAt = null; // Ensure it's not set
                             await _unitOfWork.StockTransaction.UpdateAsync(trans);
                         }
                     }
