@@ -42,7 +42,7 @@ namespace Authentication.Infrastructure.Repositories
             );
         }
 
-        public async Task<string?> GetEmailVerificationTemplate(string email, string to, string otp)
+        public async Task<string?> GetEmailVerificationTemplate(string email, string to, string otp, string? password = null)
         {
             var user = await GetUserByEmailAsync(email);
             if (user == null) { throw new Exception("User not found"); }
@@ -50,7 +50,8 @@ namespace Authentication.Infrastructure.Repositories
             return EmailVerificationTemplate.Build(
                 userName: user.Username,
                 to: to,
-                otp: otp
+                otp: otp,
+                password: password
                 );
         }
     }
