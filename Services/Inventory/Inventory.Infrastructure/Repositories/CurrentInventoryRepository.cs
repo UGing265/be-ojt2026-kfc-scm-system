@@ -235,11 +235,12 @@ namespace Inventory.Infrastructure.Repositories
 
         public async Task<List<string>> GetDistinctProductTypesAsync()
         {
-            return await _context.Products
+            var types = await _context.Products
                  .Where(p => p.IsActive == true && !string.IsNullOrWhiteSpace(p.ProductType))
                  .Select(p => p.ProductType!)
                  .Distinct()
                  .ToListAsync();
+            return types.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
     }
 }

@@ -202,8 +202,8 @@ namespace Inventory.Application.Services
                 var warehouseProductTypeGroups = activeInventories
                     .Where(i => warehouseLocations.Any(l => l.Id == i.LocationId))
                     .Where(i => !string.IsNullOrWhiteSpace(i.Product?.ProductType))
-                    .GroupBy(i => i.Product!.ProductType!)
-                    .ToDictionary(g => g.Key, g => g.Sum(i => (int)(i.Quantity ?? 0)));
+                    .GroupBy(i => i.Product!.ProductType!, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(g => g.Key, g => g.Sum(i => (int)(i.Quantity ?? 0)), StringComparer.OrdinalIgnoreCase);
 
                 var warehouseTotalCount = warehouseProductTypeGroups.Values.Sum();
 
@@ -269,7 +269,7 @@ namespace Inventory.Application.Services
             
             var summaryBreakdown = allProductTypes.Select(productType =>
             {
-                long totalCount = warehouseList.Sum(w => (long)(w.ProductTypeBreakdown.FirstOrDefault(pt => pt.ProductType == productType)?.Count ?? 0));
+                long totalCount = warehouseList.Sum(w => (long)(w.ProductTypeBreakdown.FirstOrDefault(pt => string.Equals(pt.ProductType, productType, StringComparison.OrdinalIgnoreCase))?.Count ?? 0));
                 double percentage = grandTotalCount > 0 ? Math.Round((double)totalCount / grandTotalCount * 100, 2) : 0.00;
 
                 return new SummaryBreakdownDto
@@ -309,8 +309,8 @@ namespace Inventory.Application.Services
             // Calculate product type totals for this warehouse
             var warehouseProductTypeGroups = activeInventories
                 .Where(i => !string.IsNullOrWhiteSpace(i.Product?.ProductType))
-                .GroupBy(i => i.Product!.ProductType!)
-                .ToDictionary(g => g.Key, g => g.Sum(i => (long)(i.Quantity ?? 0)));
+                .GroupBy(i => i.Product!.ProductType!, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Sum(i => (long)(i.Quantity ?? 0)), StringComparer.OrdinalIgnoreCase);
 
             var warehouseTotalCount = warehouseProductTypeGroups.Values.Sum();
 
