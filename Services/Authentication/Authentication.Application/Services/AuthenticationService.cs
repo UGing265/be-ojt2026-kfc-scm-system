@@ -172,6 +172,10 @@ namespace Authentication.Application.Services
         {
             var user = await _userrepository.GetUserByEmailAsync(request.Email);
             if (user == null)
+            {
+                user = await _userrepository.GetUserByUsernameAsync(request.Email);
+            }
+            if (user == null)
                 throw new NotFoundException("Không tìm thấy email trong hệ thống");
 
             var token = await _unitOfWork.EmailVerificationRepository.GetValidTokenAsync(user.Id, request.OtpCode);
