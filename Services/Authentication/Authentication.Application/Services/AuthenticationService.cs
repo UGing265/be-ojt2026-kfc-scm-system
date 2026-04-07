@@ -176,7 +176,7 @@ namespace Authentication.Application.Services
                 user = await _userrepository.GetUserByUsernameAsync(request.Email);
             }
             if (user == null)
-                throw new NotFoundException("Không tìm thấy email trong hệ thống");
+                throw new NotFoundException("Không tìm thấy email hoặc username trong hệ thống");
 
             var token = await _unitOfWork.EmailVerificationRepository.GetValidTokenAsync(user.Id, request.OtpCode);
             if (token == null)
@@ -191,7 +191,7 @@ namespace Authentication.Application.Services
             await _userrepository.UpdateUserAsync(user);
             await _unitOfWork.SaveChangesAsync();
 
-            return new VerifyEmailResponse { Valid = true, Message = "Xác thực email thành công!" };
+            return new VerifyEmailResponse { Valid = true, Message = "Xác thực email/username thành công!" };
         }
 
 
