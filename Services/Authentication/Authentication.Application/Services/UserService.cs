@@ -63,7 +63,7 @@ namespace Authentication.Application.Services
             //save using repository
             await _userrepository.CreateUserAsync(user);
             await _unitOfWork.SaveChangesAsync();
-            await SendEmailVerificationAsync(request.Email);
+            await SendEmailVerificationAsync(request.Email, request.Password);
 
             //get role name since "user.Role.Name" doesnt work
             var roleRepository = _unitOfWork.RoleRepository;
@@ -313,7 +313,7 @@ namespace Authentication.Application.Services
 
 
         //misc
-        private async Task SendEmailVerificationAsync(string email)
+        private async Task SendEmailVerificationAsync(string email, string? password = null)
         {
             var user = await _userrepository.GetUserByEmailAsync(email);
             if (user == null)
@@ -335,7 +335,7 @@ namespace Authentication.Application.Services
             await _unitOfWork.EmailVerificationRepository.CreateTokenAsync(token);
             await _unitOfWork.SaveChangesAsync();
 
-            await _mailService.SendEmailVerificationMailAsync(email, otp);
+            await _mailService.SendEmailVerificationMailAsync(email, otp, password);
         }
         private string GenerateOtp()
         {
