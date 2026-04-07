@@ -90,7 +90,7 @@ namespace Authentication.Application.Services
             await SendEmailAsync(message);
         }
 
-        public async Task SendEmailVerificationMailAsync(string toEmail, string otp)
+        public async Task SendEmailVerificationMailAsync(string toEmail, string otp, string? password = null)
         {
             if (string.IsNullOrWhiteSpace(toEmail))
                 throw new ArgumentException("Recipient email cannot be empty.", nameof(toEmail));
@@ -102,7 +102,8 @@ namespace Authentication.Application.Services
             var template = await _unitOfWork.EmailRepository.GetEmailVerificationTemplate(
                 email: toEmail,
                 to: toEmail,
-                otp: otp
+                otp: otp,
+                password: password
                 ) ?? throw new InvalidOperationException("Email verification template not found.");
 
             var message = CreateMessage(toEmail, "Verify Your Email - KFC System Management", template);
