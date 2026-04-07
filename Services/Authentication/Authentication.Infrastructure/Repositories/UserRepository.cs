@@ -104,7 +104,7 @@ namespace Authentication.Infrastructure.Repositories
         public async Task<User?> GetUserByUsernameAsync(string username)
         {
             return await _context.Users
-                .Where(u => u.Username == username && u.Status == "Active")
+                .Where(u => u.Username == username)
                 .Include(u => u.Role)
                 .FirstOrDefaultAsync();
         }
