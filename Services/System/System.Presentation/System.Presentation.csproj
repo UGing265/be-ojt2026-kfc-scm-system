@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>b8eabdca-cde7-4424-a045-b706c563804d</UserSecretsId>
+    <AssemblyName>OJTMicroservice.System</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

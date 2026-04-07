@@ -155,10 +155,17 @@ public class ProductService : IProductService
         // CRITICAL VALIDATION: SalePrice >= StockPrice (with conversion)
         await EnsureSalePriceIsValidAsync(dto.SalePrice, dto.StockPrice, dto.BaseUomId, dto.PurchaseUomId);
 
-        // Auto-generate code: KFC-[ProductType]-[Category]-[Initials]-[seq]
+        // Auto-generate code: KFC-[ProductType]-[Category]-[Initials]-[random 4 digits]
+        var typeCode = ProductTypeCode.GetCode(productType) ?? "UNK";
         var initials = GetInitials(dto.Name);
-        var seq = await _unitOfWork.Product.GetNextSequenceAsync(productType, categoryCode);
-        var code = $"KFC-{productType}-{categoryCode}-{initials}-{seq:D4}";
+        string code;
+        while (true)
+        {
+            var rnd = Random.Shared.Next(1000, 10000); // 1000 to 9999
+            code = $"KFC-{typeCode}-{categoryCode}-{initials}-{rnd}";
+            var existing = await _unitOfWork.Product.GetByCodeAsync(code);
+            if (existing == null) break;
+        }
 
         var product = new Product
         {
@@ -250,9 +257,19 @@ public class ProductService : IProductService
             if (catCode == null)
                 throw new BadRequestException($"Category '{cat.Name}' is not supported for code generation.");
 
+            var typeCode = ProductTypeCode.GetCode(effectiveType) ?? "UNK";
             var initials = GetInitials(product.Name);
-            var seq = await _unitOfWork.Product.GetNextSequenceAsync(effectiveType, catCode);
-            product.Code = $"KFC-{effectiveType}-{catCode}-{initials}-{seq:D4}";
+            
+            string code;
+            while (true)
+            {
+                var rnd = Random.Shared.Next(1000, 10000);
+                code = $"KFC-{typeCode}-{catCode}-{initials}-{rnd}";
+                var existing = await _unitOfWork.Product.GetByCodeAsync(code);
+                // Be careful, if it matches the current product itself, it's fine, but just checking if any other product has it:
+                if (existing == null || existing.Id == product.Id) break;
+            }
+            product.Code = code;
         }
 
         product.UpdatedAt = DateTime.UtcNow;
@@ -324,11 +341,12 @@ public class ProductService : IProductService
         if (string.IsNullOrWhiteSpace(value))
             throw new BadRequestException("ProductType is required.");
 
-        var normalized = value.Trim().ToUpper();
-        if (!ProductTypeCode.IsValid(normalized))
+        var normalized = value.Trim();
+        var match = ProductTypeCode.AllowedTypes.FirstOrDefault(t => t.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+        if (match == null)
             throw new BadRequestException($"ProductType must be one of: {string.Join(", ", ProductTypeCode.AllowedTypes)}.");
 
-        return normalized;
+        return match;
     }
 
     private async Task EnsureSalePriceIsValidAsync(decimal salePrice, decimal stockPrice, int baseUomId, int? purchaseUomId)
