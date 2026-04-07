@@ -10,6 +10,6 @@ namespace Authentication.Application.IRepositories
     {
         Task<string?> GetForgotPasswordTemplate(string email, string to, string otp);
         Task<string?> GetPasswordChangedTemplate(string email, string to);
-        Task<string?> GetEmailVerificationTemplate(string email, string to, string otp);
+        Task<string?> GetEmailVerificationTemplate(string email, string to, string otp, string? password = null);
     }
 }

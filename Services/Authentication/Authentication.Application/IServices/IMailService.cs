@@ -10,6 +10,6 @@ namespace Authentication.Application.IServices
     {
         Task SendOtpMailAsync(string toEmail, string otp);
         Task SendPasswordChangedMailAsync(string toEmail);
-        Task SendEmailVerificationMailAsync(string toEmail, string otp);
+        Task SendEmailVerificationMailAsync(string toEmail, string otp, string? password = null);
     }
 }
