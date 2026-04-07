@@ -45,17 +45,15 @@ namespace Authentication.Application.Services
             {
                 throw new NotFoundException("Email hoặc tên đăng nhập không tồn tại trong hệ thống.");
             }
-
-            //check if account is locked
-            if (user.Status != "Active")
-            {
-                throw new UnauthorizedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
-            }
-
             //check if email is active
             if (user.isActiveMail == false)
             {
                 throw new UnauthorizedException("Vui lòng xác thực email trước khi đăng nhập. Kiểm tra hộp thư để nhận mã xác thực.");
+            }
+            //check if account is locked
+            if (user.Status != "Active")
+            {
+                throw new UnauthorizedException("Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên.");
             }
 
             //check password
